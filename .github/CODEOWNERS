@@ -1,0 +1,40 @@
+# Phân công sở hữu mã nguồn theo module nghiệp vụ (3-Layer: ui -> bus -> dao)
+# Hướng dẫn: Thay @github-username bằng GitHub handle thực tế của từng thành viên trước khi bật Branch Protection trên develop.
+
+# --- Hạ tầng dùng chung (Core / ConnectDB / Theme / Entity / Enums) ---
+# /src/connectDB/           @lead-handle
+# /src/theme/               @lead-handle
+# /src/util/                @lead-handle
+# /src/exception/           @lead-handle
+
+# --- Module Khuyến mãi (Phạm vi phụ trách: C.Tai) ---
+# /src/ui/KhuyenMaiPanel.java        @tai-github-handle
+# /src/ui/KhuyenMaiDialog.java       @tai-github-handle
+# /src/bus/KhuyenMaiBUS.java         @tai-github-handle
+# /src/dao/KhuyenMaiDAO.java         @tai-github-handle
+# /src/entity/KhuyenMai.java         @tai-github-handle
+# /src/enums/TrangThaiKhuyenMai.java @tai-github-handle
+
+# --- Module Bán hàng & Hóa đơn & Báo cáo ---
+# /src/ui/BanHangPanel.java          @member-banhang
+# /src/ui/HoaDonPanel.java           @member-banhang
+# /src/bus/BanHangBUS.java           @member-banhang
+# /src/bus/HoaDonBUS.java            @member-banhang
+# /src/dao/BanHangDAO.java           @member-banhang
+# /src/dao/HoaDonDAO.java            @member-banhang
+# /src/report/                       @member-banhang
+
+# --- Module Sản phẩm & Thương hiệu & Đổi trả ---
+# /src/ui/SanPhamPanel.java          @member-sanpham
+# /src/ui/ThuongHieuPanel.java       @member-sanpham
+# /src/ui/DoiTraPanel.java           @member-doitra
+# /src/bus/SanPhamBUS.java           @member-sanpham
+# /src/bus/ThuongHieuBUS.java        @member-sanpham
+# /src/bus/DoiTraBUS.java            @member-doitra
+
+# --- Module Nhân viên, Ca làm việc, Khách hàng & Thống kê ---
+# /src/ui/NhanVienPanel.java         @member-nhansu
+# /src/ui/CaLamViecPanel.java        @member-nhansu
+# /src/ui/KhachHangPanel.java        @member-khachhang
+# /src/ui/ThongKePanel.java          @member-thongke
+# /src/ui/TongQuanPanel.java         @member-thongke
