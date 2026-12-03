@@ -1,0 +1,29 @@
+# Build output & bytecode
+bin/
+out/
+build/
+target/
+*.class
+
+# Secrets / local database credentials (always commit db.properties.example only)
+config/db.properties
+
+# IDE metadata
+.settings/
+.classpath
+.project
+.idea/
+*.iml
+.vscode/
+
+# Archive & temporary files (do NOT commit .zip / .rar onto GitHub)
+*.zip
+*.rar
+*.7z
+*.log
+*.tmp
+
+# OS generated files
+.DS_Store
+Thumbs.db
+desktop.ini

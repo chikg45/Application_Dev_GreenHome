@@ -1,126 +1,272 @@
 package bus;
 
 import dao.KhuyenMaiDAO;
+import dao.NhanVienDAO;
+import dao.SanPhamDAO;
+import dao.ThuongHieuDAO;
 import entity.KhuyenMai;
-import java.sql.SQLException;
+import entity.SanPham;
+import entity.ThuongHieu;
+import enums.DanhMucSP;
+import enums.LoaiGiam;
+import enums.TinhTrangSP;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 
-/** Xu ly nghiep vu khuyen mai; khong phu thuoc Swing. */
+/**
+ * Lớp nghiệp vụ quản lý chương trình khuyến mãi (UC006).
+ */
 public class KhuyenMaiBUS {
-    private final KhuyenMaiDAO dao;
+    private final KhuyenMaiDAO khuyenMaiDAO = new KhuyenMaiDAO();
+    private final NhanVienDAO nhanVienDAO = new NhanVienDAO();
+    private final SanPhamDAO sanPhamDAO = new SanPhamDAO();
+    private final ThuongHieuDAO thuongHieuDAO = new ThuongHieuDAO();
+    private final String maNVDangNhap;
 
+    /** Khởi tạo BUS không gắn phiên đăng nhập (dùng cho tra cứu hoặc kiểm thử). */
     public KhuyenMaiBUS() {
-        this(new KhuyenMaiDAO());
+        this(null);
     }
 
-    public KhuyenMaiBUS(KhuyenMaiDAO dao) {
-        if (dao == null) throw new IllegalArgumentException("DAO không được null.");
-        this.dao = dao;
+    /** Khởi tạo BUS gắn mã nhân viên đang đăng nhập để kiểm tra quyền Quản lý khi ghi dữ liệu. */
+    public KhuyenMaiBUS(String maNVDangNhap) {
+        this.maNVDangNhap = maNVDangNhap;
     }
 
-    public List<KhuyenMai> getAll() throws SQLException {
-        return dao.getAll();
+    /** Lấy danh sách tất cả chương trình khuyến mãi. */
+    public List<KhuyenMai> layTatCa() {
+        return khuyenMaiDAO.layTatCa();
     }
 
-    public KhuyenMai findById(String maKM) throws SQLException {
+    /** Xem trước mã khuyến mãi tiếp theo sẽ được sinh tự động. */
+    public String xemTruocMaTiepTheo() {
+        return khuyenMaiDAO.xemTruocMaTiepTheo();
+    }
+
+    /** Lấy danh sách toàn bộ SanPham để bộ chọn khuyến mãi lọc trực tiếp trong bộ nhớ. */
+    public List<SanPham> layDanhSachSanPhamGoc() {
+        return sanPhamDAO.layTatCa();
+    }
+
+    /** Lấy danh sách 7 danh mục chuẩn (maDM -> tenDM) từ Enum DanhMucSP. */
+    public LinkedHashMap<String, String> layDanhMucSanPham() {
+        LinkedHashMap<String, String> ketQua = new LinkedHashMap<>();
+        for (DanhMucSP dm : DanhMucSP.values()) {
+            ketQua.put(SanPhamDAO.maDanhMuc(dm), dm.getTenHienThi());
+        }
+        return ketQua;
+    }
+
+    /** Lấy danh sách thương hiệu (maTH -> tenTH) phục vụ lọc tiêu chí khuyến mãi. */
+    public LinkedHashMap<String, String> layThuongHieuSanPham() {
+        LinkedHashMap<String, String> ketQua = new LinkedHashMap<>();
+        for (ThuongHieu th : thuongHieuDAO.layTatCa()) {
+            ketQua.put(th.getMaThuongHieu(), th.getTenThuongHieu());
+        }
+        return ketQua;
+    }
+
+    /** Lọc danh sách sản phẩm theo tiêu chí (danh mục, thương hiệu, khoảng giá, tồn khả dụng). */
+    public static List<SanPham> locTheoTieuChi(List<SanPham> nguon, String tuKhoa,
+                                               DanhMucSP danhMuc, String maTH,
+                                               Double giaTu, Double giaDen,
+                                               Integer tonKhaDungToiThieu) {
+        if (giaTu != null && (!Double.isFinite(giaTu) || giaTu < 0)) {
+            throw new IllegalArgumentException("Giá từ phải là số không âm.");
+        }
+        if (giaDen != null && (!Double.isFinite(giaDen) || giaDen < 0)) {
+            throw new IllegalArgumentException("Giá đến phải là số không âm.");
+        }
+        if (giaTu != null && giaDen != null && giaTu > giaDen) {
+            throw new IllegalArgumentException("Khoảng giá không hợp lệ: Giá từ phải nhỏ hơn hoặc bằng Giá đến.");
+        }
+        if (tonKhaDungToiThieu != null && tonKhaDungToiThieu < 0) {
+            throw new IllegalArgumentException("Số lượng tồn tối thiểu không được âm.");
+        }
+
+        String key = tuKhoa == null ? "" : tuKhoa.trim().toLowerCase(Locale.ROOT);
+        if (key.length() > 100) {
+            throw new IllegalArgumentException("Từ khóa tìm kiếm quá dài (tối đa 100 ký tự).");
+        }
+        String thChuan = (maTH == null || maTH.isBlank()) ? null : maTH.trim().toUpperCase(Locale.ROOT);
+
+        List<SanPham> ketQua = new ArrayList<>();
+        if (nguon == null) {
+            return ketQua;
+        }
+        for (SanPham sp : nguon) {
+            if (sp.getTinhTrang() == TinhTrangSP.NgungBan) {
+                continue;
+            }
+            if (!key.isEmpty()) {
+                String chuoi = (sp.getMaSP() + " " + sp.getTenSP() + " "
+                        + (sp.getModel() == null ? "" : sp.getModel())).toLowerCase(Locale.ROOT);
+                if (!chuoi.contains(key)) {
+                    continue;
+                }
+            }
+            if (danhMuc != null && sp.getDanhMuc() != danhMuc) {
+                continue;
+            }
+            if (thChuan != null && (sp.getThuongHieu() == null
+                    || !thChuan.equalsIgnoreCase(sp.getThuongHieu().getMaThuongHieu()))) {
+                continue;
+            }
+            if (giaTu != null && sp.getGiaNiemYet() < giaTu) {
+                continue;
+            }
+            if (giaDen != null && sp.getGiaNiemYet() > giaDen) {
+                continue;
+            }
+            if (tonKhaDungToiThieu != null && sp.getSoLuongCoTheBan() < tonKhaDungToiThieu) {
+                continue;
+            }
+            ketQua.add(sp);
+        }
+        ketQua.sort(Comparator.comparing(SanPham::getTenSP, String.CASE_INSENSITIVE_ORDER)
+                .thenComparing(SanPham::getMaSP));
+        return ketQua;
+    }
+
+    /** Lọc trên danh sách SanPham đã nạp sẵn theo mã danh mục, thương hiệu, giá và tồn. */
+    public List<SanPham> locTrenNguonSanPham(List<SanPham> nguon, String tuKhoa, String maDM, String maTH,
+                                            Double giaTu, Double giaDen, Integer tonKhaDungToiThieu) {
+        return locTheoTieuChi(nguon, tuKhoa, chuyenMaDanhMuc(maDM), maTH, giaTu, giaDen, tonKhaDungToiThieu);
+    }
+
+    /** Lấy danh sách mã sản phẩm đang áp dụng một khuyến mãi. */
+    public List<String> layMaSanPhamApDung(String maKM) {
         kiemTraMa(maKM);
-        return dao.findById(maKM.trim());
+        return khuyenMaiDAO.layMaSanPhamApDung(maKM.trim());
     }
 
-    public boolean insert(KhuyenMai km) throws SQLException {
-        validate(km);
-        if (dao.findById(km.getMaKM().trim()) != null) {
-            throw new IllegalArgumentException("Mã khuyến mãi đã tồn tại.");
-        }
-        return dao.insert(km);
-    }
-
-    public boolean update(KhuyenMai km) throws SQLException {
-        validate(km);
-        if (dao.findById(km.getMaKM().trim()) == null) {
-            throw new IllegalArgumentException("Không tìm thấy mã khuyến mãi cần sửa.");
-        }
-        return dao.update(km);
-    }
-
-    public boolean delete(String maKM) throws SQLException {
+    /** Lấy map (maSP -> tenSP) các sản phẩm đang áp dụng một khuyến mãi. */
+    public LinkedHashMap<String, String> laySanPhamApDung(String maKM) {
         kiemTraMa(maKM);
-        if (dao.findById(maKM.trim()) == null) {
-            throw new IllegalArgumentException("Không tìm thấy mã khuyến mãi cần xóa.");
+        return khuyenMaiDAO.laySanPhamApDung(maKM.trim());
+    }
+
+    /** Thêm khuyến mãi mới tự sinh mã và gắn danh sách sản phẩm áp dụng (chỉ Quản lý). */
+    public KhuyenMai themTuDong(KhuyenMai draft, List<String> maSPs) {
+        kiemTraQuyenQuanLy();
+        kiemTraDuLieu(draft);
+        kiemTraTrungMaCode(draft, null);
+        return khuyenMaiDAO.themTuDong(draft, maSPs);
+    }
+
+    /** Cập nhật thông tin khuyến mãi kèm danh sách sản phẩm áp dụng (chỉ Quản lý). */
+    public boolean capNhatKemSanPham(KhuyenMai km, List<String> maSPs) {
+        kiemTraQuyenQuanLy();
+        kiemTraDuLieu(km);
+        kiemTraTrungMaCode(km, km.getMaKM());
+        return khuyenMaiDAO.capNhatKemSanPham(km, maSPs);
+    }
+
+    /** Xóa khuyến mãi (chỉ Quản lý, chặn xóa nếu đã được sử dụng trong hóa đơn). */
+    public boolean xoa(String maKM) {
+        kiemTraQuyenQuanLy();
+        kiemTraMa(maKM);
+        if (khuyenMaiDAO.daDuocSuDung(maKM)) {
+            throw new IllegalStateException("Không thể xóa khuyến mãi đã được sử dụng trong hóa đơn.");
         }
-        // SQL Server se chan xoa neu co rang buoc khoa ngoai.
-        return dao.delete(maKM.trim());
+        return khuyenMaiDAO.xoa(maKM);
     }
 
-    public List<KhuyenMai> search(String keyword) throws SQLException {
-        if (keyword == null || keyword.trim().isEmpty()) return dao.getAll();
-        return dao.search(keyword.trim());
+    /** Xác định trạng thái hiện tại của chương trình khuyến mãi. */
+    public String layTrangThai(KhuyenMai km) {
+        return trangThaiTaiThoiDiem(km, LocalDateTime.now());
     }
 
-    public List<KhuyenMai> filter(String keyword, String status) throws SQLException {
-        List<KhuyenMai> items = search(keyword);
-        if (status == null || status.trim().isEmpty()
-                || "Tất cả trạng thái".equals(status)) return items;
-        kiemTraTrangThai(status);
-        List<KhuyenMai> result = new ArrayList<>();
-        for (KhuyenMai km : items) {
-            if (status.equals(km.getTrangThai())) result.add(km);
+    private DanhMucSP chuyenMaDanhMuc(String maDM) {
+        if (maDM == null || maDM.isBlank()) {
+            return null;
         }
-        return result;
+        for (DanhMucSP dm : DanhMucSP.values()) {
+            if (SanPhamDAO.maDanhMuc(dm).equalsIgnoreCase(maDM.trim())) {
+                return dm;
+            }
+        }
+        throw new IllegalArgumentException("Mã danh mục không hợp lệ: " + maDM);
     }
 
-    public int countAll() throws SQLException {
-        return dao.countAll();
-    }
-
-    public int countByStatus(String status) throws SQLException {
-        kiemTraTrangThai(status);
-        return dao.countByStatus(status);
+    private String trangThaiTaiThoiDiem(KhuyenMai km, LocalDateTime thoiDiem) {
+        if (thoiDiem.isBefore(km.getNgayBatDau())) {
+            return "Sắp diễn ra";
+        }
+        if (thoiDiem.isAfter(km.getNgayKetThuc())) {
+            return "Đã kết thúc";
+        }
+        if (!thoiDiem.plusDays(3).isBefore(km.getNgayKetThuc())) {
+            return "Sắp kết thúc";
+        }
+        return "Đang diễn ra";
     }
 
     private void kiemTraMa(String maKM) {
-        if (maKM == null || maKM.trim().isEmpty())
-            throw new IllegalArgumentException("Mã khuyến mãi không được để trống.");
-        if (maKM.trim().length() > 20)
-            throw new IllegalArgumentException("Mã khuyến mãi tối đa 20 ký tự.");
-    }
-
-    private void kiemTraTrangThai(String status) {
-        if (!"Đang diễn ra".equals(status) && !"Sắp diễn ra".equals(status)
-                && !"Đã kết thúc".equals(status)) {
-            throw new IllegalArgumentException("Trạng thái khuyến mãi không hợp lệ.");
+        if (maKM == null || !maKM.trim().matches("KM[0-9]{8}")) {
+            throw new IllegalArgumentException("Mã khuyến mãi phải có dạng KM00000001 (KM + 8 chữ số).");
         }
     }
 
-    private void validate(KhuyenMai km) {
-        if (km == null) throw new IllegalArgumentException("Khuyến mãi không được null.");
+    private void kiemTraDuLieu(KhuyenMai km) {
+        if (km == null) {
+            throw new IllegalArgumentException("Khuyến mãi không được null.");
+        }
         kiemTraMa(km.getMaKM());
-        if (km.getTenKM() == null || km.getTenKM().trim().isEmpty())
-            throw new IllegalArgumentException("Tên khuyến mãi không được để trống.");
-        if (km.getTenKM().length() > 150)
-            throw new IllegalArgumentException("Tên khuyến mãi tối đa 150 ký tự.");
-        if (km.getMoTaKM() != null && km.getMoTaKM().length() > 500)
-            throw new IllegalArgumentException("Mô tả tối đa 500 ký tự.");
-        LocalDateTime start = km.getNgayBatDau();
-        LocalDateTime end = km.getNgayKetThuc();
-        if (start == null || end == null)
-            throw new IllegalArgumentException("Ngày bắt đầu và kết thúc không được trống.");
-        if (start.isAfter(end))
-            throw new IllegalArgumentException("Ngày bắt đầu không được sau ngày kết thúc.");
-        double percent = km.getPhanTramGiam();
-        double amount = km.getSoTienGiam();
-        if (!Double.isFinite(percent) || percent < 0 || percent > 100)
-            throw new IllegalArgumentException("Phần trăm giảm phải từ 0 đến 100.");
-        if (!Double.isFinite(amount) || amount < 0 || amount > 9999999999999999.0)
-            throw new IllegalArgumentException("Số tiền giảm không hợp lệ.");
-        String type = km.getLoaiGiam();
-        if (!"PHAN_TRAM".equals(type) && !"SO_TIEN".equals(type))
-            throw new IllegalArgumentException("Loại giảm phải là PHAN_TRAM hoặc SO_TIEN.");
-        if ("PHAN_TRAM".equals(type) && amount != 0)
-            throw new IllegalArgumentException("Giảm phần trăm thì số tiền giảm phải bằng 0.");
-        if ("SO_TIEN".equals(type) && percent != 0)
-            throw new IllegalArgumentException("Giảm số tiền thì phần trăm giảm phải bằng 0.");
+        if (km.getTenKM() == null || km.getTenKM().trim().length() < 2
+                || km.getTenKM().trim().length() > 150) {
+            throw new IllegalArgumentException("Tên khuyến mãi phải từ 2 đến 150 ký tự.");
+        }
+        if (km.getMoTaKM() != null && km.getMoTaKM().length() > 500) {
+            throw new IllegalArgumentException("Mô tả khuyến mãi tối đa 500 ký tự.");
+        }
+        if (km.getLoaiGiam() == null) {
+            throw new IllegalArgumentException("Loại giảm không được null.");
+        }
+        if (km.getNgayBatDau() == null || km.getNgayKetThuc() == null
+                || km.getNgayBatDau().isAfter(km.getNgayKetThuc())) {
+            throw new IllegalArgumentException("Thời gian áp dụng không hợp lệ.");
+        }
+        double pt = km.getPhanTramGiam();
+        double st = km.getSoTienGiam();
+        if (!Double.isFinite(pt) || !Double.isFinite(st) || pt < 0 || pt > 100 || st < 0) {
+            throw new IllegalArgumentException("Mức giảm không hợp lệ.");
+        }
+        if (km.getLoaiGiam() == LoaiGiam.PHAN_TRAM && (pt <= 0 || st != 0)) {
+            throw new IllegalArgumentException("Giảm theo phần trăm: 0 < phần trăm <= 100, tiền giảm = 0.");
+        }
+        if (km.getLoaiGiam() == LoaiGiam.SO_TIEN && (st <= 0 || pt != 0)) {
+            throw new IllegalArgumentException("Giảm theo số tiền: số tiền giảm > 0 và phần trăm giảm = 0.");
+        }
+        if (!Double.isFinite(km.getGiaTriDonToiThieu()) || km.getGiaTriDonToiThieu() < 0) {
+            throw new IllegalArgumentException("Giá trị đơn hàng tối thiểu không được âm.");
+        }
+        if (km.isCanNhapMa()) {
+            String code = km.getMaCode();
+            if (code == null || !code.matches("[A-Z0-9_-]{3,30}")) {
+                throw new IllegalArgumentException(
+                        "Khuyến mãi riêng phải có mã áp dụng từ 3 đến 30 ký tự (chữ in hoa, số, - hoặc _).");
+            }
+        }
+    }
+
+    private void kiemTraTrungMaCode(KhuyenMai km, String maKMBoQua) {
+        if (km.isCanNhapMa() && khuyenMaiDAO.tonTaiMaCode(km.getMaCode(), maKMBoQua)) {
+            throw new IllegalArgumentException(
+                    "Mã áp dụng riêng '" + km.getMaCode() + "' đã được sử dụng ở chương trình khác.");
+        }
+    }
+
+    private void kiemTraQuyenQuanLy() {
+        if (maNVDangNhap == null || maNVDangNhap.isBlank()) {
+            throw new SecurityException("Chưa đăng nhập.");
+        }
+        if (!nhanVienDAO.laQuanLyHoatDong(maNVDangNhap)) {
+            throw new SecurityException("Chỉ Quản lý đang hoạt động mới được thêm, sửa hoặc xóa khuyến mãi.");
+        }
     }
 }

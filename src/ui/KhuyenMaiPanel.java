@@ -32,6 +32,7 @@ import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import ui.theme.UiTheme;
 import util.HoTroPhimTat;
+import util.PhienDangNhap;
 
 /**
  * Giao dien quan ly chuong trinh khuyen mai (UC006 - Studio Light Mode).
@@ -47,7 +48,7 @@ public class KhuyenMaiPanel extends JPanel implements HoTroPhimTat {
     private List<KhuyenMai> dsKhuyenMai = new ArrayList<>();
 
     private final DefaultTableModel mdlKhuyenMai = new DefaultTableModel(
-            new String[]{"Mã KM", "Tên chương trình", "Loại", "Giá trị", "Bắt đầu", "Kết thúc", "Trạng thái"}, 0) {
+            new String[]{"Mã KM", "Tên chương trình", "Phạm vi / Mã riêng", "Điều kiện", "Mức giảm", "Bắt đầu", "Kết thúc", "Trạng thái"}, 0) {
         @Override
         public boolean isCellEditable(int row, int column) {
             return false;
@@ -55,6 +56,9 @@ public class KhuyenMaiPanel extends JPanel implements HoTroPhimTat {
     };
     private final JTable tblKhuyenMai = new JTable(mdlKhuyenMai);
     private final JTextField txtTimKiem = new JTextField();
+    private final JComboBox<String> cmbPhamVi = new JComboBox<>(new String[]{
+            "Tất cả phạm vi", "Khuyến mãi chung", "Khuyến mãi riêng"
+    });
     private final JComboBox<String> cmbTrangThai = new JComboBox<>(new String[]{
             "Tất cả trạng thái", "Đang diễn ra", "Sắp diễn ra", "Sắp kết thúc", "Đã kết thúc"
     });
@@ -65,7 +69,7 @@ public class KhuyenMaiPanel extends JPanel implements HoTroPhimTat {
 
     public KhuyenMaiPanel(boolean laQuanLy) {
         this.laQuanLy = laQuanLy;
-        this.khuyenMaiBUS = new KhuyenMaiBUS();
+        this.khuyenMaiBUS = new KhuyenMaiBUS(PhienDangNhap.maNVAnToan());
         setLayout(new BorderLayout());
         setBackground(UiTheme.BG_APP);
         taoGiaoDien();
@@ -104,9 +108,36 @@ public class KhuyenMaiPanel extends JPanel implements HoTroPhimTat {
         pnlNoiDung.setLayout(new BoxLayout(pnlNoiDung, BoxLayout.Y_AXIS));
         pnlNoiDung.setBorder(new EmptyBorder(24, 28, 25, 28));
 
+        pnlNoiDung.add(taoPhanDauTrang());
+        pnlNoiDung.add(Box.createVerticalStrut(18));
+        pnlNoiDung.add(taoHangKpi());
+        pnlNoiDung.add(Box.createVerticalStrut(18));
+
+        UiTheme.RoundedPanel pnlBang = new UiTheme.RoundedPanel(UiTheme.BG_SURFACE, UiTheme.BORDER, 12);
+        pnlBang.setLayout(new BorderLayout(0, 14));
+        pnlBang.setBorder(new EmptyBorder(18, 18, 18, 18));
+        pnlBang.add(taoThanhLocBang(), BorderLayout.NORTH);
+
+        cauHinhBang();
+        JScrollPane scrBang = UiTheme.bocScrollPane(tblKhuyenMai);
+        scrBang.setPreferredSize(new Dimension(760, 370));
+        pnlBang.add(scrBang, BorderLayout.CENTER);
+        pnlBang.add(taoThanhHanhDongDuoi(), BorderLayout.SOUTH);
+
+        pnlBang.setAlignmentX(Component.LEFT_ALIGNMENT);
+        pnlNoiDung.add(pnlBang);
+
+        JScrollPane scrTrang = new JScrollPane(pnlNoiDung);
+        scrTrang.setBorder(null);
+        scrTrang.getViewport().setBackground(UiTheme.BG_APP);
+        scrTrang.getVerticalScrollBar().setUnitIncrement(18);
+        add(scrTrang, BorderLayout.CENTER);
+    }
+
+    private JPanel taoPhanDauTrang() {
         JPanel pnlDau = new JPanel(new BorderLayout());
         pnlDau.setOpaque(false);
-        JPanel pnlTieuDe = taoBoxDoc();
+        JPanel pnlTieuDe = UiTheme.taoBoxDoc();
         pnlTieuDe.add(UiTheme.taoNhan("Quản lý khuyến mãi", 22, Font.BOLD, UiTheme.TEXT_PRIMARY));
         pnlTieuDe.add(Box.createVerticalStrut(4));
         pnlTieuDe.add(UiTheme.taoNhan("Quản lý chương trình ưu đãi, mức giảm và sản phẩm áp dụng.",
@@ -119,9 +150,10 @@ public class KhuyenMaiPanel extends JPanel implements HoTroPhimTat {
             pnlDau.add(btnThem, BorderLayout.EAST);
         }
         canFullWidth(pnlDau);
-        pnlNoiDung.add(pnlDau);
-        pnlNoiDung.add(Box.createVerticalStrut(18));
+        return pnlDau;
+    }
 
+    private JPanel taoHangKpi() {
         JPanel pnlThongKe = new JPanel(new GridLayout(1, 4, 14, 0));
         pnlThongKe.setOpaque(false);
         pnlThongKe.add(UiTheme.taoTheKpi("Tổng chương trình", lblTongKM, "Tất cả khuyến mãi", UiTheme.ACCENT_BLUE));
@@ -130,17 +162,14 @@ public class KhuyenMaiPanel extends JPanel implements HoTroPhimTat {
         pnlThongKe.add(UiTheme.taoTheKpi("Đã kết thúc", lblDaKetThuc, "Hết thời hạn áp dụng", UiTheme.DANGER_RED));
         pnlThongKe.setAlignmentX(Component.LEFT_ALIGNMENT);
         pnlThongKe.setMaximumSize(new Dimension(Integer.MAX_VALUE, 114));
-        pnlNoiDung.add(pnlThongKe);
-        pnlNoiDung.add(Box.createVerticalStrut(18));
+        return pnlThongKe;
+    }
 
-        UiTheme.RoundedPanel pnlBang = new UiTheme.RoundedPanel(UiTheme.BG_SURFACE, UiTheme.BORDER, 12);
-        pnlBang.setLayout(new BorderLayout(0, 14));
-        pnlBang.setBorder(new EmptyBorder(18, 18, 18, 18));
-
+    private JPanel taoThanhLocBang() {
         JPanel pnlThanhLoc = new JPanel(new BorderLayout(12, 0));
         pnlThanhLoc.setOpaque(false);
 
-        JPanel pnlNhanBang = taoBoxDoc();
+        JPanel pnlNhanBang = UiTheme.taoBoxDoc();
         pnlNhanBang.add(UiTheme.taoNhan("Danh sách khuyến mãi", 15, Font.BOLD, UiTheme.TEXT_PRIMARY));
         pnlNhanBang.add(Box.createVerticalStrut(4));
         pnlNhanBang.add(UiTheme.taoNhan("Tìm kiếm, lọc theo trạng thái và xem chi tiết chương trình.",
@@ -150,20 +179,21 @@ public class KhuyenMaiPanel extends JPanel implements HoTroPhimTat {
         JPanel pnlBoLoc = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         pnlBoLoc.setOpaque(false);
         UiTheme.dinhDangInput(txtTimKiem);
-        txtTimKiem.setPreferredSize(new Dimension(230, 36));
-        txtTimKiem.putClientProperty("JTextField.placeholderText", "Tìm mã / tên khuyến mãi...");
+        txtTimKiem.setPreferredSize(new Dimension(210, 36));
+        txtTimKiem.putClientProperty("JTextField.placeholderText",
+                laQuanLy ? "Tìm mã KM, tên hoặc mã riêng..." : "Tìm mã / tên khuyến mãi...");
+        UiTheme.dinhDangComboBox(cmbPhamVi);
+        cmbPhamVi.setPreferredSize(new Dimension(160, 36));
         UiTheme.dinhDangComboBox(cmbTrangThai);
-        cmbTrangThai.setPreferredSize(new Dimension(175, 36));
+        cmbTrangThai.setPreferredSize(new Dimension(165, 36));
         pnlBoLoc.add(txtTimKiem);
+        pnlBoLoc.add(cmbPhamVi);
         pnlBoLoc.add(cmbTrangThai);
         pnlThanhLoc.add(pnlBoLoc, BorderLayout.EAST);
-        pnlBang.add(pnlThanhLoc, BorderLayout.NORTH);
+        return pnlThanhLoc;
+    }
 
-        cauHinhBang();
-        JScrollPane scrBang = UiTheme.bocScrollPane(tblKhuyenMai);
-        scrBang.setPreferredSize(new Dimension(760, 370));
-        pnlBang.add(scrBang, BorderLayout.CENTER);
-
+    private JPanel taoThanhHanhDongDuoi() {
         JPanel pnlHanhDong = new JPanel(new BorderLayout());
         pnlHanhDong.setOpaque(false);
         pnlHanhDong.add(UiTheme.taoNhan("Chọn một dòng để xem chi tiết hoặc chỉnh sửa.",
@@ -189,35 +219,28 @@ public class KhuyenMaiPanel extends JPanel implements HoTroPhimTat {
             pnlNutPhai.add(btnXoa);
         }
         pnlHanhDong.add(pnlNutPhai, BorderLayout.EAST);
-        pnlBang.add(pnlHanhDong, BorderLayout.SOUTH);
-
-        pnlBang.setAlignmentX(Component.LEFT_ALIGNMENT);
-        pnlNoiDung.add(pnlBang);
-
-        JScrollPane scrTrang = new JScrollPane(pnlNoiDung);
-        scrTrang.setBorder(null);
-        scrTrang.getViewport().setBackground(UiTheme.BG_APP);
-        scrTrang.getVerticalScrollBar().setUnitIncrement(18);
-        add(scrTrang, BorderLayout.CENTER);
+        return pnlHanhDong;
     }
 
     private void cauHinhBang() {
         UiTheme.dinhDangBang(tblKhuyenMai);
         tblKhuyenMai.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        int[] doRong = {105, 220, 100, 120, 145, 145, 125};
+        int[] doRong = {115, 170, 140, 150, 95, 145, 145, 110};
         DefaultTableCellRenderer boVe = new DefaultTableCellRenderer() {
             @Override
             public Component getTableCellRendererComponent(JTable table, Object value,
                     boolean isSelected, boolean hasFocus, int row, int column) {
                 super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
-                setBorder(new EmptyBorder(0, 12, 0, 8));
+                setBorder(new EmptyBorder(0, 10, 0, 8));
                 if (isSelected) {
                     setBackground(UiTheme.BG_ROW_SELECTED);
                     setForeground(UiTheme.TEXT_ROW_SELECTED);
                 } else {
                     setBackground(row % 2 == 0 ? UiTheme.BG_SURFACE : UiTheme.BG_ROW_ALT);
                     setForeground(UiTheme.TEXT_PRIMARY);
-                    if (column == 6) {
+                    if (column == 2 && value != null && value.toString().startsWith("Riêng")) {
+                        setForeground(UiTheme.ACCENT_BLUE);
+                    } else if (column == 7) {
                         if ("Đang diễn ra".equals(value)) {
                             setForeground(UiTheme.BRAND_EMERALD_DARK);
                         } else if ("Sắp diễn ra".equals(value) || "Sắp kết thúc".equals(value)) {
@@ -242,6 +265,7 @@ public class KhuyenMaiPanel extends JPanel implements HoTroPhimTat {
             @Override public void removeUpdate(DocumentEvent e) { locDuLieu(); }
             @Override public void changedUpdate(DocumentEvent e) { locDuLieu(); }
         });
+        cmbPhamVi.addActionListener(e -> locDuLieu());
         cmbTrangThai.addActionListener(e -> locDuLieu());
     }
 
@@ -257,53 +281,53 @@ public class KhuyenMaiPanel extends JPanel implements HoTroPhimTat {
     private void locDuLieu() {
         mdlKhuyenMai.setRowCount(0);
         String tuKhoa = txtTimKiem.getText().trim().toLowerCase(Locale.ROOT);
+        String phamViLoc = String.valueOf(cmbPhamVi.getSelectedItem());
         String trangThaiLoc = String.valueOf(cmbTrangThai.getSelectedItem());
 
-        int tong = 0;
         int dangDienRa = 0;
         int sapKetThuc = 0;
         int daKetThuc = 0;
-
         for (KhuyenMai km : dsKhuyenMai) {
             String trangThai = khuyenMaiBUS.layTrangThai(km);
-            tong++;
-            if ("Đang diễn ra".equals(trangThai)) {
-                dangDienRa++;
-            } else if ("Sắp kết thúc".equals(trangThai)) {
-                sapKetThuc++;
-            } else if ("Đã kết thúc".equals(trangThai)) {
-                daKetThuc++;
-            }
+            if ("Đang diễn ra".equals(trangThai)) dangDienRa++;
+            else if ("Sắp kết thúc".equals(trangThai)) sapKetThuc++;
+            else if ("Đã kết thúc".equals(trangThai)) daKetThuc++;
 
-            boolean khopTuKhoa = km.getMaKM().toLowerCase(Locale.ROOT).contains(tuKhoa)
-                    || km.getTenKM().toLowerCase(Locale.ROOT).contains(tuKhoa);
-            if (!khopTuKhoa) {
-                continue;
+            if (khopBoLoc(km, trangThai, tuKhoa, phamViLoc, trangThaiLoc)) {
+                themDongKhuyenMai(km, trangThai);
             }
-            if (!"Tất cả trạng thái".equals(trangThaiLoc) && !trangThai.equals(trangThaiLoc)) {
-                continue;
-            }
-
-            boolean laPhanTram = km.getLoaiGiam() == LoaiGiam.PHAN_TRAM;
-            String giaTri = laPhanTram
-                    ? String.format(Locale.forLanguageTag("vi-VN"), "%,.1f%%", km.getPhanTramGiam())
-                    : UiTheme.dinhDangTien(km.getSoTienGiam());
-
-            mdlKhuyenMai.addRow(new Object[]{
-                    km.getMaKM(),
-                    km.getTenKM(),
-                    laPhanTram ? "Phần trăm" : "Số tiền",
-                    giaTri,
-                    km.getNgayBatDau().format(DINH_DANG_NGAY),
-                    km.getNgayKetThuc().format(DINH_DANG_NGAY),
-                    trangThai
-            });
         }
-
-        lblTongKM.setText(String.valueOf(tong));
+        lblTongKM.setText(String.valueOf(dsKhuyenMai.size()));
         lblDangDienRa.setText(String.valueOf(dangDienRa));
         lblSapKetThuc.setText(String.valueOf(sapKetThuc));
         lblDaKetThuc.setText(String.valueOf(daKetThuc));
+    }
+
+    private boolean khopBoLoc(KhuyenMai km, String trangThai, String tuKhoa,
+                              String phamViLoc, String trangThaiLoc) {
+        boolean khopMaCode = laQuanLy && km.getMaCode() != null
+                && km.getMaCode().toLowerCase(Locale.ROOT).contains(tuKhoa);
+        boolean khopTuKhoa = km.getMaKM().toLowerCase(Locale.ROOT).contains(tuKhoa)
+                || km.getTenKM().toLowerCase(Locale.ROOT).contains(tuKhoa)
+                || khopMaCode;
+        if (!khopTuKhoa) return false;
+        if ("Khuyến mãi chung".equals(phamViLoc) && km.isCanNhapMa()) return false;
+        if ("Khuyến mãi riêng".equals(phamViLoc) && !km.isCanNhapMa()) return false;
+        return "Tất cả trạng thái".equals(trangThaiLoc) || trangThai.equals(trangThaiLoc);
+    }
+
+    private void themDongKhuyenMai(KhuyenMai km, String trangThai) {
+        String giaTri = (km.getLoaiGiam() == LoaiGiam.PHAN_TRAM)
+                ? String.format(Locale.forLanguageTag("vi-VN"), "%,.1f%%", km.getPhanTramGiam())
+                : UiTheme.dinhDangTien(km.getSoTienGiam());
+        String phamViText = !km.isCanNhapMa()
+                ? "Chung (tự động)"
+                : (laQuanLy ? "Riêng: " + km.getMaCode() : "Riêng (cần mã KH)");
+        mdlKhuyenMai.addRow(new Object[]{
+                km.getMaKM(), km.getTenKM(), phamViText, km.tomTatDieuKien(), giaTri,
+                km.getNgayBatDau().format(DINH_DANG_NGAY),
+                km.getNgayKetThuc().format(DINH_DANG_NGAY), trangThai
+        });
     }
 
     private KhuyenMai layDangChon() {
@@ -313,18 +337,18 @@ public class KhuyenMaiPanel extends JPanel implements HoTroPhimTat {
             return null;
         }
         String maKM = mdlKhuyenMai.getValueAt(tblKhuyenMai.convertRowIndexToModel(dong), 0).toString();
-        try {
-            return khuyenMaiBUS.timTheoMa(maKM);
-        } catch (RuntimeException ex) {
-            UiTheme.hienThiLoi(this, ex);
-            return null;
+        for (KhuyenMai km : dsKhuyenMai) {
+            if (maKM.equals(km.getMaKM())) {
+                return km;
+            }
         }
+        return null;
     }
 
     private void xemChiTietDangChon() {
         KhuyenMai km = layDangChon();
         if (km != null) {
-            KhuyenMaiFormDialog.xemChiTiet(this, khuyenMaiBUS, km);
+            KhuyenMaiFormDialog.xemChiTiet(this, khuyenMaiBUS, km, laQuanLy);
         }
     }
 
@@ -354,13 +378,6 @@ public class KhuyenMaiPanel extends JPanel implements HoTroPhimTat {
 
     private void moHopThoaiLuu(KhuyenMai kmCu) {
         KhuyenMaiFormDialog.moHopThoaiLuu(this, khuyenMaiBUS, kmCu, this::taiDuLieu);
-    }
-
-    private static JPanel taoBoxDoc() {
-        JPanel pnl = new JPanel();
-        pnl.setOpaque(false);
-        pnl.setLayout(new BoxLayout(pnl, BoxLayout.Y_AXIS));
-        return pnl;
     }
 
     private static void canFullWidth(JComponent c) {

@@ -2,10 +2,11 @@ package entity;
 
 import enums.LoaiGiam;
 import java.time.LocalDateTime;
+import java.util.Locale;
 import java.util.Objects;
 
 /**
- * Thực thể Khuyến mãi (Bảng dbo.KhuyenMai), quản lý mức giảm giá và thời hạn áp dụng.
+ * Thực thể Khuyến mãi (Bảng dbo.KhuyenMai), quản lý mức giảm giá, thời hạn và điều kiện áp dụng.
  */
 public class KhuyenMai {
     private String maKM;
@@ -16,12 +17,16 @@ public class KhuyenMai {
     private LocalDateTime ngayBatDau;
     private LocalDateTime ngayKetThuc;
     private String moTaKM;
+    private boolean canNhapMa;
+    private String maCode;
+    private double giaTriDonToiThieu;
+    private boolean chiKhachThanhVien;
 
     /** Khởi tạo khuyến mãi rỗng. */
     public KhuyenMai() {
     }
 
-    /** Khởi tạo khuyến mãi đầy đủ tham số với Enum LoaiGiam. */
+    /** Khởi tạo khuyến mãi đầy đủ tham số với Enum LoaiGiam (mặc định khuyến mãi chung, không giới hạn). */
     public KhuyenMai(String maKM, String tenKM, double phanTramGiam,
                      LocalDateTime ngayBatDau, LocalDateTime ngayKetThuc,
                      String moTaKM, LoaiGiam loaiGiam, double soTienGiam) {
@@ -30,14 +35,6 @@ public class KhuyenMai {
         setMoTaKM(moTaKM);
         setThoiGianApDung(ngayBatDau, ngayKetThuc);
         setMucGiam(loaiGiam, phanTramGiam, soTienGiam);
-    }
-
-    /** Khởi tạo khuyến mãi tương thích khi truyền chuỗi loại giảm từ CSDL. */
-    public KhuyenMai(String maKM, String tenKM, double phanTramGiam,
-                     LocalDateTime ngayBatDau, LocalDateTime ngayKetThuc,
-                     String moTaKM, String loaiGiam, double soTienGiam) {
-        this(maKM, tenKM, phanTramGiam, ngayBatDau, ngayKetThuc,
-                moTaKM, LoaiGiam.tuCSDL(loaiGiam), soTienGiam);
     }
 
     /** Sao chép thông tin khuyến mãi thành bản sao độc lập. */
@@ -53,6 +50,10 @@ public class KhuyenMai {
         this.ngayBatDau = goc.ngayBatDau;
         this.ngayKetThuc = goc.ngayKetThuc;
         this.moTaKM = goc.moTaKM;
+        this.canNhapMa = goc.canNhapMa;
+        this.maCode = goc.maCode;
+        this.giaTriDonToiThieu = goc.giaTriDonToiThieu;
+        this.chiKhachThanhVien = goc.chiKhachThanhVien;
     }
 
     public String getMaKM() {
@@ -171,6 +172,90 @@ public class KhuyenMai {
             throw new IllegalArgumentException("Mô tả khuyến mãi tối đa 500 ký tự.");
         }
         this.moTaKM = moTaKM;
+    }
+
+    public boolean isCanNhapMa() {
+        return canNhapMa;
+    }
+
+    public String getMaCode() {
+        return maCode;
+    }
+
+    public double getGiaTriDonToiThieu() {
+        return giaTriDonToiThieu;
+    }
+
+    public void setGiaTriDonToiThieu(double giaTriDonToiThieu) {
+        if (!Double.isFinite(giaTriDonToiThieu) || giaTriDonToiThieu < 0) {
+            throw new IllegalArgumentException("Giá trị đơn hàng tối thiểu không được âm.");
+        }
+        this.giaTriDonToiThieu = giaTriDonToiThieu;
+    }
+
+    public boolean isChiKhachThanhVien() {
+        return chiKhachThanhVien;
+    }
+
+    public void setChiKhachThanhVien(boolean chiKhachThanhVien) {
+        this.chiKhachThanhVien = chiKhachThanhVien;
+    }
+
+    /** Thiết lập đồng bộ phạm vi (chung / riêng có mã) và điều kiện áp dụng. */
+    public void setDieuKienApDung(boolean canNhapMa, String maCode,
+                                  double giaTriDonToiThieu, boolean chiKhachThanhVien) {
+        setGiaTriDonToiThieu(giaTriDonToiThieu);
+        this.chiKhachThanhVien = chiKhachThanhVien;
+        this.canNhapMa = canNhapMa;
+        if (canNhapMa) {
+            String maChuan = (maCode == null) ? "" : maCode.trim().toUpperCase(Locale.ROOT);
+            if (!maChuan.matches("[A-Z0-9_-]{3,30}")) {
+                throw new IllegalArgumentException(
+                        "Mã khuyến mãi riêng phải từ 3 đến 30 ký tự (chữ in hoa, số, - hoặc _, không khoảng trắng).");
+            }
+            this.maCode = maChuan;
+        } else {
+            this.maCode = null;
+        }
+    }
+
+    /** Kiểm tra mã khách nhập có khớp với mã riêng (maCode) hoặc mã chương trình (maKM) hay không. */
+    public boolean khopMaNhap(String maNhap) {
+        if (maNhap == null || maNhap.trim().isEmpty()) {
+            return false;
+        }
+        String code = maNhap.trim();
+        if (maCode != null && !maCode.isEmpty() && maCode.equalsIgnoreCase(code)) {
+            return true;
+        }
+        return maKM != null && maKM.equalsIgnoreCase(code);
+    }
+
+    /** Kiểm tra đơn hàng và đối tượng khách có thỏa mãn điều kiện khuyến mãi hay không. */
+    public boolean duDieuKienDonHang(double tongTienDon, boolean laKhachVangLai) {
+        if (giaTriDonToiThieu > 0 && tongTienDon < giaTriDonToiThieu) {
+            return false;
+        }
+        if (chiKhachThanhVien && laKhachVangLai) {
+            return false;
+        }
+        return true;
+    }
+
+    /** Trả về chuỗi tóm tắt điều kiện áp dụng dễ đọc. */
+    public String tomTatDieuKien() {
+        StringBuilder sb = new StringBuilder();
+        if (giaTriDonToiThieu > 0) {
+            sb.append("Đơn >= ")
+              .append(String.format(Locale.forLanguageTag("vi-VN"), "%,.0f đ", giaTriDonToiThieu));
+        }
+        if (chiKhachThanhVien) {
+            if (sb.length() > 0) {
+                sb.append(", ");
+            }
+            sb.append("Khách thành viên");
+        }
+        return sb.length() == 0 ? "Không giới hạn" : sb.toString();
     }
 
     /** Kiểm tra khuyến mãi còn hiệu lực tại thời điểm hiện tại. */

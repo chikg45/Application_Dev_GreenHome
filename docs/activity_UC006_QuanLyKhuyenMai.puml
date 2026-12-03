@@ -1,0 +1,40 @@
+@startuml
+title UC006 - Sơ đồ hoạt động: Quản lý chương trình khuyến mãi (KM chung/riêng & KM-05)
+skinparam shadowing false
+
+|Quản lý / Nhân viên|
+start
+:Mở màn hình Khuyến mãi (KhuyenMaiPanel);
+
+|Hệ thống (KhuyenMaiBUS / DAO)|
+:Tải danh sách KM & tính trạng thái thời gian thực\n(Sắp diễn ra / Đang diễn ra / Sắp kết thúc / Đã kết thúc);
+
+|Quản lý / Nhân viên|
+if (Vai trò = Quản lý?) then (Chỉ NV bán hàng)
+  :Chỉ xem danh sách & chi tiết chương trình KM;
+  stop
+else (Quản lý)
+  if (Chọn thao tác?) then (Thêm / Sửa KM)
+    :Mở KhuyenMaiFormDialog (kèm BoChonSanPhamKMPanel);
+    :Lọc chọn SP áp dụng (Danh mục, Thương hiệu, Giá, Tồn);
+    :Nhập tên KM, loại giảm (%/VNĐ), thời gian,\nKM chung hoặc KM riêng (maCode), ĐK đơn tối thiểu & chỉ TV;
+    |Hệ thống (KhuyenMaiBUS / DAO)|
+    if (Quyền QL, dữ liệu hợp lệ & maCode chưa trùng?) then (Không)
+      :Ném SecurityException / IllegalArgumentException & báo lỗi;
+    else (Hợp lệ)
+      :TX: Lưu dbo.KhuyenMai (tự sinh KM + 8 số)\nvà đồng bộ dbo.SanPhamKhuyenMai;
+    endif
+  else (Xóa KM)
+    |Quản lý / Nhân viên|
+    :Xác nhận xóa chương trình KM;
+    |Hệ thống (KhuyenMaiBUS / DAO)|
+    if (Quyền QL & daDuocSuDung(maKM) == false?) then (Đã dùng trên HĐ)
+      :Chặn xóa & thông báo lỗi;
+    else (Chưa dùng)
+      :Xóa SanPhamKhuyenMai & KhuyenMai;
+    endif
+  endif
+endif
+:Tải lại danh sách khuyến mãi;
+stop
+@enduml
