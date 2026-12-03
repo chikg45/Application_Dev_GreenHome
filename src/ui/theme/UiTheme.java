@@ -1,0 +1,551 @@
+package ui.theme;
+
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.geom.RoundRectangle2D;
+import java.math.BigDecimal;
+import java.text.NumberFormat;
+import java.util.Locale;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.DefaultListCellRenderer;
+import javax.swing.Icon;
+import javax.swing.JButton;
+import javax.swing.JCheckBox;
+import javax.swing.JComboBox;
+import javax.swing.JLabel;
+import javax.swing.JList;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JSeparator;
+import javax.swing.JSpinner;
+import javax.swing.JTable;
+import javax.swing.JTextArea;
+import javax.swing.JTextField;
+import javax.swing.SwingConstants;
+import javax.swing.border.CompoundBorder;
+import javax.swing.border.EmptyBorder;
+import javax.swing.border.LineBorder;
+import javax.swing.border.MatteBorder;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+import javax.swing.table.DefaultTableCellRenderer;
+import javax.swing.table.DefaultTableModel;
+import javax.swing.table.JTableHeader;
+
+/**
+ * Bo mau sac, font chu va ham tao component Java Swing dung chung cho Green Home (Studio Light Mode).
+ */
+public final class UiTheme {
+
+    // Tham chieu dong bo tu LightTheme
+    public static final Color BG_APP = LightTheme.BG_MAIN;
+    public static final Color BG_SIDEBAR = LightTheme.BG_SIDEBAR;
+    public static final Color BG_SURFACE = LightTheme.BG_SURFACE;
+    public static final Color BG_SURFACE_ALT = LightTheme.BG_SURFACE_ALT;
+    public static final Color BG_HEADER = LightTheme.BG_HEADER;
+    public static final Color BG_ROW_ALT = LightTheme.BG_ROW_ALT;
+    public static final Color BG_ROW_SELECTED = LightTheme.TABLE_SELECT_BG;
+    public static final Color TEXT_ROW_SELECTED = LightTheme.TABLE_SELECT_FG;
+    public static final Color BG_INPUT = LightTheme.BG_INPUT;
+
+    public static final Color BORDER = LightTheme.BORDER;
+    public static final Color BORDER_INPUT = LightTheme.BORDER_INPUT;
+    public static final Color BORDER_FOCUS = LightTheme.BORDER_FOCUS;
+
+    public static final Color BRAND_EMERALD = LightTheme.BRAND_EMERALD;
+    public static final Color BRAND_EMERALD_DARK = LightTheme.BRAND_EMERALD_DARK;
+    public static final Color BRAND_EMERALD_SOFT = LightTheme.BRAND_EMERALD_SOFT;
+    public static final Color ACCENT_BLUE = LightTheme.PRIMARY_BLUE;
+    public static final Color ACCENT_BLUE_HOVER = LightTheme.PRIMARY_BLUE_HOVER;
+    public static final Color SUCCESS_GREEN = LightTheme.SUCCESS_GREEN;
+    public static final Color SUCCESS_GREEN_HOVER = LightTheme.SUCCESS_GREEN_HOVER;
+    public static final Color WARN_AMBER = LightTheme.WARN_AMBER;
+    public static final Color WARN_AMBER_TEXT = LightTheme.WARN_AMBER_TEXT;
+    public static final Color WARN_AMBER_SOFT = LightTheme.WARN_AMBER_SOFT;
+    public static final Color DANGER_RED = LightTheme.DANGER_RED;
+    public static final Color DANGER_RED_HOVER = LightTheme.DANGER_RED_HOVER;
+
+    public static final Color TEXT_PRIMARY = LightTheme.TEXT_PRIMARY;
+    public static final Color TEXT_HEADER = LightTheme.TEXT_HEADER;
+    public static final Color TEXT_MUTED = LightTheme.TEXT_MUTED;
+    public static final Color TEXT_SUBTLE = LightTheme.TEXT_SUBTLE;
+    public static final Color WHITE = LightTheme.WHITE;
+
+    public static final Color SIDEBAR_ACTIVE_BG = LightTheme.SIDEBAR_ACTIVE_BG;
+    public static final Color SIDEBAR_ACTIVE_TEXT = LightTheme.SIDEBAR_ACTIVE_TEXT;
+    public static final Color SIDEBAR_ACTIVE_ACCENT = LightTheme.SIDEBAR_ACTIVE_ACCENT;
+    public static final Color SIDEBAR_HOVER_BG = LightTheme.SIDEBAR_HOVER_BG;
+
+    public static final Color GUIDE_BTN_BG = LightTheme.GUIDE_BTN_BG;
+    public static final Color GUIDE_BTN_HOVER = LightTheme.GUIDE_BTN_HOVER;
+    public static final Color GUIDE_BTN_TEXT = LightTheme.GUIDE_BTN_TEXT;
+    public static final Color GUIDE_BTN_BORDER = LightTheme.GUIDE_BTN_BORDER;
+
+    public static final Color DATE_BADGE_BG = LightTheme.DATE_BADGE_BG;
+    public static final Color DATE_BADGE_FG = LightTheme.DATE_BADGE_FG;
+    public static final Color DATE_BADGE_BORDER = LightTheme.DATE_BADGE_BORDER;
+
+    public static final String FONT_NAME = LightTheme.FONT_NAME;
+    public static final String HEX_TEXT_SUBTLE = LightTheme.HEX_TEXT_SUBTLE;
+
+    private UiTheme() {
+    }
+
+    public static Font font(int size, int style) {
+        return new Font(FONT_NAME, style, size);
+    }
+
+    public static JLabel taoNhan(String text, int size, int style, Color color) {
+        JLabel lbl = new JLabel(text) {
+            @Override
+            public Dimension getPreferredSize() {
+                Dimension d = super.getPreferredSize();
+                return new Dimension(d.width + 12, d.height);
+            }
+        };
+        lbl.setFont(font(size, style));
+        lbl.setForeground(color);
+        return lbl;
+    }
+
+    public static JLabel taoNhanTrai(String text, int size, int style, Color color) {
+        JLabel lbl = taoNhan(text, size, style, color);
+        lbl.setAlignmentX(Component.LEFT_ALIGNMENT);
+        return lbl;
+    }
+
+    public static JPanel taoBoxDoc() {
+        JPanel pnl = new JPanel();
+        pnl.setOpaque(false);
+        pnl.setLayout(new BoxLayout(pnl, BoxLayout.Y_AXIS));
+        return pnl;
+    }
+
+    /** Tao DefaultTableModel chi doc (khong cho sua truc tiep tren o bang). */
+    public static DefaultTableModel taoModelBang(String... cot) {
+        return new DefaultTableModel(cot, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+    }
+
+    /** Gan su kien lang nghe moi khi noi dung JTextField thay doi. */
+    public static void khiThayDoiText(JTextField txt, Runnable hanhDong) {
+        txt.getDocument().addDocumentListener(new DocumentListener() {
+            @Override public void insertUpdate(DocumentEvent e) { hanhDong.run(); }
+            @Override public void removeUpdate(DocumentEvent e) { hanhDong.run(); }
+            @Override public void changedUpdate(DocumentEvent e) { hanhDong.run(); }
+        });
+    }
+
+    /** Tao nut chinh (#2563EB). */
+    public static JButton taoNutChinh(String text) {
+        return taoNut(text, null, ACCENT_BLUE, ACCENT_BLUE_HOVER, WHITE, null);
+    }
+
+    /** Tao nut chinh kem icon. */
+    public static JButton taoNutChinh(String text, Icon icon) {
+        return taoNut(text, icon, ACCENT_BLUE, ACCENT_BLUE_HOVER, WHITE, null);
+    }
+
+    /** Tao nut phu (nen trang #FFFFFF, vien #CBD5E1, chu #0F172A). */
+    public static JButton taoNutPhu(String text) {
+        return taoNut(text, null, LightTheme.BTN_SECONDARY_BG, LightTheme.BTN_SECONDARY_HOVER,
+                TEXT_PRIMARY, BORDER_INPUT);
+    }
+
+    /** Tao nut phu nho cho goc card. */
+    public static JButton taoNutNho(String text, Icon icon) {
+        JButton btn = taoNut(text, icon, LightTheme.BTN_SECONDARY_BG, LightTheme.BTN_SECONDARY_HOVER,
+                TEXT_HEADER, BORDER_INPUT);
+        btn.setFont(font(12, Font.BOLD));
+        btn.setBorder(new EmptyBorder(6, 10, 6, 10));
+        return btn;
+    }
+
+    /** Tao nut hanh dong nguy hiem (#DC2626). */
+    public static JButton taoNutNguyHiem(String text) {
+        return taoNut(text, null, DANGER_RED, DANGER_RED_HOVER, WHITE, null);
+    }
+
+    /** Tao nut xac nhan tich cuc (#16A34A). */
+    public static JButton taoNutXanhLa(String text) {
+        return taoNut(text, null, SUCCESS_GREEN, SUCCESS_GREEN_HOVER, WHITE, null);
+    }
+
+    private static JButton taoNut(String text, Icon icon, Color nen, Color nenHover, Color chu, Color vien) {
+        JButton btn = new JButton(text, icon) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                Color bg = isEnabled() ? getBackground() : LightTheme.BTN_DISABLED_BG;
+                g2.setColor(bg);
+                g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 8, 8);
+                if (vien != null) {
+                    g2.setColor(isEnabled() ? vien : BORDER);
+                    g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 8, 8);
+                }
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
+        btn.setFont(font(13, Font.BOLD));
+        btn.setForeground(chu);
+        btn.setBackground(nen);
+        btn.setIconTextGap(6);
+        btn.setFocusPainted(false);
+        btn.setContentAreaFilled(false);
+        btn.setOpaque(false);
+        btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        btn.setBorder(new EmptyBorder(8, 15, 8, 15));
+        btn.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseEntered(MouseEvent e) {
+                if (btn.isEnabled()) {
+                    btn.setBackground(nenHover);
+                    btn.repaint();
+                }
+            }
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+                btn.setBackground(nen);
+                btn.repaint();
+            }
+        });
+        return btn;
+    }
+
+    /** Tao nut Huong dan o footer sidebar (nen #F1F5F9, chu #1E40AF, vien #CBD5E1). */
+    public static JPanel taoFooterGuideButton(String text, Icon icon, Runnable action) {
+        RoundedPanel pnlRow = new RoundedPanel(GUIDE_BTN_BG, GUIDE_BTN_BORDER, 10);
+        pnlRow.setLayout(new BorderLayout());
+        pnlRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        pnlRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
+
+        JButton btn = new JButton(text, icon);
+        btn.setHorizontalAlignment(SwingConstants.LEFT);
+        btn.setIconTextGap(10);
+        btn.setFont(font(12, Font.BOLD));
+        btn.setForeground(GUIDE_BTN_TEXT);
+        btn.setFocusPainted(false);
+        btn.setContentAreaFilled(false);
+        btn.setBorderPainted(false);
+        btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        btn.setBorder(new EmptyBorder(8, 10, 8, 8));
+        btn.addActionListener(e -> action.run());
+        btn.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseEntered(MouseEvent e) {
+                pnlRow.setNen(GUIDE_BTN_HOVER);
+            }
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+                pnlRow.setNen(GUIDE_BTN_BG);
+            }
+        });
+
+        pnlRow.add(btn, BorderLayout.CENTER);
+        return pnlRow;
+    }
+
+    /** Tao o thong bao / ghi chu sang dep (#F1F5F9, chu #1E40AF, vien #CBD5E1). */
+    public static JPanel taoOThongBao(String noiDung) {
+        RoundedPanel pnl = new RoundedPanel(GUIDE_BTN_BG, GUIDE_BTN_BORDER, 10);
+        pnl.setLayout(new BorderLayout());
+        pnl.setBorder(new EmptyBorder(10, 14, 10, 14));
+        pnl.add(taoNhan(noiDung, 12, Font.PLAIN, GUIDE_BTN_TEXT), BorderLayout.CENTER);
+        return pnl;
+    }
+
+    /** Dinh dang o nhap lieu chuan Studio Light Mode co vong focus xanh. */
+    public static void dinhDangInput(JTextField txt) {
+        txt.setBackground(BG_INPUT);
+        txt.setForeground(TEXT_PRIMARY);
+        txt.setCaretColor(TEXT_PRIMARY);
+        txt.setSelectionColor(BG_ROW_SELECTED);
+        txt.setSelectedTextColor(TEXT_ROW_SELECTED);
+        txt.setFont(font(13, Font.PLAIN));
+        CompoundBorder vienMacDinh = new CompoundBorder(
+                new LineBorder(BORDER_INPUT, 1, true), new EmptyBorder(7, 11, 7, 11));
+        CompoundBorder vienFocus = new CompoundBorder(
+                new LineBorder(BORDER_FOCUS, 2, true), new EmptyBorder(6, 10, 6, 10));
+        txt.setBorder(vienMacDinh);
+        txt.addFocusListener(new FocusAdapter() {
+            @Override
+            public void focusGained(FocusEvent e) {
+                txt.setBorder(vienFocus);
+            }
+
+            @Override
+            public void focusLost(FocusEvent e) {
+                txt.setBorder(vienMacDinh);
+            }
+        });
+    }
+
+    /** Dinh dang JTextArea sang. */
+    public static void dinhDangTextArea(JTextArea txa) {
+        txa.setBackground(BG_INPUT);
+        txa.setForeground(TEXT_PRIMARY);
+        txa.setCaretColor(TEXT_PRIMARY);
+        txa.setSelectionColor(BG_ROW_SELECTED);
+        txa.setSelectedTextColor(TEXT_ROW_SELECTED);
+        txa.setFont(font(13, Font.PLAIN));
+        txa.setBorder(new EmptyBorder(8, 10, 8, 10));
+    }
+
+    /** Dinh dang ComboBox dong bo giao dien sang. */
+    public static void dinhDangComboBox(JComboBox<?> cmb) {
+        cmb.setBackground(BG_INPUT);
+        cmb.setForeground(TEXT_PRIMARY);
+        cmb.setFont(font(13, Font.PLAIN));
+        cmb.setBorder(new LineBorder(BORDER_INPUT, 1, true));
+        cmb.setRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> list, Object value, int index,
+                                                          boolean isSelected, boolean cellHasFocus) {
+                JLabel lbl = (JLabel) super.getListCellRendererComponent(
+                        list, value, index, isSelected, cellHasFocus);
+                lbl.setBorder(new EmptyBorder(4, 10, 4, 10));
+                lbl.setFont(font(13, Font.PLAIN));
+                if (isSelected) {
+                    lbl.setBackground(BG_ROW_SELECTED);
+                    lbl.setForeground(TEXT_ROW_SELECTED);
+                } else {
+                    lbl.setBackground(BG_INPUT);
+                    lbl.setForeground(TEXT_PRIMARY);
+                }
+                return lbl;
+            }
+        });
+    }
+
+    /** Dinh dang JCheckBox sang. */
+    public static void dinhDangCheckBox(JCheckBox chk) {
+        chk.setOpaque(false);
+        chk.setForeground(TEXT_PRIMARY);
+        chk.setFont(font(13, Font.PLAIN));
+        chk.setFocusPainted(false);
+    }
+
+    /** Dinh dang JSpinner sang. */
+    public static void dinhDangSpinner(JSpinner spn) {
+        spn.setFont(font(13, Font.PLAIN));
+        spn.setBorder(new LineBorder(BORDER_INPUT, 1, true));
+        if (spn.getEditor() instanceof JSpinner.DefaultEditor editor) {
+            editor.getTextField().setBackground(BG_INPUT);
+            editor.getTextField().setForeground(TEXT_PRIMARY);
+            editor.getTextField().setFont(font(13, Font.PLAIN));
+        }
+    }
+
+    /** Dinh dang JList sang. */
+    public static void dinhDangDanhSach(JList<String> lst) {
+        lst.setBackground(BG_INPUT);
+        lst.setForeground(TEXT_PRIMARY);
+        lst.setSelectionBackground(BG_ROW_SELECTED);
+        lst.setSelectionForeground(TEXT_ROW_SELECTED);
+        lst.setFont(font(12, Font.PLAIN));
+    }
+
+    /** Dinh dang JTable: header #F1F5F9 chu #334155, dong 38px xen ke trang/#F8FAFC, chon dac #DBEAFE. */
+    public static void dinhDangBang(JTable tbl) {
+        tbl.setBackground(BG_SURFACE);
+        tbl.setForeground(TEXT_PRIMARY);
+        tbl.setSelectionBackground(BG_ROW_SELECTED);
+        tbl.setSelectionForeground(TEXT_ROW_SELECTED);
+        tbl.setGridColor(BORDER);
+        tbl.setRowHeight(38);
+        tbl.setShowVerticalLines(false);
+        tbl.setShowHorizontalLines(true);
+        tbl.setIntercellSpacing(new Dimension(0, 1));
+        tbl.setFont(font(13, Font.PLAIN));
+
+        JTableHeader header = tbl.getTableHeader();
+        header.setBackground(BG_HEADER);
+        header.setForeground(TEXT_HEADER);
+        header.setFont(font(12, Font.BOLD));
+        header.setPreferredSize(new Dimension(0, 38));
+        header.setReorderingAllowed(false);
+        header.setDefaultRenderer(new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value,
+                                                           boolean isSelected, boolean hasFocus,
+                                                           int row, int column) {
+                JLabel lbl = (JLabel) super.getTableCellRendererComponent(
+                        table, value, false, false, row, column);
+                lbl.setBackground(BG_HEADER);
+                lbl.setForeground(TEXT_HEADER);
+                lbl.setFont(font(12, Font.BOLD));
+                lbl.setBorder(new CompoundBorder(
+                        new MatteBorder(0, 0, 1, 0, BORDER_INPUT),
+                        new EmptyBorder(0, 10, 0, 10)));
+                lbl.setHorizontalAlignment(SwingConstants.LEFT);
+                lbl.setOpaque(true);
+                return lbl;
+            }
+        });
+
+        tbl.setDefaultRenderer(Object.class, new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value,
+                                                           boolean isSelected, boolean hasFocus,
+                                                           int row, int column) {
+                Component c = super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+                setOpaque(true);
+                setBorder(new EmptyBorder(0, 10, 0, 10));
+                if (isSelected) {
+                    c.setBackground(BG_ROW_SELECTED);
+                    c.setForeground(TEXT_ROW_SELECTED);
+                } else {
+                    c.setBackground(row % 2 == 0 ? BG_SURFACE : BG_ROW_ALT);
+                    c.setForeground(TEXT_PRIMARY);
+                }
+                return c;
+            }
+        });
+    }
+
+    /** Dinh dang JScrollPane bao quanh bang. */
+    public static JScrollPane bocScrollPane(Component comp) {
+        JScrollPane scr = new JScrollPane(comp);
+        scr.setBorder(new LineBorder(BORDER, 1, true));
+        scr.getViewport().setBackground(BG_SURFACE);
+        scr.setBackground(BG_SURFACE);
+        return scr;
+    }
+
+    /** Tao duong phan cach manh chuan Studio Light Mode. */
+    public static JSeparator taoDuongKe() {
+        JSeparator sep = new JSeparator();
+        sep.setForeground(BORDER);
+        sep.setBackground(BORDER);
+        return sep;
+    }
+
+    /** Tao mot the KPI bo goc sang dep co vien nhan mau tinh te o canh tren. */
+    public static RoundedPanel taoTheKpi(String tieuDe, JLabel lblGiaTri, String moTa, Color mauGiaTri) {
+        RoundedPanel pnl = new RoundedPanel(BG_SURFACE, BORDER, 12, mauGiaTri);
+        pnl.setLayout(new BoxLayout(pnl, BoxLayout.Y_AXIS));
+        pnl.setBorder(new EmptyBorder(16, 18, 14, 18));
+
+        JLabel lblTieuDe = taoNhan(tieuDe, 12, Font.BOLD, TEXT_MUTED);
+        lblGiaTri.setFont(font(22, Font.BOLD));
+        lblGiaTri.setForeground(mauGiaTri);
+        JLabel lblMoTa = taoNhan(moTa, 12, Font.PLAIN, TEXT_SUBTLE);
+
+        pnl.add(lblTieuDe);
+        pnl.add(Box.createVerticalStrut(7));
+        pnl.add(lblGiaTri);
+        pnl.add(Box.createVerticalStrut(6));
+        pnl.add(lblMoTa);
+        return pnl;
+    }
+
+    /** Dinh dang so tien VND. */
+    public static String dinhDangTien(double soTien) {
+        return dinhDangTien(BigDecimal.valueOf(soTien));
+    }
+
+    public static String dinhDangTien(BigDecimal soTien) {
+        NumberFormat nf = NumberFormat.getNumberInstance(Locale.forLanguageTag("vi-VN"));
+        nf.setMaximumFractionDigits(0);
+        return nf.format(soTien == null ? BigDecimal.ZERO : soTien) + " đ";
+    }
+
+    /** Hien thi hop thoai bao loi (luon gan dung cua so cha dang mo de khong bi chim sau MainFrame). */
+    public static void hienThiLoi(Component parent, Exception ex) {
+        String thongBao = (ex == null || ex.getMessage() == null || ex.getMessage().isBlank())
+                ? "Đã xảy ra lỗi trong quá trình xử lý."
+                : ex.getMessage();
+        JOptionPane.showMessageDialog(timCuaSoCha(parent), thongBao, "Green Home - Thông báo lỗi", JOptionPane.ERROR_MESSAGE);
+    }
+
+    /** Hien thi thong bao thong tin. */
+    public static void hienThiThongBao(Component parent, String noiDung) {
+        JOptionPane.showMessageDialog(timCuaSoCha(parent), noiDung, "Green Home", JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    /** Hien thi canh bao. */
+    public static void hienThiCanhBao(Component parent, String noiDung) {
+        JOptionPane.showMessageDialog(timCuaSoCha(parent), noiDung, "Green Home - Cảnh báo", JOptionPane.WARNING_MESSAGE);
+    }
+
+    private static Component timCuaSoCha(Component parent) {
+        if (parent != null && javax.swing.SwingUtilities.getWindowAncestor(parent) != null) {
+            return parent;
+        }
+        for (java.awt.Window w : java.awt.Window.getWindows()) {
+            if (w.isShowing()) {
+                return w;
+            }
+        }
+        return parent;
+    }
+
+    /** Panel bo goc nhe dung chung cho cac Card tren giao dien. */
+    public static class RoundedPanel extends JPanel {
+        private Color nen;
+        private final Color vien;
+        private final Color vienNhanTren;
+        private final int banKinh;
+
+        public RoundedPanel(Color nen, Color vien, int banKinh) {
+            this(nen, vien, banKinh, null);
+        }
+
+        public RoundedPanel(Color nen, Color vien, int banKinh, Color vienNhanTren) {
+            this.nen = nen;
+            this.vien = vien;
+            this.banKinh = banKinh;
+            this.vienNhanTren = vienNhanTren;
+            setOpaque(false);
+        }
+
+        public void setNen(Color nenMoi) {
+            this.nen = nenMoi;
+            repaint();
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            RoundRectangle2D shape = new RoundRectangle2D.Float(
+                    0, 0, getWidth() - 1f, getHeight() - 1f, banKinh, banKinh);
+            g2.setColor(nen);
+            g2.fill(shape);
+            if (vienNhanTren != null) {
+                Graphics2D gClip = (Graphics2D) g2.create();
+                gClip.setClip(shape);
+                gClip.setColor(vienNhanTren);
+                gClip.fillRect(0, 0, getWidth(), 3);
+                gClip.dispose();
+            }
+            if (vien != null) {
+                g2.setColor(vien);
+                g2.draw(shape);
+            }
+            g2.dispose();
+            super.paintComponent(g);
+        }
+    }
+}
