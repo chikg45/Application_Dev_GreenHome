@@ -1,146 +1,140 @@
 package bus;
 
+import dao.NhanVienDAO;
 import dao.SanPhamDAO;
 import dao.ThuongHieuDAO;
 import entity.SanPham;
+import entity.ThuongHieu;
 import enums.DanhMucSP;
 import enums.TinhTrangSP;
-
-import java.util.List;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.nio.file.Path;
 import util.ExcelXlsx;
 
-/** Nghiep vu UC002 va SP-01...SP-08, khong viet SQL trong BUS. */
+/**
+ * Lớp nghiệp vụ quản lý Sản phẩm (UC002, SP-01..SP-08).
+ */
 public class SanPhamBUS {
     private final String maNVDangNhap;
-    private final SanPhamDAO sanPhamDAO;
-    private final ThuongHieuDAO thuongHieuDAO;
+    private final SanPhamDAO sanPhamDAO = new SanPhamDAO();
+    private final ThuongHieuDAO thuongHieuDAO = new ThuongHieuDAO();
+    private final NhanVienDAO nhanVienDAO = new NhanVienDAO();
 
-    /** Ma nhan vien phai den tu phien dang nhap, khong cho nguoi dung tu nhap. */
+    /** Khởi tạo với mã nhân viên đăng nhập. */
     public SanPhamBUS(String maNVDangNhap) {
-        this(maNVDangNhap, new SanPhamDAO(), new ThuongHieuDAO());
-    }
-
-    public SanPhamBUS(String maNVDangNhap, SanPhamDAO sanPhamDAO,
-                      ThuongHieuDAO thuongHieuDAO) {
-        if (sanPhamDAO == null || thuongHieuDAO == null)
-            throw new IllegalArgumentException("DAO không được null.");
         this.maNVDangNhap = maNVDangNhap;
-        this.sanPhamDAO = sanPhamDAO;
-        this.thuongHieuDAO = thuongHieuDAO;
     }
 
-    /** Ca Nhan vien ban hang va Quan ly deu duoc xem/tim kiem. */
+    /** Lấy danh sách toàn bộ sản phẩm. */
     public List<SanPham> layTatCa() {
         return sanPhamDAO.layTatCa();
     }
 
-    public SanPham timTheoMa(String maSP) {
-        return sanPhamDAO.timTheoMa(maSP);
-    }
-
-    public List<SanPham> timKiem(String tuKhoa) {
-        return sanPhamDAO.timKiem(tuKhoa);
-    }
-
-    public List<SanPham> timKiemNangCao(String tuKhoa, DanhMucSP danhMuc,
-                                       String maThuongHieu, TinhTrangSP tinhTrang) {
-        return sanPhamDAO.timKiemNangCao(tuKhoa, danhMuc, maThuongHieu, tinhTrang);
-    }
-
+    /** Thêm mới sản phẩm (chỉ Quản lý). */
     public boolean themSanPham(SanPham sanPham) {
+        yeuCauQuanLy();
         kiemTraDuLieu(sanPham);
         if (sanPhamDAO.timTheoMa(sanPham.getMaSP()) != null) {
             throw new IllegalArgumentException("Mã sản phẩm đã tồn tại.");
         }
         kiemTraThuongHieu(sanPham);
         SanPham banLuu = new SanPham(sanPham);
-        banLuu.capNhatTinhTrang(); // HetHang tu dong neu khong con so luong co the ban.
-        return sanPhamDAO.them(maNVDangNhap, banLuu);
+        banLuu.capNhatTinhTrang();
+        return sanPhamDAO.them(banLuu);
     }
 
+    /** Cập nhật thông tin sản phẩm (chỉ Quản lý). */
     public boolean capNhatSanPham(SanPham sanPham) {
+        yeuCauQuanLy();
         kiemTraDuLieu(sanPham);
         kiemTraThuongHieu(sanPham);
         SanPham banLuu = new SanPham(sanPham);
         banLuu.capNhatTinhTrang();
-        return sanPhamDAO.capNhat(maNVDangNhap, banLuu);
+        return sanPhamDAO.capNhat(banLuu);
     }
 
-    /** Cap nhat trang thai theo quy trinh 2.2: DangBan hoac NgungBan. */
+    /** Đổi tình trạng kinh doanh (chỉ Quản lý chọn Đang bán hoặc Ngừng bán). */
     public boolean doiTinhTrang(String maSP, TinhTrangSP tinhTrangMoi) {
+        yeuCauQuanLy();
         if (tinhTrangMoi == null || tinhTrangMoi == TinhTrangSP.HetHang) {
             throw new IllegalArgumentException("Quản lý chỉ chọn Đang bán hoặc Ngừng bán.");
         }
-        SanPham sp = layBatBuoc(maSP);
+        SanPham sp = sanPhamDAO.timTheoMa(maSP);
+        if (sp == null) {
+            throw new IllegalArgumentException("Không tìm thấy sản phẩm.");
+        }
         if (tinhTrangMoi == TinhTrangSP.DangBan && sp.getSoLuongCoTheBan() == 0) {
             throw new IllegalArgumentException("Không thể mở bán sản phẩm đã hết hàng.");
         }
         sp.setTinhTrang(tinhTrangMoi);
-        return capNhatSanPham(sp);
+        return sanPhamDAO.capNhat(sp);
     }
 
-    /** Thay doi so luong duoc quy dinh o SP-08, khong quan ly phieu nhap kho. */
-    public boolean capNhatSoLuong(String maSP, int soLuongThayDoi) {
-        SanPham sp = layBatBuoc(maSP);
-        sp.capNhatSoLuong(soLuongThayDoi);
-        return capNhatSanPham(sp);
-    }
-
-    /** Phuong thuc capNhatSoLuongLoi() giu o Entity theo Bang 4.3. */
-    public boolean capNhatSoLuongLoi(String maSP, int delta) {
-        SanPham sp = layBatBuoc(maSP);
-        sp.capNhatSoLuongLoi(delta);
-        return capNhatSanPham(sp);
-    }
-
-    /** UC002 co thao tac Xoa, SP-07 khong cho xoa san pham da co giao dich. */
+    /** Xóa sản phẩm nếu chưa phát sinh giao dịch (SP-07). */
     public boolean xoaSanPham(String maSP) {
-        if (maSP == null || maSP.isBlank())
+        yeuCauQuanLy();
+        if (maSP == null || maSP.isBlank()) {
             throw new IllegalArgumentException("Mã sản phẩm không được trống.");
-        return sanPhamDAO.xoa(maNVDangNhap, maSP);
+        }
+        if (sanPhamDAO.timTheoMa(maSP) == null) {
+            return false;
+        }
+        if (sanPhamDAO.daPhatSinhGiaoDich(maSP)) {
+            throw new IllegalStateException(
+                    "Sản phẩm đã phát sinh giao dịch; chỉ được ngừng kinh doanh, không được xóa.");
+        }
+        return sanPhamDAO.xoa(maSP);
     }
 
-    /** Neu nguong chua cai dat (=0), dung nguong mac dinh 5 sp cho canh bao. */
+    /** Lấy ngưỡng cảnh báo tồn kho tối thiểu của sản phẩm. */
     public static int nguongCanhBao(SanPham p) {
-        return p.getSoLuongTonToiThieu() > 0 ? p.getSoLuongTonToiThieu() : 5;
+        return p.layNguongCanhBao();
     }
 
+    /** Kiểm tra sản phẩm có đang sắp hết hàng hay không. */
     public static boolean sapHetHang(SanPham p) {
-        return p.getTinhTrang() == TinhTrangSP.DangBan
-                && p.getSoLuongCoTheBan() > 0
-                && p.getSoLuongCoTheBan() <= nguongCanhBao(p);
+        return p.dangSapHetHang();
     }
 
-    /** Xem truoc file Excel; chua ghi DB, moi dong sai bao ro so dong. */
+    /** Đọc và kiểm tra trước file Excel sản phẩm (chưa ghi CSDL). */
     public List<SanPham> docExcel(Path file) {
         List<ExcelXlsx.Dong> rows = ExcelXlsx.doc(file,
                 "maSP", "tenSP", "danhMuc", "maTH", "giaNiemYet", "soLuongTon");
-        Map<String, entity.ThuongHieu> thuongHieu = new HashMap<>();
-        for (entity.ThuongHieu th : thuongHieuDAO.layTatCa()) {
-            thuongHieu.put(th.getMaThuongHieu().toUpperCase(java.util.Locale.ROOT), th);
+        Map<String, ThuongHieu> thuongHieu = new HashMap<>();
+        for (ThuongHieu th : thuongHieuDAO.layTatCa()) {
+            thuongHieu.put(th.getMaThuongHieu().toUpperCase(Locale.ROOT), th);
         }
         Set<String> daCo = new HashSet<>();
-        for (SanPham p : sanPhamDAO.layTatCa()) daCo.add(p.getMaSP().toUpperCase(java.util.Locale.ROOT));
+        for (SanPham p : sanPhamDAO.layTatCa()) {
+            daCo.add(p.getMaSP().toUpperCase(Locale.ROOT));
+        }
+
         List<SanPham> result = new ArrayList<>();
         Set<String> trongFile = new HashSet<>();
         for (ExcelXlsx.Dong row : rows) {
             try {
-                String ma = row.batBuoc("maSP").toUpperCase(java.util.Locale.ROOT);
-                if (daCo.contains(ma)) throw new IllegalArgumentException("Mã sản phẩm " + ma + " đã có trong SQL Server.");
-                if (!trongFile.add(ma)) throw new IllegalArgumentException("Mã sản phẩm " + ma + " bị lặp trong Excel.");
+                String ma = row.batBuoc("maSP").toUpperCase(Locale.ROOT);
+                if (daCo.contains(ma)) {
+                    throw new IllegalArgumentException("Mã sản phẩm " + ma + " đã có trong SQL Server.");
+                }
+                if (!trongFile.add(ma)) {
+                    throw new IllegalArgumentException("Mã sản phẩm " + ma + " bị lặp trong Excel.");
+                }
                 String tenDM = row.batBuoc("danhMuc");
-                DanhMucSP danhMuc;
-                if (tenDM.matches("(?i)DM00[1-7]"))
-                    danhMuc = DanhMucSP.values()[Integer.parseInt(tenDM.substring(2))-1];
-                else danhMuc = DanhMucSP.tuTen(tenDM);
-                entity.ThuongHieu th = thuongHieu.get(row.batBuoc("maTH").toUpperCase(java.util.Locale.ROOT));
-                if (th == null) throw new IllegalArgumentException("Mã thương hiệu không tồn tại: " + row.lay("maTH"));
+                DanhMucSP danhMuc = tenDM.matches("(?i)DM00[1-7]")
+                        ? DanhMucSP.values()[Integer.parseInt(tenDM.substring(2)) - 1]
+                        : DanhMucSP.tuTen(tenDM);
+                ThuongHieu th = thuongHieu.get(row.batBuoc("maTH").toUpperCase(Locale.ROOT));
+                if (th == null) {
+                    throw new IllegalArgumentException("Mã thương hiệu không tồn tại: " + row.lay("maTH"));
+                }
+
                 SanPham p = new SanPham(ma, row.batBuoc("tenSP"), danhMuc, th,
                         row.lay("thongSoKyThuat"), ExcelXlsx.soThucDuong(row, "giaNiemYet"),
                         row.lay("model"), row.lay("donViTinh").isEmpty() ? "Cái" : row.lay("donViTinh"),
@@ -152,49 +146,62 @@ public class SanPhamBUS {
                 kiemTraDuLieu(p);
                 result.add(p);
             } catch (RuntimeException ex) {
-                if (ex.getMessage()!=null && ex.getMessage().startsWith("Dòng ")) throw ex;
+                if (ex.getMessage() != null && ex.getMessage().startsWith("Dòng ")) {
+                    throw ex;
+                }
                 throw new IllegalArgumentException("Dòng " + row.soDong() + ": " + ex.getMessage(), ex);
             }
         }
         return result;
     }
 
-    /** Import them moi: tat ca thanh cong hoac tat ca rollback. */
+    /** Nhập hàng loạt sản phẩm mới từ danh sách đã đọc (1 transaction). */
     public int nhapExcel(List<SanPham> danhSach) {
-        if (danhSach == null || danhSach.isEmpty())
+        yeuCauQuanLy();
+        if (danhSach == null || danhSach.isEmpty()) {
             throw new IllegalArgumentException("Không có sản phẩm để import.");
+        }
         Set<String> ma = new HashSet<>();
         for (SanPham p : danhSach) {
             kiemTraDuLieu(p);
-            if (!ma.add(p.getMaSP().toUpperCase(java.util.Locale.ROOT)))
+            if (!ma.add(p.getMaSP().toUpperCase(Locale.ROOT))) {
                 throw new IllegalArgumentException("Trùng mã sản phẩm trong file: " + p.getMaSP());
+            }
             p.capNhatTinhTrang();
         }
-        return sanPhamDAO.themHangLoat(maNVDangNhap, danhSach);
+        return sanPhamDAO.themHangLoat(danhSach);
     }
 
-    /** Nhap them ton kho, khong ghi de so luong dang co. */
-    public int boSungTonExcel(Path file) {
-        List<ExcelXlsx.Dong> rows = ExcelXlsx.doc(file, "maSP", "soLuongNhap");
-        Map<String, Integer> soLuong = new java.util.LinkedHashMap<>();
-        for (ExcelXlsx.Dong row : rows) {
-            String ma = row.batBuoc("maSP").toUpperCase(java.util.Locale.ROOT);
-            int sl = ExcelXlsx.soNguyen(row, "soLuongNhap", 0);
-            if (sl <= 0) throw new IllegalArgumentException("Dòng " + row.soDong()
-                    + ": số lượng nhập phải là số nguyên dương.");
-            if (soLuong.putIfAbsent(ma, sl) != null)
-                throw new IllegalArgumentException("Dòng " + row.soDong() + ": mã " + ma + " bị trùng.");
+    /** Xuất file Excel mẫu để nhập hàng loạt sản phẩm mới (.xlsx). */
+    public void xuatExcelMauNhapMoi(Path file) {
+        List<ThuongHieu> dsTH = thuongHieuDAO.layTatCa();
+        String maTH1 = dsTH.size() >= 1 ? dsTH.get(0).getMaThuongHieu() : "TH001";
+        String maTH2 = dsTH.size() >= 2 ? dsTH.get(1).getMaThuongHieu() : maTH1;
+
+        List<String> cot = List.of(
+                "maSP", "tenSP", "danhMuc", "maTH", "giaNiemYet", "soLuongTon",
+                "soLuongLoi", "soLuongTonToiThieu", "donViTinh", "model",
+                "thongSoKyThuat", "moTaSP");
+        List<List<String>> dongMau = List.of(
+                List.of("SP9001", "Smart Tivi OLED 55 inch 4K", DanhMucSP.TIVI.getTenHienThi(),
+                        maTH1, "21990000", "12", "0", "4", "Chiếc", "OLED55C4",
+                        "55 inch, 4K HDR10, 120Hz", "Tivi OLED siêu mỏng tiết kiệm điện"),
+                List.of("SP9002", "Tủ lạnh Inverter 380L", DanhMucSP.TU_LANH.getTenHienThi(),
+                        maTH2, "12490000", "20", "0", "5", "Cái", "RT38CB",
+                        "Dung tích 380L, Digital Inverter", "Tủ lạnh tiết kiệm điện Green Home")
+        );
+        ExcelXlsx.ghi(file, cot, dongMau);
+    }
+
+    private void yeuCauQuanLy() {
+        if (maNVDangNhap == null || maNVDangNhap.isBlank()) {
+            throw new SecurityException("Chưa đăng nhập.");
         }
-        return sanPhamDAO.congTonHangLoat(maNVDangNhap, soLuong);
+        if (!nhanVienDAO.laQuanLyHoatDong(maNVDangNhap)) {
+            throw new SecurityException("Chỉ Quản lý đang hoạt động mới được thực hiện thao tác này.");
+        }
     }
 
-    private SanPham layBatBuoc(String maSP) {
-        SanPham sp = sanPhamDAO.timTheoMa(maSP);
-        if (sp == null) throw new IllegalArgumentException("Không tìm thấy sản phẩm.");
-        return sp;
-    }
-
-    /** SQL cung co FK, nen du lieu phai ton tai trong dbo.ThuongHieu. */
     private void kiemTraThuongHieu(SanPham sp) {
         if (thuongHieuDAO.timTheoMa(sp.getThuongHieu().getMaThuongHieu()) == null) {
             throw new IllegalArgumentException("Thương hiệu chưa tồn tại trong CSDL.");
@@ -202,23 +209,32 @@ public class SanPhamBUS {
     }
 
     private void kiemTraDuLieu(SanPham sp) {
-        if (sp == null) throw new IllegalArgumentException("Sản phẩm không được null.");
-        if (sp.getMaSP() == null || sp.getMaSP().isBlank() || sp.getMaSP().length() > 20)
+        if (sp == null) {
+            throw new IllegalArgumentException("Sản phẩm không được null.");
+        }
+        if (sp.getMaSP() == null || sp.getMaSP().isBlank() || sp.getMaSP().length() > 20) {
             throw new IllegalArgumentException("Mã sản phẩm không hợp lệ.");
+        }
         if (sp.getTenSP() == null || sp.getTenSP().trim().length() < 2
-                || sp.getTenSP().trim().length() > 100)
+                || sp.getTenSP().trim().length() > 100) {
             throw new IllegalArgumentException("Tên sản phẩm phải từ 2 đến 100 ký tự.");
-        if (sp.getDanhMuc() == null || sp.getThuongHieu() == null)
+        }
+        if (sp.getDanhMuc() == null || sp.getThuongHieu() == null) {
             throw new IllegalArgumentException("Danh mục và thương hiệu là bắt buộc.");
-        if (sp.getDonViTinh() == null || sp.getDonViTinh().isBlank())
+        }
+        if (sp.getDonViTinh() == null || sp.getDonViTinh().isBlank()) {
             throw new IllegalArgumentException("Đơn vị tính không được trống.");
-        if (!Double.isFinite(sp.getGiaNiemYet()) || sp.getGiaNiemYet() <= 0)
+        }
+        if (!Double.isFinite(sp.getGiaNiemYet()) || sp.getGiaNiemYet() <= 0) {
             throw new IllegalArgumentException("Giá niêm yết phải lớn hơn 0.");
-        if (sp.getTinhTrang() == null)
+        }
+        if (sp.getTinhTrang() == null) {
             throw new IllegalArgumentException("Tình trạng sản phẩm không hợp lệ.");
+        }
         if (sp.getSoLuongTon() < 0 || sp.getSoLuongLoi() < 0
                 || sp.getSoLuongLoi() > sp.getSoLuongTon()
-                || sp.getSoLuongTonToiThieu() < 0)
+                || sp.getSoLuongTonToiThieu() < 0) {
             throw new IllegalArgumentException("Số lượng tồn/hàng lỗi không hợp lệ.");
+        }
     }
 }

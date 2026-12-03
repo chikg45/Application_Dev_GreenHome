@@ -1,13 +1,10 @@
 USE [master]
 GO
 /****** Object:  Database [QuanLyBanHang]    Script Date: 11/3/2026 4:31:43 AM ******/
+
 CREATE DATABASE [QuanLyBanHang]
- CONTAINMENT = NONE
- ON  PRIMARY 
-( NAME = N'QuanLyBanHang', FILENAME = N'C:\Program Files\Microsoft SQL Server\MSSQL15.SQLEXPRESS\MSSQL\DATA\QuanLyBanHang.mdf' , SIZE = 8192KB , MAXSIZE = UNLIMITED, FILEGROWTH = 65536KB )
- LOG ON 
-( NAME = N'QuanLyBanHang_log', FILENAME = N'C:\Program Files\Microsoft SQL Server\MSSQL15.SQLEXPRESS\MSSQL\DATA\QuanLyBanHang_log.ldf' , SIZE = 8192KB , MAXSIZE = 2048GB , FILEGROWTH = 65536KB )
- WITH CATALOG_COLLATION = DATABASE_DEFAULT
+GO
+
 GO
 ALTER DATABASE [QuanLyBanHang] SET COMPATIBILITY_LEVEL = 150
 GO
@@ -309,6 +306,10 @@ CREATE TABLE [dbo].[KhuyenMai](
 	[moTaKM] [nvarchar](500) NULL,
 	[loaiGiam] [varchar](20) NOT NULL,
 	[soTienGiam] [decimal](18, 2) NOT NULL,
+	[canNhapMa] [bit] NOT NULL,
+	[maCode] [varchar](30) NULL,
+	[giaTriDonToiThieu] [decimal](18, 2) NOT NULL,
+	[chiKhachThanhVien] [bit] NOT NULL,
 PRIMARY KEY CLUSTERED 
 (
 	[maKM] ASC
@@ -518,6 +519,25 @@ ALTER TABLE [dbo].[KhuyenMai] ADD  DEFAULT ((0)) FOR [phanTramGiam]
 GO
 ALTER TABLE [dbo].[KhuyenMai] ADD  DEFAULT ((0)) FOR [soTienGiam]
 GO
+ALTER TABLE [dbo].[KhuyenMai] ADD  DEFAULT ((0)) FOR [canNhapMa]
+GO
+ALTER TABLE [dbo].[KhuyenMai] ADD  DEFAULT ((0)) FOR [giaTriDonToiThieu]
+GO
+ALTER TABLE [dbo].[KhuyenMai] ADD  DEFAULT ((0)) FOR [chiKhachThanhVien]
+GO
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+SET ANSI_PADDING ON
+GO
+CREATE UNIQUE NONCLUSTERED INDEX [UX_KhuyenMai_maCode] ON [dbo].[KhuyenMai]
+(
+	[maCode] ASC
+)
+WHERE ([maCode] IS NOT NULL)
+WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, IGNORE_DUP_KEY = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
 ALTER TABLE [dbo].[LichSuSanPham] ADD  DEFAULT (sysdatetime()) FOR [thoiDiem]
 GO
 ALTER TABLE [dbo].[NhanVien] ADD  DEFAULT ((1)) FOR [dangLamViec]
@@ -669,6 +689,14 @@ GO
 ALTER TABLE [dbo].[KhuyenMai]  WITH CHECK ADD  CONSTRAINT [CK_GH_KM_MaChuan] CHECK  ((datalength([maKM])=(10) AND [maKM] like 'KM[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'))
 GO
 ALTER TABLE [dbo].[KhuyenMai] CHECK CONSTRAINT [CK_GH_KM_MaChuan]
+GO
+ALTER TABLE [dbo].[KhuyenMai]  WITH CHECK ADD  CONSTRAINT [CK_KM_GiaTriDonToiThieu] CHECK  (([giaTriDonToiThieu]>=(0)))
+GO
+ALTER TABLE [dbo].[KhuyenMai] CHECK CONSTRAINT [CK_KM_GiaTriDonToiThieu]
+GO
+ALTER TABLE [dbo].[KhuyenMai]  WITH CHECK ADD  CONSTRAINT [CK_KM_MaRieng] CHECK  ((([canNhapMa]=(0) AND [maCode] IS NULL) OR ([canNhapMa]=(1) AND len(ltrim(rtrim(isnull([maCode],''))))>=(3))))
+GO
+ALTER TABLE [dbo].[KhuyenMai] CHECK CONSTRAINT [CK_KM_MaRieng]
 GO
 ALTER TABLE [dbo].[LichSuSanPham]  WITH CHECK ADD CHECK  (([hanhDong]='XOA' OR [hanhDong]='SUA' OR [hanhDong]='THEM'))
 GO

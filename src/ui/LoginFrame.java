@@ -1,250 +1,196 @@
-
 package ui;
 
-import java.awt.*;
+import bus.DangNhapBUS;
+import entity.NhanVien;
+import enums.VaiTro;
+import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.GridBagLayout;
+import java.awt.GridLayout;
 import java.util.Arrays;
-import javax.swing.*;
-import javax.swing.border.*;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.JButton;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JPasswordField;
+import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
+import javax.swing.border.EmptyBorder;
+import javax.swing.border.MatteBorder;
+import ui.theme.UiTheme;
+import util.PhienDangNhap;
 
+/**
+ * Màn hình Đăng nhập hệ thống Green Home (UC011 - Studio Light Mode).
+ * Chỉ gọi tầng BUS (DangNhapBUS), không gọi DAO hay SQL trực tiếp.
+ */
 public class LoginFrame extends JFrame {
 
-    // Màu sắc sử dụng trong giao diện
-    private final Color LEFT_BG = new Color(32, 35, 43);
-    private final Color RIGHT_BG = new Color(19, 19, 19);
-    private final Color BLUE = new Color(39, 100, 235);
-    private final Color TEXT = new Color(230, 235, 245);
-    private final Color MUTED = new Color(143, 158, 180);
+    private final DangNhapBUS dangNhapBUS = new DangNhapBUS();
 
-    // Các thành phần cần xử lý sự kiện
-    private JTextField txtUsername;
-    private JPasswordField txtPassword;
-    private JButton btnLogin;
+    private JTextField txtTenDangNhap;
+    private JPasswordField txtMatKhau;
+    private JButton btnDangNhap;
+    private JLabel lblTrangThaiKetNoi;
+    private JButton btnKiemTraKetNoi;
 
     public LoginFrame() {
-        setTitle("Green Home - Đăng nhập");
-        setSize(1150, 650);
-        setMinimumSize(new Dimension(900, 520));
+        setTitle("Green Home - Đăng nhập hệ thống");
+        setSize(980, 580);
+        setMinimumSize(new Dimension(840, 500));
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
 
-        initComponents();
-        initEvents();
+        khoiTaoGiaoDien();
+        ganSuKien();
+        capNhatTrangThaiKetNoi();
     }
 
-    // Tạo giao diện chính
-    private void initComponents() {
-        JPanel mainPanel = new JPanel(new GridLayout(1, 2));
-
-        mainPanel.add(createLeftPanel());
-        mainPanel.add(createRightPanel());
-
-        setContentPane(mainPanel);
+    private void khoiTaoGiaoDien() {
+        JPanel pnlChinh = new JPanel(new GridLayout(1, 2));
+        pnlChinh.add(taoPanelGioiThieu());
+        pnlChinh.add(taoPanelDangNhap());
+        setContentPane(pnlChinh);
     }
 
-    // Phần giới thiệu bên trái
-    private JPanel createLeftPanel() {
-        JPanel panel = new JPanel(new BorderLayout());
-        panel.setBackground(LEFT_BG);
-        panel.setBorder(new EmptyBorder(28, 35, 24, 35));
+    private JPanel taoPanelGioiThieu() {
+        JPanel pnlTrai = new JPanel(new BorderLayout());
+        pnlTrai.setBackground(UiTheme.BRAND_EMERALD_SOFT);
+        pnlTrai.setBorder(new EmptyBorder(32, 36, 32, 36));
 
-        // Logo
-        JLabel lblLogo = new JLabel("G   GREEN HOME");
-        lblLogo.setForeground(new Color(90, 211, 165));
-        lblLogo.setFont(new Font("SansSerif", Font.BOLD, 17));
-        panel.add(lblLogo, BorderLayout.NORTH);
+        JPanel pnlBrand = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        pnlBrand.setOpaque(false);
+        pnlBrand.add(new UiIcon.Avatar("G", UiTheme.BRAND_EMERALD, 36, 10));
+        pnlBrand.add(UiTheme.taoNhan("GREEN HOME", 18, Font.BOLD, UiTheme.BRAND_EMERALD_DARK));
+        pnlTrai.add(pnlBrand, BorderLayout.NORTH);
 
-        // Nội dung giới thiệu
-        JPanel intro = new JPanel();
-        intro.setLayout(new BoxLayout(intro, BoxLayout.Y_AXIS));
-        intro.setOpaque(false);
+        JLabel lblTieuDe = new JLabel("<html>Phần mềm bán hàng<br>Siêu thị Điện máy Green Home</html>");
+        lblTieuDe.setFont(UiTheme.font(26, Font.BOLD));
+        lblTieuDe.setForeground(UiTheme.TEXT_PRIMARY);
 
-        JLabel lblSmall = new JLabel("HỆ THỐNG BÁN HÀNG TẠI QUẦY");
-        lblSmall.setForeground(MUTED);
-        lblSmall.setFont(new Font("SansSerif", Font.BOLD, 11));
+        JPanel pnlGiua = new JPanel(new GridBagLayout());
+        pnlGiua.setOpaque(false);
+        pnlGiua.add(lblTieuDe);
+        pnlTrai.add(pnlGiua, BorderLayout.CENTER);
 
-        JLabel lblTitle = new JLabel(
-            "<html>Một nơi cho mọi<br>nghiệp vụ cửa hàng.</html>"
-        );
-        lblTitle.setForeground(new Color(142, 180, 227));
-        lblTitle.setFont(new Font("SansSerif", Font.BOLD, 29));
-
-        JLabel lblDescription = new JLabel(
-            "<html>Bán hàng, chăm sóc khách hàng và xử lý đổi trả<br>"
-            + "với vai trò rõ ràng.</html>"
-        );
-        lblDescription.setForeground(MUTED);
-        lblDescription.setFont(new Font("SansSerif", Font.PLAIN, 13));
-
-        intro.add(lblSmall);
-        intro.add(Box.createVerticalStrut(22));
-        intro.add(lblTitle);
-        intro.add(Box.createVerticalStrut(18));
-        intro.add(lblDescription);
-        intro.add(Box.createVerticalStrut(28));
-
-        addFeature(intro, "✓  Bán hàng và thanh toán");
-        addFeature(intro, "✓  Đổi / trả và phê duyệt");
-        addFeature(intro, "✓  Thống kê và quản lý");
-
-        JPanel center = new JPanel(new GridBagLayout());
-        center.setOpaque(false);
-        center.add(intro);
-
-        panel.add(center, BorderLayout.CENTER);
-
-        JLabel lblFooter = new JLabel(
-            "Green Home - Sàn bán hàng tốc độ và an toàn"
-        );
-        lblFooter.setForeground(MUTED);
-        lblFooter.setFont(new Font("SansSerif", Font.PLAIN, 11));
-
-        panel.add(lblFooter, BorderLayout.SOUTH);
-
-        return panel;
+        return pnlTrai;
     }
 
-    // Thêm một dòng mô tả tính năng
-    private void addFeature(JPanel panel, String text) {
-        JLabel label = new JLabel(text);
-        label.setForeground(MUTED);
-        label.setFont(new Font("SansSerif", Font.PLAIN, 13));
+    private JPanel taoPanelDangNhap() {
+        JPanel pnlPhai = new JPanel(new GridBagLayout());
+        pnlPhai.setBackground(UiTheme.BG_APP);
+        pnlPhai.setBorder(new MatteBorder(0, 1, 0, 0, UiTheme.BORDER));
 
-        panel.add(label);
-        panel.add(Box.createVerticalStrut(10));
+        UiTheme.RoundedPanel pnlCard = new UiTheme.RoundedPanel(UiTheme.BG_SURFACE, UiTheme.BORDER, 16);
+        pnlCard.setLayout(new BoxLayout(pnlCard, BoxLayout.Y_AXIS));
+        pnlCard.setBorder(new EmptyBorder(32, 34, 30, 34));
+        pnlCard.setPreferredSize(new Dimension(430, 410));
+
+        JLabel lblTieuDe = UiTheme.taoNhan("Đăng nhập", 26, Font.BOLD, UiTheme.TEXT_PRIMARY);
+        lblTieuDe.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        txtTenDangNhap = new JTextField();
+        txtMatKhau = new JPasswordField();
+        dinhDangONhap(txtTenDangNhap);
+        dinhDangONhap(txtMatKhau);
+
+        btnDangNhap = UiTheme.taoNutChinh("Đăng nhập");
+        btnDangNhap.setAlignmentX(Component.LEFT_ALIGNMENT);
+        btnDangNhap.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
+        btnDangNhap.setPreferredSize(new Dimension(340, 44));
+
+        pnlCard.add(lblTieuDe);
+        pnlCard.add(Box.createVerticalStrut(26));
+        pnlCard.add(taoNhanTruong("Tên đăng nhập"));
+        pnlCard.add(Box.createVerticalStrut(8));
+        pnlCard.add(txtTenDangNhap);
+        pnlCard.add(Box.createVerticalStrut(18));
+        pnlCard.add(taoNhanTruong("Mật khẩu"));
+        pnlCard.add(Box.createVerticalStrut(8));
+        pnlCard.add(txtMatKhau);
+        pnlCard.add(Box.createVerticalStrut(24));
+        pnlCard.add(btnDangNhap);
+        pnlCard.add(Box.createVerticalStrut(18));
+        pnlCard.add(taoDongTrangThaiKetNoi());
+
+        pnlPhai.add(pnlCard);
+        getRootPane().setDefaultButton(btnDangNhap);
+        return pnlPhai;
     }
 
-    // Phần đăng nhập bên phải
-    private JPanel createRightPanel() {
-        JPanel panel = new JPanel(new GridBagLayout());
-        panel.setBackground(RIGHT_BG);
+    private JPanel taoDongTrangThaiKetNoi() {
+        JPanel pnlKetNoi = new JPanel(new BorderLayout(8, 0));
+        pnlKetNoi.setOpaque(false);
+        pnlKetNoi.setAlignmentX(Component.LEFT_ALIGNMENT);
+        pnlKetNoi.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
 
-        JPanel form = new JPanel();
-        form.setLayout(new BoxLayout(form, BoxLayout.Y_AXIS));
-        form.setOpaque(false);
-        form.setPreferredSize(new Dimension(350, 380));
+        lblTrangThaiKetNoi = UiTheme.taoNhan("● Đang kiểm tra SQL Server...", 12, Font.BOLD, UiTheme.TEXT_MUTED);
+        btnKiemTraKetNoi = UiTheme.taoNutPhu("Kiểm tra lại");
+        btnKiemTraKetNoi.setPreferredSize(new Dimension(112, 32));
 
-        JLabel lblWelcome = new JLabel("CHÀO MỪNG TRỞ LẠI");
-        lblWelcome.setForeground(MUTED);
-        lblWelcome.setFont(new Font("SansSerif", Font.BOLD, 11));
-
-        JLabel lblTitle = new JLabel("Đăng nhập hệ thống");
-        lblTitle.setForeground(new Color(142, 180, 227));
-        lblTitle.setFont(new Font("SansSerif", Font.BOLD, 25));
-
-        JLabel lblDescription = new JLabel(
-            "Đăng nhập bằng tài khoản trong cơ sở dữ liệu."
-        );
-        lblDescription.setForeground(MUTED);
-        lblDescription.setFont(new Font("SansSerif", Font.PLAIN, 12));
-
-        txtUsername = new JTextField();
-        txtPassword = new JPasswordField();
-
-        styleInput(txtUsername);
-        styleInput(txtPassword);
-
-        btnLogin = new JButton("Đăng nhập  →");
-        btnLogin.setBackground(BLUE);
-        btnLogin.setForeground(Color.WHITE);
-        btnLogin.setFont(new Font("SansSerif", Font.BOLD, 14));
-        btnLogin.setFocusPainted(false);
-        btnLogin.setCursor(
-            new Cursor(Cursor.HAND_CURSOR)
-        );
-        btnLogin.setAlignmentX(Component.LEFT_ALIGNMENT);
-        btnLogin.setMaximumSize(
-            new Dimension(Integer.MAX_VALUE, 44)
-        );
-
-        form.add(lblWelcome);
-        form.add(Box.createVerticalStrut(10));
-        form.add(lblTitle);
-        form.add(Box.createVerticalStrut(12));
-        form.add(lblDescription);
-        form.add(Box.createVerticalStrut(32));
-
-        form.add(createLabel("Tên đăng nhập"));
-        form.add(Box.createVerticalStrut(8));
-        form.add(txtUsername);
-        form.add(Box.createVerticalStrut(18));
-
-        form.add(createLabel("Mật khẩu"));
-        form.add(Box.createVerticalStrut(8));
-        form.add(txtPassword);
-        form.add(Box.createVerticalStrut(24));
-
-        form.add(btnLogin);
-
-        panel.add(form);
-
-        getRootPane().setDefaultButton(btnLogin);
-
-        return panel;
+        pnlKetNoi.add(lblTrangThaiKetNoi, BorderLayout.CENTER);
+        pnlKetNoi.add(btnKiemTraKetNoi, BorderLayout.EAST);
+        return pnlKetNoi;
     }
 
-    // Tạo nhãn cho ô nhập liệu
-    private JLabel createLabel(String text) {
-        JLabel label = new JLabel(text);
-        label.setForeground(MUTED);
-        label.setFont(new Font("SansSerif", Font.PLAIN, 13));
-        label.setAlignmentX(Component.LEFT_ALIGNMENT);
-        return label;
+    private JLabel taoNhanTruong(String text) {
+        JLabel lbl = UiTheme.taoNhan(text, 13, Font.BOLD, UiTheme.TEXT_MUTED);
+        lbl.setAlignmentX(Component.LEFT_ALIGNMENT);
+        return lbl;
     }
 
-    // Định dạng ô nhập liệu
-    private void styleInput(JTextField input) {
-        input.setBackground(RIGHT_BG);
-        input.setForeground(TEXT);
-        input.setCaretColor(Color.WHITE);
-        input.setFont(new Font("SansSerif", Font.PLAIN, 14));
-
-        input.setBorder(new CompoundBorder(
-            new LineBorder(new Color(60, 64, 72), 1, true),
-            new EmptyBorder(8, 12, 8, 12)
-        ));
-
-        input.setAlignmentX(Component.LEFT_ALIGNMENT);
-        input.setMaximumSize(
-            new Dimension(Integer.MAX_VALUE, 44)
-        );
-        input.setPreferredSize(new Dimension(350, 44));
+    private void dinhDangONhap(JTextField txt) {
+        UiTheme.dinhDangInput(txt);
+        txt.setAlignmentX(Component.LEFT_ALIGNMENT);
+        txt.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
+        txt.setPreferredSize(new Dimension(340, 44));
     }
 
-    // Xử lý sự kiện đăng nhập
-    private void initEvents() {
-        btnLogin.addActionListener(e -> handleLogin());
+    private void ganSuKien() {
+        btnDangNhap.addActionListener(e -> xuLyDangNhap());
+        btnKiemTraKetNoi.addActionListener(e -> capNhatTrangThaiKetNoi());
     }
 
-    private void handleLogin() {
-        String username = txtUsername.getText().trim();
-        char[] password = txtPassword.getPassword();
-
-        if (username.isEmpty() || password.length == 0) {
-            JOptionPane.showMessageDialog(
-                this,
-                "Vui lòng nhập tên đăng nhập và mật khẩu!",
-                "Thông báo",
-                JOptionPane.WARNING_MESSAGE
-            );
+    /** Kiểm tra kết nối SQL Server qua BUS; khóa nút Đăng nhập nếu chưa kết nối. */
+    private void capNhatTrangThaiKetNoi() {
+        boolean daKetNoi = dangNhapBUS.kiemTraKetNoi();
+        if (daKetNoi) {
+            lblTrangThaiKetNoi.setText("● Đã kết nối SQL Server");
+            lblTrangThaiKetNoi.setForeground(UiTheme.BRAND_EMERALD_DARK);
         } else {
-            char[] matKhauChoWorker = Arrays.copyOf(password, password.length);
-            util.SwingTask.chay(this, "Đăng nhập", () -> {
-                try { return new dao.DangNhapDAO().dangNhap(username, matKhauChoWorker); }
-                finally { Arrays.fill(matKhauChoWorker, '\0'); }
-            }, nv -> {
-                util.PhienDangNhap.batDau(nv);
-                new MainFrame(nv.getHoTen(), nv.getTaiKhoan().getVaiTro() == entity.VaiTro.QUAN_LY).setVisible(true);
-                dispose();
-            });
-            txtPassword.setText("");
+            lblTrangThaiKetNoi.setText("● Chưa kết nối SQL Server");
+            lblTrangThaiKetNoi.setForeground(UiTheme.DANGER_RED);
         }
-        Arrays.fill(password, '\0');
+        btnDangNhap.setEnabled(daKetNoi);
     }
 
-    // Chạy thử giao diện
+    private void xuLyDangNhap() {
+        String tenDangNhap = txtTenDangNhap.getText().trim();
+        char[] matKhau = txtMatKhau.getPassword();
+        try {
+            if (tenDangNhap.isEmpty() || matKhau.length == 0) {
+                UiTheme.hienThiCanhBao(this, "Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu.");
+                return;
+            }
+            NhanVien nv = dangNhapBUS.dangNhap(tenDangNhap, matKhau);
+            PhienDangNhap.batDau(nv);
+            boolean laQuanLy = (nv.getTaiKhoan().getVaiTro() == VaiTro.QUAN_LY);
+            new MainFrame(nv.getHoTen(), laQuanLy).setVisible(true);
+            dispose();
+        } catch (Exception ex) {
+            UiTheme.hienThiLoi(this, ex);
+        } finally {
+            Arrays.fill(matKhau, '\0');
+            txtMatKhau.setText("");
+        }
+    }
+
     public static void main(String[] args) {
-        SwingUtilities.invokeLater(() -> {
-            new LoginFrame().setVisible(true);
-        });
+        SwingUtilities.invokeLater(() -> new LoginFrame().setVisible(true));
     }
 }

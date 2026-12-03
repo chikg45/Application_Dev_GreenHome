@@ -1,346 +1,560 @@
 package bus;
 
 import dao.BanHangDAO;
-import entity.*;
-import enums.TinhTrangSP;
-import java.math.*;
-import java.sql.SQLException;
+import dao.KhachHangDAO;
+import dto.BaoGiaDTO;
+import dto.DongBaoGiaDTO;
+import entity.ChiTietDonHang;
+import entity.ChiTietHoaDon;
+import entity.DonHang;
+import entity.HoaDon;
+import entity.KhachHang;
+import entity.KhuyenMai;
+import entity.NhanVien;
+import entity.SanPham;
+import enums.PhuongThucThanhToan;
+import enums.TrangThaiDonHang;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.TreeSet;
 
-/** Kiểm tra nghiệp vụ, tính tiền bằng BigDecimal; entity gốc được giữ nguyên. */
+/**
+ * Lớp nghiệp vụ Bán hàng, Tính khuyến mãi, Tính điểm tích lũy, Tách thuế VAT 10% và Thanh toán (UC001).
+ */
 public class BanHangBUS {
-    private final BanHangDAO dao = new BanHangDAO();
+    public static final String VIETQR_BANK_ID = "963388";
+    public static final String VIETQR_TEN_NGAN_HANG = "Timo (BVBank)";
+    public static final String VIETQR_SO_TAI_KHOAN = "03032006799244";
+    public static final String VIETQR_CHU_TAI_KHOAN = "GREEN HOME";
+    public static final String VIETQR_TEMPLATE = "compact2";
 
-    public record DongGia(String maSP, String tenSP, int soLuong, BigDecimal donGia,
-                          BigDecimal giamKM, BigDecimal giamDiem, String maKM) {
-        public BigDecimal tongHang() { return donGia.multiply(BigDecimal.valueOf(soLuong)); }
-        public BigDecimal thucTra() { return tongHang().subtract(giamKM).subtract(giamDiem); }
-    }
-    public record BaoGia(String maKH, int diemHienTai, String maKM, boolean dungDiem,
-                         List<DongGia> dong, BigDecimal tongHang, BigDecimal giamKM,
-                         int diemDung, int diemCong, BigDecimal canTra) {
-        public BaoGia { dong = List.copyOf(dong); }
-    }
-    public List<SanPham> getSanPhams() throws SQLException {
-        return dao.doc(c -> dao.sanPhams(c, null, false));
+    private final BanHangDAO banHangDAO = new BanHangDAO();
+    private final KhachHangDAO khachHangDAO = new KhachHangDAO();
+
+    /** Kiểm tra định dạng số điện thoại 10 chữ số bắt đầu bằng 0. */
+    public static boolean laSoDienThoaiHopLe(String sdt) {
+        return sdt != null && sdt.trim().matches("0[0-9]{9}");
     }
 
-    public List<KhachHang> getKhachHangs() throws SQLException {
-        return dao.doc(c -> dao.khachHangs(c, null, false));
+    /** Tìm chính xác 100% khách hàng theo SĐT từ danh sách có sẵn. */
+    public static KhachHang timChinhXacTheoSDTTrongDanhSach(List<KhachHang> danhSach, String sdt) {
+        if (!laSoDienThoaiHopLe(sdt)) {
+            throw new IllegalArgumentException("Số điện thoại phải gồm đúng 10 chữ số bắt đầu bằng 0.");
+        }
+        if (danhSach == null) {
+            return null;
+        }
+        String sdtChuan = sdt.trim();
+        for (KhachHang kh : danhSach) {
+            if (sdtChuan.equals(kh.getSdtKH())) {
+                return kh;
+            }
+        }
+        return null;
     }
 
-    public KhachHang getKhachVangLai() throws SQLException {
-        return dao.khachVangLai();
+    /** Tìm chính xác hồ sơ khách hàng theo số điện thoại trong SQL Server. */
+    public KhachHang timKhachChinhXacTheoSDT(String sdt) {
+        if (!laSoDienThoaiHopLe(sdt)) {
+            throw new IllegalArgumentException("Số điện thoại phải gồm đúng 10 chữ số bắt đầu bằng 0.");
+        }
+        return khachHangDAO.timTheoSDT(sdt.trim());
     }
 
-    // ==================== NGHIEP VU SAN PHAM ====================
+    /** Tạo nội dung chuyển khoản tự động, không dấu, có nghĩa theo mã hóa đơn. */
+    public static String taoMoTaChuyenKhoan(String maHD) {
+        String ma = (maHD == null || maHD.isBlank()) ? "DONHANG" : maHD.trim();
+        return "Thanh toan hoa don " + ma + " Green Home";
+    }
+
+    /** Tạo URL ảnh VietQR thật (Timo - compact2) từ img.vietqr.io. */
+    public static String taoUrlVietQR(String maHD, BigDecimal soTien) {
+        BigDecimal tienChuan = (soTien == null || soTien.signum() < 0)
+                ? BigDecimal.ZERO : soTien.setScale(0, RoundingMode.HALF_UP);
+        String moTa = URLEncoder.encode(taoMoTaChuyenKhoan(maHD), StandardCharsets.UTF_8).replace("+", "%20");
+        String chuTK = URLEncoder.encode(VIETQR_CHU_TAI_KHOAN, StandardCharsets.UTF_8).replace("+", "%20");
+        return "https://img.vietqr.io/image/" + VIETQR_BANK_ID + "-" + VIETQR_SO_TAI_KHOAN
+                + "-" + VIETQR_TEMPLATE + ".svg?amount=" + tienChuan.toPlainString()
+                + "&addInfo=" + moTa + "&accountName=" + chuTK;
+    }
+
+    /** Phát sinh mã hóa đơn mới (HD + 8 chữ số). */
+    public String phatSinhMaHoaDon() {
+        return banHangDAO.phatSinhMa("HD");
+    }
+
+    /** Lấy danh sách toàn bộ sản phẩm phục vụ màn hình bán hàng. */
+    public List<SanPham> layDanhSachSanPham() {
+        return banHangDAO.layTatCaSanPham();
+    }
+
+    /** Lấy danh sách toàn bộ khách hàng phục vụ tìm kiếm khi bán hàng. */
+    public List<KhachHang> layDanhSachKhachHang() {
+        return banHangDAO.layTatCaKhachHang();
+    }
+
+    /** Trả về hồ sơ Khách vãng lai mặc định (VL00000000) trong bộ nhớ, không truy vấn SQL. */
+    public KhachHang layKhachVangLai() {
+        return KhachHang.taoKhachVangLai();
+    }
+
+    /** Thêm nhanh khách hàng mới tại quầy qua KhachHangDAO. */
+    public KhachHang themKhach(String ten, String sdt, String diaChi) {
+        KhachHangBUS.kiemTra(ten, sdt, diaChi);
+        String sdtChuan = sdt.trim();
+        KhachHang daTonTai = khachHangDAO.timTheoSDT(sdtChuan);
+        if (daTonTai != null) {
+            throw new IllegalArgumentException(
+                    "Số điện thoại " + sdtChuan + " đã tồn tại ở hồ sơ " + daTonTai.getMaKH() + ".");
+        }
+        return khachHangDAO.them(ten.trim(), sdtChuan, diaChi == null ? "" : diaChi.trim());
+    }
+
+    /** Giá niêm yết đã gồm 10% VAT nên giá chưa thuế = làm tròn(giaNiemYet / 1.1). */
+    public static long tinhGiaChuaThueVAT(double giaNiemYet) {
+        if (!Double.isFinite(giaNiemYet) || giaNiemYet < 0) {
+            throw new IllegalArgumentException("Giá niêm yết không hợp lệ.");
+        }
+        return Math.round(giaNiemYet / 1.1);
+    }
+
+    /** Tiền thuế VAT (10%) = giá niêm yết làm tròn - giá chưa thuế. */
+    public static long tinhTienVAT(double giaNiemYet) {
+        long giaLamTron = Math.round(giaNiemYet);
+        return giaLamTron - tinhGiaChuaThueVAT(giaNiemYet);
+    }
+
+    /** Chuẩn hóa giá trị tiền BigDecimal với 2 chữ số thập phân. */
+    public static BigDecimal tien(double giaTri) {
+        if (!Double.isFinite(giaTri) || giaTri < 0) {
+            throw new IllegalArgumentException("Giá trị tiền không hợp lệ.");
+        }
+        return BigDecimal.valueOf(giaTri).setScale(2, RoundingMode.HALF_UP);
+    }
 
     /**
-     * Tinh gia san pham sau khi giam theo phan tram.
+     * Kiểm tra số lượng nhập trực tiếp trên bảng giỏ hàng:
+     * phải là số nguyên từ 1 đến số lượng có thể bán của sản phẩm.
      */
-    public static BigDecimal tinhGiaSauGiam(
-            SanPham sp, double phanTramGiam) {
-
+    public static int kiemTraSoLuongNhap(SanPham sp, String chuoiSoLuong) {
         if (sp == null) {
-            throw new IllegalArgumentException("Sản phẩm không được null.");
+            throw new IllegalArgumentException("Không tìm thấy sản phẩm trong danh mục.");
         }
-        if (!Double.isFinite(phanTramGiam)
-                || phanTramGiam < 0 || phanTramGiam > 100) {
-            throw new IllegalArgumentException("Phần trăm giảm không hợp lệ.");
+        if (chuoiSoLuong == null || chuoiSoLuong.trim().isEmpty()) {
+            throw new IllegalArgumentException("Số lượng không được để trống.");
         }
-
-        return tien(sp.getGiaNiemYet())
-                .multiply(BigDecimal.valueOf(100 - phanTramGiam))
-                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+        int soLuong;
+        try {
+            soLuong = Integer.parseInt(chuoiSoLuong.trim());
+        } catch (NumberFormatException ex) {
+            throw new IllegalArgumentException("Số lượng phải là số nguyên dương.");
+        }
+        if (soLuong < 1) {
+            throw new IllegalArgumentException("Số lượng phải lớn hơn hoặc bằng 1.");
+        }
+        if (!sp.kiemTraDuSoLuongBan(soLuong)) {
+            throw new IllegalArgumentException(
+                    "Số lượng vượt quá tồn sẵn bán (" + sp.getSoLuongCoTheBan() + ").");
+        }
+        return soLuong;
     }
 
     /**
-     * Kiem tra san pham co the ban va du so luong ton hay khong.
+     * Kiểm tra số tiền nhập ở màn hình Thanh toán (Tiền mặt >= phải trả; Chuyển khoản == phải trả).
      */
-    public static boolean kiemTraConHang(SanPham sp, int soLuongCan) {
-        return sp != null
-                && soLuongCan > 0
-                && sp.getTinhTrang() == TinhTrangSP.DangBan
-                && sp.getSoLuongCoTheBan() >= soLuongCan;
-    }
-
-    // ==================== NGHIEP VU DON HANG ====================
-
-    public static boolean coTheXacNhanDonHang(DonHang donHang) {
-        return donHang != null
-                && donHang.getMaDH() != null
-                && !donHang.getMaDH().isBlank()
-                && donHang.getNgayDat() != null
-                && donHang.getTrangThaiDH() != null
-                && donHang.getKhachHang() != null
-                && donHang.getNhanVien() != null
-                && !donHang.getDanhSachChiTietDonHang().isEmpty();
-    }
-
-    public static BigDecimal tinhThanhTienDonHang(ChiTietDonHang chiTiet) {
-        if (chiTiet == null) {
-            throw new IllegalArgumentException("Chi tiết đơn hàng không được null.");
+    public static BigDecimal kiemTraTienThanhToan(PhuongThucThanhToan phuongThuc,
+                                                  String chuoiTien, BigDecimal tongPhaiTra) {
+        if (chuoiTien == null || chuoiTien.trim().isEmpty()) {
+            throw new IllegalArgumentException("Vui lòng nhập số tiền thanh toán.");
         }
-        return BigDecimal.valueOf(chiTiet.getDonGia())
-                .multiply(BigDecimal.valueOf(chiTiet.getSoLuong()))
-                .setScale(2, RoundingMode.HALF_UP);
+        BigDecimal soTien;
+        try {
+            String sach = chuoiTien.trim().replace(",", "").replace(" ", "");
+            soTien = new BigDecimal(sach).setScale(2, RoundingMode.HALF_UP);
+        } catch (NumberFormatException ex) {
+            throw new IllegalArgumentException("Số tiền phải là số hợp lệ.");
+        }
+        if (soTien.signum() < 0) {
+            throw new IllegalArgumentException("Số tiền không được âm.");
+        }
+        if (phuongThuc == PhuongThucThanhToan.TIEN_MAT && soTien.compareTo(tongPhaiTra) < 0) {
+            BigDecimal thieu = tongPhaiTra.subtract(soTien);
+            throw new IllegalArgumentException("Khách đưa còn thiếu "
+                    + String.format(Locale.forLanguageTag("vi-VN"), "%,.0f đ.", thieu));
+        }
+        if (phuongThuc == PhuongThucThanhToan.CHUYEN_KHOAN && soTien.compareTo(tongPhaiTra) != 0) {
+            throw new IllegalArgumentException(
+                    "Số tiền chuyển khoản phải đúng bằng tổng phải trả ("
+                    + String.format(Locale.forLanguageTag("vi-VN"), "%,.0f đ", tongPhaiTra) + ").");
+        }
+        return soTien;
     }
 
-    public static BigDecimal tinhTongTienDonHang(DonHang donHang) {
-        if (donHang == null) {
-            throw new IllegalArgumentException("Đơn hàng không được null.");
+    /** Tính số tiền giảm của 1 khuyến mãi cho 1 đơn vị sản phẩm tại thời điểm bán. */
+    public static BigDecimal tinhGiamMotSanPham(KhuyenMai km, BigDecimal giaNiemYet, LocalDateTime thoiDiem) {
+        if (km == null || giaNiemYet == null) {
+            return tien(0);
         }
-
-        BigDecimal tong = BigDecimal.ZERO;
-        for (ChiTietDonHang chiTiet : donHang.getDanhSachChiTietDonHang()) {
-            tong = tong.add(tinhThanhTienDonHang(chiTiet));
-        }
-        return tong.setScale(2, RoundingMode.HALF_UP);
+        double tienGiam = km.tinhTienGiamTaiThoiDiem(giaNiemYet.doubleValue(), thoiDiem);
+        return tien(tienGiam).min(giaNiemYet);
     }
 
-    // ==================== NGHIEP VU HOA DON ====================
-
-    public static BigDecimal tinhThanhTienChiTietHoaDon(ChiTietHoaDon chiTiet) {
-        if (chiTiet == null) {
-            throw new IllegalArgumentException("Chi tiết hóa đơn không được null.");
+    /**
+     * Tính báo giá đơn hàng: mỗi sản phẩm chọn 1 khuyến mãi tốt nhất (KM-05),
+     * khách vãng lai không dùng và không tích điểm (TD-01), 1 điểm = 1.000đ,
+     * tích 1 điểm cho mỗi 100.000đ thực thanh toán (TD-02..TD-05).
+     */
+    public static BaoGiaDTO tinhGia(List<SanPham> sanPhams, Map<String, Integer> gioHang,
+                                    KhachHang kh, String maKMNhap, boolean dungDiem,
+                                    LocalDateTime thoiDiem) {
+        if (gioHang == null || gioHang.isEmpty()) {
+            throw new IllegalArgumentException("Giỏ hàng đang trống.");
         }
-
-        BigDecimal tienHang = BigDecimal.valueOf(chiTiet.getDonGia())
-                .multiply(BigDecimal.valueOf(chiTiet.getSoLuong()));
-        BigDecimal thanhTien = tienHang
-                .subtract(BigDecimal.valueOf(chiTiet.getSoTienGiam()));
-
-        return thanhTien.max(BigDecimal.ZERO)
-                .setScale(2, RoundingMode.HALF_UP);
-    }
-
-    public static BigDecimal tinhTongTienHang(HoaDon hoaDon) {
-        if (hoaDon == null) {
-            throw new IllegalArgumentException("Hóa đơn không được null.");
+        String code = (maKMNhap == null) ? "" : maKMNhap.trim().toUpperCase(Locale.ROOT);
+        boolean laKhachVangLai = (kh == null) || kh.laKhachVangLai();
+        if (dungDiem && laKhachVangLai) {
+            throw new IllegalArgumentException("Khách vãng lai không được sử dụng điểm tích lũy.");
         }
 
-        BigDecimal tong = BigDecimal.ZERO;
-        for (ChiTietHoaDon chiTiet : hoaDon.getDanhSachChiTietHoaDon()) {
-            tong = tong.add(BigDecimal.valueOf(chiTiet.getDonGia())
-                    .multiply(BigDecimal.valueOf(chiTiet.getSoLuong())));
+        Map<String, SanPham> spMap = lapBanDoSanPham(sanPhams);
+        BigDecimal tongTienHangTruocGiam = kiemTraGioHangVaTinhTongGoc(spMap, gioHang);
+
+        TrangThaiMaKM trangThaiMa = new TrangThaiMaKM(code.isEmpty());
+        List<DongBaoGiaDTO> danhSachDong = new ArrayList<>();
+        BigDecimal tongTienHang = tien(0);
+        BigDecimal tongGiamKM = tien(0);
+
+        for (String maSP : new TreeSet<>(gioHang.keySet())) {
+            SanPham sp = spMap.get(maSP);
+            int soLuong = gioHang.get(maSP);
+            BigDecimal gia = tien(sp.getGiaNiemYet());
+            KetQuaKM kmTotNhat = timKhuyenMaiTotNhat(sp, gia, code, laKhachVangLai,
+                    tongTienHangTruocGiam, thoiDiem, trangThaiMa);
+
+            BigDecimal giamDong = kmTotNhat.giamMoiSP.multiply(BigDecimal.valueOf(soLuong));
+            DongBaoGiaDTO dong = new DongBaoGiaDTO(maSP, sp.getTenSP(), soLuong, gia,
+                    giamDong, tien(0), kmTotNhat.maKM);
+            danhSachDong.add(dong);
+            tongTienHang = tongTienHang.add(dong.getTongTienHang());
+            tongGiamKM = tongGiamKM.add(giamDong);
         }
-        return tong.setScale(2, RoundingMode.HALF_UP);
-    }
 
-    public static BigDecimal tinhTongTienGiamGia(HoaDon hoaDon) {
-        if (hoaDon == null) {
-            throw new IllegalArgumentException("Hóa đơn không được null.");
+        if (!trangThaiMa.hopLe) {
+            throw new IllegalArgumentException(trangThaiMa.lyDoTuChoi != null
+                    ? trangThaiMa.lyDoTuChoi
+                    : "Mã khuyến mãi không tồn tại hoặc không áp dụng cho sản phẩm trong giỏ.");
         }
 
-        BigDecimal tongGiam = BigDecimal.ZERO;
-        for (ChiTietHoaDon chiTiet : hoaDon.getDanhSachChiTietHoaDon()) {
-            tongGiam = tongGiam.add(BigDecimal.valueOf(chiTiet.getSoTienGiam()));
-        }
-        return tongGiam.setScale(2, RoundingMode.HALF_UP);
+        BigDecimal tienSauKM = tongTienHang.subtract(tongGiamKM);
+        int diemSuDung = dungDiem
+                ? Math.min(kh.getDiemTichLuy(), tienSauKM.divideToIntegralValue(BigDecimal.valueOf(1000)).intValue())
+                : 0;
+        List<DongBaoGiaDTO> danhSachDaPhanBo = phanBoGiamDiemTheoDong(danhSachDong, tienSauKM, diemSuDung);
+
+        BigDecimal tienCanTra = tienSauKM.subtract(BigDecimal.valueOf(diemSuDung).multiply(BigDecimal.valueOf(1000)));
+        int diemDuocCong = (kh == null) ? 0 : kh.tinhDiemCongThem(tienCanTra.doubleValue());
+
+        return new BaoGiaDTO(
+                kh == null ? "" : kh.getMaKH(),
+                laKhachVangLai ? 0 : kh.getDiemTichLuy(),
+                code, dungDiem, danhSachDaPhanBo,
+                tongTienHang, tongGiamKM, diemSuDung, diemDuocCong, tienCanTra);
     }
 
-    public static BigDecimal tinhTongTienThanhToan(HoaDon hoaDon) {
-        BigDecimal thanhToan = tinhTongTienHang(hoaDon)
-                .subtract(tinhTongTienGiamGia(hoaDon));
-        return thanhToan.max(BigDecimal.ZERO)
-                .setScale(2, RoundingMode.HALF_UP);
-    }
-
-
-    public KhachHang themKhach(String ten, String sdt, String diaChi) throws SQLException {
-        return dao.themKhach(ten.trim(), sdt.trim(), diaChi.trim());
-    }
-    public static BigDecimal tien(double n) {
-        if (!Double.isFinite(n) || n < 0) throw new IllegalArgumentException("Giá trị tiền không hợp lệ.");
-        return BigDecimal.valueOf(n).setScale(2, RoundingMode.HALF_UP);
-    }
-    public static BigDecimal giam(KhuyenMai k, BigDecimal gia, LocalDateTime luc) {
-        if (k.getNgayBatDau() == null || k.getNgayKetThuc() == null
-                || luc.isBefore(k.getNgayBatDau()) || luc.isAfter(k.getNgayKetThuc())) return tien(0);
-        BigDecimal n;
-        if (LoaiGiam.PHAN_TRAM.name().equals(k.getLoaiGiam())) {
-            if (!Double.isFinite(k.getPhanTramGiam()) || k.getPhanTramGiam() < 0 || k.getPhanTramGiam() > 100)
-                throw new IllegalArgumentException("Phần trăm khuyến mãi không hợp lệ.");
-            n = gia.multiply(BigDecimal.valueOf(k.getPhanTramGiam())).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
-        } else if (LoaiGiam.SO_TIEN.name().equals(k.getLoaiGiam())) n = tien(k.getSoTienGiam());
-        else throw new IllegalArgumentException("Loại khuyến mãi không hợp lệ.");
-        return n.min(gia);
-    }
-
-    /** Mỗi dòng chọn một khuyến mãi tốt nhất; mã nhập tay chỉ áp dụng SP có trong bảng liên kết. */
-    public static BaoGia tinhGia(List<SanPham> sanPhams, Map<String, Integer> gio, KhachHang kh,
-                                String code, boolean dungDiem, LocalDateTime luc) {
-        if (gio.isEmpty()) throw new IllegalArgumentException("Giỏ hàng đang trống.");
-        code = code == null ? "" : code.trim().toUpperCase(Locale.ROOT);
-        List<DongGia> ds = new ArrayList<>();
-        BigDecimal tong = tien(0), tongGiam = tien(0);
-        boolean codeHopLe = code.isEmpty();
+    private static Map<String, SanPham> lapBanDoSanPham(List<SanPham> sanPhams) {
         Map<String, SanPham> spMap = new HashMap<>();
-        for (SanPham s : sanPhams) spMap.put(s.getMaSP(), s);
-        for (String ma : new TreeSet<>(gio.keySet())) {
-            SanPham s = spMap.get(ma);
-            Integer sl = gio.get(ma);
-            if (s == null || sl == null || sl <= 0) throw new IllegalArgumentException("Sản phẩm/số lượng không hợp lệ.");
-            if (!kiemTraConHang(s, sl))
-                throw new IllegalArgumentException("Sản phẩm " + ma + " ngừng bán hoặc không đủ tồn kho.");
-            BigDecimal gia = tien(s.getGiaNiemYet()), best = tien(0); String maKM = null;
-            for (KhuyenMai k : s.getKhuyenMais()) {
-                boolean hieuLuc = !luc.isBefore(k.getNgayBatDau()) && !luc.isAfter(k.getNgayKetThuc());
-                if (hieuLuc && k.getMaKM().equalsIgnoreCase(code)) codeHopLe = true;
-                BigDecimal g = giam(k, gia, luc);
-                if (g.signum() > 0 && (g.compareTo(best) > 0 || (g.compareTo(best) == 0
-                        && (maKM == null || k.getMaKM().compareTo(maKM) < 0)))) { best = g; maKM = k.getMaKM(); }
+        if (sanPhams != null) {
+            for (SanPham sp : sanPhams) {
+                spMap.put(sp.getMaSP(), sp);
             }
-            BigDecimal giamDong = best.multiply(BigDecimal.valueOf(sl));
-            DongGia row = new DongGia(ma, s.getTenSP(), sl, gia, giamDong, tien(0), maKM);
-            ds.add(row); tong = tong.add(row.tongHang()); tongGiam = tongGiam.add(giamDong);
         }
-
-if (!codeHopLe) {
-    throw new IllegalArgumentException(
-        "Mã khuyến mãi hết hạn hoặc không áp dụng cho sản phẩm trong giỏ."
-    );
-}
-
-// Kiểm tra khách vãng lai
-boolean khachVangLai = kh != null
-        && "0000000000".equals(kh.getSdtKH());
-
-// Khách vãng lai không được sử dụng điểm
-if (dungDiem && (kh == null || khachVangLai)) {
-    throw new IllegalArgumentException(
-        "Khách vãng lai không sử dụng điểm tích lũy."
-    );
-}
-
-BigDecimal sauKM = tong.subtract(tongGiam);
-
-int diem = dungDiem
-        ? Math.min(
-            kh.getDiemTichLuy(),
-            sauKM.divideToIntegralValue(BigDecimal.valueOf(1000))
-                 .min(BigDecimal.valueOf(kh.getDiemTichLuy()))
-                 .intValueExact()
-          )
-        : 0;
-
-BigDecimal conDiem = BigDecimal.valueOf(diem)
-        .multiply(BigDecimal.valueOf(1000))
-        .setScale(2);
-
-BigDecimal trongSoCon = sauKM;
-
-List<DongGia> chia = new ArrayList<>();
-
-for (DongGia d : ds) {
-
-    BigDecimal trongSo = d.thucTra();
-
-    BigDecimal g = trongSoCon.signum() == 0
-            ? tien(0)
-            : conDiem.multiply(trongSo)
-                .divide(trongSoCon, 2, RoundingMode.DOWN);
-
-    chia.add(new DongGia(
-        d.maSP(),
-        d.tenSP(),
-        d.soLuong(),
-        d.donGia(),
-        d.giamKM(),
-        g,
-        d.maKM()
-    ));
-
-    conDiem = conDiem.subtract(g);
-    trongSoCon = trongSoCon.subtract(trongSo);
-}
-
-BigDecimal canTra = sauKM.subtract(
-    BigDecimal.valueOf(diem).multiply(BigDecimal.valueOf(1000))
-);
-
-// Khách vãng lai không được cộng điểm
-int cong = (kh == null || khachVangLai)
-        ? 0
-        : canTra.divideToIntegralValue(
-            BigDecimal.valueOf(100000)
-          ).intValueExact();
-
-return new BaoGia(
-    kh == null ? "" : kh.getMaKH(),
-    kh == null || khachVangLai ? 0 : kh.getDiemTichLuy(),
-    code,
-    dungDiem,
-    chia,
-    tong,
-    tongGiam,
-    diem,
-    cong,
-    canTra
-);
-  }
-
-    public BaoGia baoGia(Map<String, Integer> gio, String maKH, String code, boolean diem) throws SQLException {
-        return dao.doc(c -> {
-            List<KhachHang> kh = dao.khachHangs(c, maKH, false);
-            if (maKH == null || kh.isEmpty()) throw new IllegalArgumentException("Cần chọn hoặc thêm hồ sơ khách hàng trước khi thanh toán.");
-            List<SanPham> sp = new ArrayList<>();
-            for (String ma : new TreeSet<>(gio.keySet())) sp.addAll(dao.sanPhams(c, ma, false));
-            return tinhGia(sp, gio, kh.get(0), code, diem, LocalDateTime.now());
-        });
+        return spMap;
     }
 
-    public String thanhToan(String maHD, String maNV, Map<String, Integer> gio, BaoGia xacNhan,
-                            PhuongThucThanhToan pt, BigDecimal tienNhan, boolean daNhanCK,
-                            Map<String, String> serials) throws SQLException {
-        if (xacNhan == null || pt == null || maNV == null) throw new IllegalArgumentException("Thiếu phiên đăng nhập hoặc báo giá.");
-
-if (maHD == null || !maHD.matches("^HD[0-9]{8}$")) {
-    throw new IllegalArgumentException(
-        "Mã giao dịch không hợp lệ."
-    );
-}
-
-        if (pt != PhuongThucThanhToan.TIEN_MAT && pt != PhuongThucThanhToan.CHUYEN_KHOAN)
-            throw new IllegalArgumentException("Chỉ hỗ trợ tiền mặt hoặc chuyển khoản.");
-        if (pt == PhuongThucThanhToan.CHUYEN_KHOAN && !daNhanCK) throw new IllegalArgumentException("Chưa xác nhận nhận chuyển khoản.");
-        if (tienNhan == null || tienNhan.signum() < 0 || tienNhan.scale() > 2) throw new IllegalArgumentException("Tiền nhận không hợp lệ.");
-        Map<String, Integer> gioLuu = Map.copyOf(gio);
-        return dao.giaoDich(c -> {
-            NhanVien nv = dao.nhanVien(c, maNV);
-            if (dao.daLuu(c, maHD, maNV)) { dao.kiemTraDaLuu(c,maHD,xacNhan,pt); return maHD; } // Cùng mã: không ghi hóa đơn và trừ tồn lần hai.
-            List<KhachHang> khs = dao.khachHangs(c, xacNhan.maKH(), true);
-            if (khs.isEmpty()) throw new IllegalArgumentException("Khách hàng không còn tồn tại.");
-            KhachHang kh = khs.get(0);
-            List<SanPham> sp = new ArrayList<>();
-            for (String ma : new TreeSet<>(gioLuu.keySet())) sp.addAll(dao.sanPhams(c, ma, true));
-            LocalDateTime ngay = LocalDateTime.now();
-            BaoGia gia = tinhGia(sp, gioLuu, kh, xacNhan.maKM(), xacNhan.dungDiem(), ngay);
-            if (!gia.equals(xacNhan)) throw new IllegalArgumentException("Giá, khuyến mãi, điểm hoặc giỏ đã thay đổi. Hãy mở lại thanh toán để xác nhận giá mới.");
-            if (tienNhan.compareTo(gia.canTra()) < 0) throw new IllegalArgumentException("Tiền nhận chưa đủ.");
-            Math.addExact(kh.getDiemTichLuy() - gia.diemDung(), gia.diemCong());
-
-DonHang dh = new DonHang();
-
-// Phát sinh mã đơn hàng riêng, không dùng lại mã hóa đơn
-dh.setMaDH(BanHangDAO.maMoi("DH"));
-
-            dh.setNgayDat(ngay); dh.setTrangThaiDH(TrangThaiDonHang.HOAN_THANH);
-            dh.setKhachHang(kh); dh.setNhanVien(nv); dh.setGhiChu("Bán tại quầy");
-            HoaDon hd = new HoaDon(maHD, ngay, pt, kh, nv, dh);
-            Map<String, SanPham> map = new HashMap<>(); for (SanPham s : sp) map.put(s.getMaSP(), s);
-            for (DongGia d : gia.dong()) {
-                SanPham s = map.get(d.maSP());
-                KhuyenMai km = s.getKhuyenMais().stream().filter(k -> k.getMaKM().equals(d.maKM())).findFirst().orElse(null);
-                String serial = serials.getOrDefault(d.maSP(), "").trim();
-                if (serial.length() > 100) throw new IllegalArgumentException("Serial/IMEI tối đa 100 ký tự cho mỗi dòng.");
-                new ChiTietDonHang(d.soLuong(), d.donGia().doubleValue(), serial, s, dh);
-                new ChiTietHoaDon(d.soLuong(), d.donGia().doubleValue(), serial,
-                    d.giamKM().add(d.giamDiem()).doubleValue(), s, hd, km);
+    private static BigDecimal kiemTraGioHangVaTinhTongGoc(Map<String, SanPham> spMap,
+                                                          Map<String, Integer> gioHang) {
+        BigDecimal tong = tien(0);
+        for (String maSP : new TreeSet<>(gioHang.keySet())) {
+            SanPham sp = spMap.get(maSP);
+            Integer soLuong = gioHang.get(maSP);
+            if (sp == null || soLuong == null || soLuong <= 0) {
+                throw new IllegalArgumentException("Sản phẩm hoặc số lượng không hợp lệ.");
             }
-            dao.luu(c, hd, gia.diemDung(), gia.diemCong());
-            return hd.getMaHD();
-        });
+            if (!sp.kiemTraDuSoLuongBan(soLuong)) {
+                throw new IllegalArgumentException("Sản phẩm " + maSP + " ngừng bán hoặc không đủ tồn kho.");
+            }
+            tong = tong.add(tien(sp.getGiaNiemYet()).multiply(BigDecimal.valueOf(soLuong)));
+        }
+        return tong;
+    }
+
+    private static KetQuaKM timKhuyenMaiTotNhat(SanPham sp, BigDecimal gia, String code,
+                                                boolean laKhachVangLai, BigDecimal tongDonGoc,
+                                                LocalDateTime thoiDiem, TrangThaiMaKM trangThaiMa) {
+        BigDecimal giamCaoNhat = tien(0);
+        String maKMTotNhat = null;
+        for (KhuyenMai km : sp.getKhuyenMais()) {
+            boolean khopMa = !code.isEmpty() && km.khopMaNhap(code);
+            if (km.isCanNhapMa() && !khopMa) {
+                continue;
+            }
+            String lyDo = kiemTraDieuKienKhuyenMai(km, code, laKhachVangLai, tongDonGoc, thoiDiem);
+            if (lyDo != null) {
+                if (khopMa && trangThaiMa.lyDoTuChoi == null) {
+                    trangThaiMa.lyDoTuChoi = lyDo;
+                }
+                continue;
+            }
+            if (khopMa) {
+                trangThaiMa.hopLe = true;
+            }
+            BigDecimal giam = tinhGiamMotSanPham(km, gia, thoiDiem);
+            if (giam.signum() > 0) {
+                int soSanh = giam.compareTo(giamCaoNhat);
+                if (soSanh > 0 || (soSanh == 0 && (maKMTotNhat == null || km.getMaKM().compareTo(maKMTotNhat) < 0))) {
+                    giamCaoNhat = giam;
+                    maKMTotNhat = km.getMaKM();
+                }
+            }
+        }
+        return new KetQuaKM(giamCaoNhat, maKMTotNhat);
+    }
+
+    private static String kiemTraDieuKienKhuyenMai(KhuyenMai km, String code, boolean laKhachVangLai,
+                                                   BigDecimal tongDonGoc, LocalDateTime thoiDiem) {
+        if (!km.dieuKienKM(thoiDiem)) {
+            return "Mã khuyến mãi " + code + " đã hết hạn hoặc chưa đến thời gian áp dụng.";
+        }
+        if (km.isChiKhachThanhVien() && laKhachVangLai) {
+            return "Mã khuyến mãi " + code
+                    + " chỉ áp dụng cho khách hàng thành viên (vui lòng tìm khách bằng SĐT).";
+        }
+        if (km.getGiaTriDonToiThieu() > 0 && tongDonGoc.doubleValue() < km.getGiaTriDonToiThieu()) {
+            return "Mã khuyến mãi " + code + " yêu cầu đơn hàng tối thiểu "
+                    + String.format(Locale.forLanguageTag("vi-VN"), "%,.0f đ.", km.getGiaTriDonToiThieu());
+        }
+        return null;
+    }
+
+    private static List<DongBaoGiaDTO> phanBoGiamDiemTheoDong(List<DongBaoGiaDTO> danhSachDong,
+                                                              BigDecimal tienSauKM, int diemSuDung) {
+        BigDecimal tienGiamConLai = BigDecimal.valueOf(diemSuDung).multiply(BigDecimal.valueOf(1000)).setScale(2);
+        BigDecimal tongTrongSoConLai = tienSauKM;
+        List<DongBaoGiaDTO> ketQua = new ArrayList<>();
+        for (DongBaoGiaDTO d : danhSachDong) {
+            BigDecimal trongSo = d.getTienThucTra();
+            BigDecimal giamDiemDong = (tongTrongSoConLai.signum() == 0)
+                    ? tien(0)
+                    : tienGiamConLai.multiply(trongSo).divide(tongTrongSoConLai, 2, RoundingMode.DOWN);
+            ketQua.add(new DongBaoGiaDTO(
+                    d.getMaSP(), d.getTenSP(), d.getSoLuong(), d.getDonGia(),
+                    d.getGiamKhuyenMai(), giamDiemDong, d.getMaKM()));
+            tienGiamConLai = tienGiamConLai.subtract(giamDiemDong);
+            tongTrongSoConLai = tongTrongSoConLai.subtract(trongSo);
+        }
+        return ketQua;
+    }
+
+    private static final class TrangThaiMaKM {
+        boolean hopLe;
+        String lyDoTuChoi;
+
+        TrangThaiMaKM(boolean hopLe) {
+            this.hopLe = hopLe;
+        }
+    }
+
+    private static final class KetQuaKM {
+        final BigDecimal giamMoiSP;
+        final String maKM;
+
+        KetQuaKM(BigDecimal giamMoiSP, String maKM) {
+            this.giamMoiSP = giamMoiSP;
+            this.maKM = maKM;
+        }
+    }
+
+    /** Tính báo giá từ dữ liệu mới nhất trong CSDL. */
+    public BaoGiaDTO baoGia(Map<String, Integer> gioHang, String maKH, String maKM, boolean dungDiem) {
+        if (gioHang == null || gioHang.isEmpty()) {
+            throw new IllegalArgumentException("Giỏ hàng đang trống.");
+        }
+        KhachHang kh = layKhachDeTinhTien(maKH);
+        List<SanPham> dsSP = taiSanPhamTheoGioHang(gioHang);
+        return tinhGia(dsSP, gioHang, kh, maKM, dungDiem, LocalDateTime.now());
+    }
+
+    /** Xác nhận thanh toán, kiểm tra đối chiếu báo giá/tiền nhận và lưu giao dịch qua DAO. */
+    public String thanhToan(String maHD, String maNV, Map<String, Integer> gioHang,
+                            BaoGiaDTO baoGiaXacNhan, PhuongThucThanhToan phuongThuc,
+                            BigDecimal tienNhan, boolean daNhanChuyenKhoan,
+                            Map<String, String> serials) {
+        kiemTraThamSoThanhToan(maHD, maNV, gioHang, baoGiaXacNhan, phuongThuc, tienNhan, daNhanChuyenKhoan);
+
+        NhanVien nv = banHangDAO.timNhanVienTheoMa(maNV);
+        if (nv == null || nv.getTaiKhoan() == null || !nv.getTaiKhoan().dangHoatDongHopLe()) {
+            throw new IllegalArgumentException("Nhân viên không tồn tại hoặc tài khoản đang bị khóa.");
+        }
+
+        HoaDon hoaDonDaLuu = banHangDAO.timHoaDonTheoMa(maHD);
+        if (hoaDonDaLuu != null) {
+            kiemTraHoaDonTrungLap(hoaDonDaLuu, maNV, baoGiaXacNhan, phuongThuc);
+            return maHD;
+        }
+
+        KhachHang kh = layKhachDeTinhTien(baoGiaXacNhan.getMaKH());
+        List<SanPham> dsSP = taiSanPhamTheoGioHang(gioHang);
+        LocalDateTime thoiDiem = LocalDateTime.now();
+        BaoGiaDTO baoGiaThucTe = tinhGia(dsSP, gioHang, kh,
+                baoGiaXacNhan.getMaKM(), baoGiaXacNhan.isDungDiem(), thoiDiem);
+        if (!baoGiaThucTe.equals(baoGiaXacNhan)) {
+            throw new IllegalArgumentException(
+                    "Giá, khuyến mãi, điểm hoặc giỏ hàng vừa thay đổi. Hãy mở lại thanh toán để xác nhận giá mới.");
+        }
+
+        kiemTraTienNhanKhongLech(phuongThuc, tienNhan, baoGiaThucTe.getTienCanThanhToan());
+        Math.addExact(kh.getDiemTichLuy() - baoGiaThucTe.getDiemSuDung(), baoGiaThucTe.getDiemDuocCong());
+
+        HoaDon hd = taoHoaDonDeLuu(maHD, thoiDiem, phuongThuc, kh, nv,
+                dsSP, baoGiaThucTe, tienNhan, serials);
+        banHangDAO.luuGiaoDichThanhToan(hd, baoGiaThucTe.getDiemSuDung(), baoGiaThucTe.getDiemDuocCong());
+        return hd.getMaHD();
+    }
+
+    private void kiemTraThamSoThanhToan(String maHD, String maNV, Map<String, Integer> gioHang,
+                                        BaoGiaDTO baoGiaXacNhan, PhuongThucThanhToan phuongThuc,
+                                        BigDecimal tienNhan, boolean daNhanChuyenKhoan) {
+        if (gioHang == null || gioHang.isEmpty()) {
+            throw new IllegalArgumentException("Giỏ hàng đang trống.");
+        }
+        if (baoGiaXacNhan == null || phuongThuc == null || maNV == null || maNV.isBlank()) {
+            throw new IllegalArgumentException("Thiếu phiên đăng nhập hoặc báo giá.");
+        }
+        if (maHD == null || !maHD.matches("^HD[0-9]{8}$")) {
+            throw new IllegalArgumentException("Mã hóa đơn phải có dạng HD00000001.");
+        }
+        if (phuongThuc == PhuongThucThanhToan.CHUYEN_KHOAN && !daNhanChuyenKhoan) {
+            throw new IllegalArgumentException("Chưa xác nhận tiền chuyển khoản đã vào tài khoản cửa hàng.");
+        }
+        if (tienNhan == null || tienNhan.signum() < 0 || tienNhan.scale() > 2) {
+            throw new IllegalArgumentException("Số tiền nhận không hợp lệ.");
+        }
+    }
+
+    private void kiemTraTienNhanKhongLech(PhuongThucThanhToan phuongThuc, BigDecimal tienNhan,
+                                          BigDecimal tongPhaiTra) {
+        if (phuongThuc == PhuongThucThanhToan.TIEN_MAT && tienNhan.compareTo(tongPhaiTra) < 0) {
+            throw new IllegalArgumentException("Số tiền khách đưa chưa đủ.");
+        }
+        if (phuongThuc == PhuongThucThanhToan.CHUYEN_KHOAN && tienNhan.compareTo(tongPhaiTra) != 0) {
+            throw new IllegalArgumentException(
+                    "Số tiền chuyển khoản phải đúng bằng tổng tiền cần thanh toán.");
+        }
+    }
+
+    private HoaDon taoHoaDonDeLuu(String maHD, LocalDateTime thoiDiem, PhuongThucThanhToan phuongThuc,
+                                  KhachHang kh, NhanVien nv, List<SanPham> dsSP,
+                                  BaoGiaDTO baoGiaThucTe, BigDecimal tienNhan,
+                                  Map<String, String> serials) {
+        DonHang dh = new DonHang();
+        dh.setMaDH(banHangDAO.phatSinhMa("DH"));
+        dh.setNgayDat(thoiDiem);
+        dh.setTrangThaiDH(TrangThaiDonHang.HOAN_THANH);
+        dh.setKhachHang(kh);
+        dh.setNhanVien(nv);
+        dh.setGhiChu("Bán tại quầy");
+
+        HoaDon hd = new HoaDon(maHD, thoiDiem, phuongThuc, kh, nv, dh);
+        hd.setDiemSuDung(baoGiaThucTe.getDiemSuDung());
+        if (phuongThuc == PhuongThucThanhToan.TIEN_MAT) {
+            hd.setTienKhachDua(tienNhan);
+            hd.setTienThoi(tienNhan.subtract(baoGiaThucTe.getTienCanThanhToan()));
+            hd.setSoTienChuyenKhoan(null);
+        } else {
+            hd.setTienKhachDua(null);
+            hd.setTienThoi(null);
+            hd.setSoTienChuyenKhoan(tienNhan);
+        }
+
+        Map<String, SanPham> spMap = lapBanDoSanPham(dsSP);
+        for (DongBaoGiaDTO dong : baoGiaThucTe.getDanhSachDong()) {
+            SanPham sp = spMap.get(dong.getMaSP());
+            KhuyenMai kmApDung = timKhuyenMaiTrongSanPham(sp, dong.getMaKM());
+            String serial = serials == null ? "" : serials.getOrDefault(dong.getMaSP(), "").trim();
+            if (serial.length() > 100) {
+                throw new IllegalArgumentException("Serial/IMEI tối đa 100 ký tự.");
+            }
+            new ChiTietDonHang(dong.getSoLuong(), dong.getDonGia().doubleValue(), serial, sp, dh);
+            new ChiTietHoaDon(dong.getSoLuong(), dong.getDonGia().doubleValue(), serial,
+                    dong.getGiamKhuyenMai().add(dong.getGiamDiem()).doubleValue(), sp, hd, kmApDung);
+        }
+        return hd;
+    }
+
+    private KhachHang layKhachDeTinhTien(String maKH) {
+        if (maKH == null || maKH.isBlank() || KhachHang.MA_KHACH_VANG_LAI.equals(maKH.trim())) {
+            return KhachHang.taoKhachVangLai();
+        }
+        KhachHang kh = banHangDAO.timKhachHangTheoMa(maKH.trim());
+        if (kh == null) {
+            throw new IllegalArgumentException("Cần chọn hoặc thêm hồ sơ khách hàng trước khi thanh toán.");
+        }
+        return kh;
+    }
+
+    private List<SanPham> taiSanPhamTheoGioHang(Map<String, Integer> gioHang) {
+        return banHangDAO.laySanPhamTheoDanhSachMa(gioHang.keySet());
+    }
+
+    private KhuyenMai timKhuyenMaiTrongSanPham(SanPham sp, String maKM) {
+        if (sp == null || maKM == null) {
+            return null;
+        }
+        for (KhuyenMai km : sp.getKhuyenMais()) {
+            if (km.getMaKM().equals(maKM)) {
+                return km;
+            }
+        }
+        return null;
+    }
+
+    private void kiemTraHoaDonTrungLap(HoaDon hoaDonDaLuu, String maNV,
+                                       BaoGiaDTO baoGia, PhuongThucThanhToan pt) {
+        if (!maNV.equals(hoaDonDaLuu.getNhanVien().getMaNV())) {
+            throw new IllegalArgumentException("Mã hóa đơn thuộc nhân viên khác.");
+        }
+        String thongBao = "Mã " + hoaDonDaLuu.getMaHD()
+                + " đã thanh toán. Hãy xem Lịch sử bán hàng hoặc tạo Đơn mới.";
+        if (!baoGia.getMaKH().equals(hoaDonDaLuu.getKhachHang().getMaKH())
+                || pt != hoaDonDaLuu.getPhuongThucThanhToan()) {
+            throw new IllegalStateException(thongBao);
+        }
+
+        Map<String, DongBaoGiaDTO> mapDong = new HashMap<>();
+        for (DongBaoGiaDTO d : baoGia.getDanhSachDong()) {
+            mapDong.put(d.getMaSP(), d);
+        }
+
+        for (ChiTietHoaDon ct : hoaDonDaLuu.getDanhSachChiTietHoaDon()) {
+            DongBaoGiaDTO d = mapDong.remove(ct.getSanPham().getMaSP());
+            if (d == null
+                    || d.getSoLuong() != ct.getSoLuong()
+                    || d.getDonGia().compareTo(BigDecimal.valueOf(ct.getDonGia()).setScale(2, RoundingMode.HALF_UP)) != 0
+                    || d.getGiamKhuyenMai().add(d.getGiamDiem())
+                            .compareTo(BigDecimal.valueOf(ct.getSoTienGiam()).setScale(2, RoundingMode.HALF_UP)) != 0) {
+                throw new IllegalStateException(thongBao);
+            }
+        }
+        if (!mapDong.isEmpty()) {
+            throw new IllegalStateException(thongBao);
+        }
     }
 }

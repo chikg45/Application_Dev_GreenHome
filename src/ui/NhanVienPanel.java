@@ -3,70 +3,78 @@ package ui;
 import bus.NhanVienBUS;
 import entity.NhanVien;
 import entity.TaiKhoan;
-import entity.VaiTro;
-import util.HoTroPhimTat;
-import util.PhienDangNhap;
-import util.QuanLyHoanTac;
-
-import java.awt.*;
+import enums.VaiTro;
+import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.GridLayout;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
-import java.time.format.ResolverStyle;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import javax.swing.*;
-import javax.swing.border.*;
+import javax.swing.Box;
+import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTable;
+import javax.swing.JTextField;
+import javax.swing.SwingConstants;
+import javax.swing.border.EmptyBorder;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
+import ui.theme.UiTheme;
+import util.HoTroPhimTat;
+import util.PhienDangNhap;
 
-/** UI-11: Quản lý nhân viên, tài khoản qua BUS/DAO/SQL Server. */
+/**
+ * Giao dien quan ly nhan vien va tai khoan (UC009 - Studio Light Mode).
+ * Chi dung entity.NhanVien + entity.TaiKhoan qua NhanVienBUS.
+ */
 public class NhanVienPanel extends JPanel implements HoTroPhimTat {
 
-    private static final Color BG = new Color(30, 33, 37);
-    private static final Color CARD = new Color(18, 19, 21);
-    private static final Color BORDER = new Color(57, 61, 67);
-    private static final Color TEXT = new Color(225, 232, 242);
-    private static final Color MUTED = new Color(143, 155, 173);
-    private static final Color BLUE = new Color(54, 111, 232);
-    private static final Color GREEN = new Color(60, 177, 124);
-    private static final Color GOLD = new Color(208, 165, 72);
-    private static final DateTimeFormatter DATE = DateTimeFormatter
-            .ofPattern("dd/MM/uuuu").withResolverStyle(ResolverStyle.STRICT);
+    private final List<NhanVien> dsNhanVien = new ArrayList<>();
+    private final List<NhanVien> dsDangHienThi = new ArrayList<>();
+    private final NhanVienBUS nhanVienBUS;
 
-    private final List<DongNhanVien> nhanViens = new ArrayList<>();
-    private final List<DongNhanVien> dangHienThi = new ArrayList<>();
-    private final NhanVienBUS bus;
-
-    private final JTextField txtTim = new JTextField();
-    private final JComboBox<String> cboVaiTro = new JComboBox<>(new String[] {
+    private final JTextField txtTimKiem = new JTextField();
+    private final JComboBox<String> cmbVaiTro = new JComboBox<>(new String[]{
             "Tất cả vai trò", "Nhân viên bán hàng", "Quản lý"
     });
-    private final JComboBox<String> cboTrangThai = new JComboBox<>(new String[] {
+    private final JComboBox<String> cmbTrangThai = new JComboBox<>(new String[]{
             "Mọi trạng thái", "Đang làm", "Đã nghỉ", "Tài khoản khóa"
     });
-    private final JLabel lblDangLam = text("0", 23, Font.BOLD, BLUE);
-    private final JLabel lblTaiKhoan = text("0", 23, Font.BOLD, GREEN);
-    private final JLabel lblNgung = text("0", 23, Font.BOLD, GOLD);
-    private final JLabel lblSoDong = text("0 nhân viên", 11, Font.PLAIN, MUTED);
 
-    private final DefaultTableModel model = new DefaultTableModel(new String[] {
+    private final JLabel lblDangLam = new JLabel("0");
+    private final JLabel lblTaiKhoan = new JLabel("0");
+    private final JLabel lblNgung = new JLabel("0");
+    private final JLabel lblSoDong = UiTheme.taoNhan("0 nhân viên", 12, Font.PLAIN, UiTheme.TEXT_SUBTLE);
+
+    private final DefaultTableModel mdlNhanVien = new DefaultTableModel(new String[]{
             "Nhân viên", "Liên hệ", "Vai trò", "Tài khoản", "Trạng thái", "Sửa", "Khóa / Mở"
     }, 0) {
-        @Override public boolean isCellEditable(int row, int column) { return false; }
+        @Override
+        public boolean isCellEditable(int row, int column) {
+            return false;
+        }
     };
-    private final JTable table = new JTable(model);
+    private final JTable tblNhanVien = new JTable(mdlNhanVien);
 
     public NhanVienPanel() {
-        bus = new NhanVienBUS(PhienDangNhap.hienTai().getMaNV());
-        if (!PhienDangNhap.laQuanLy()) throw new SecurityException("Chỉ Quản lý được mở trang nhân viên.");
+        String maNV = PhienDangNhap.maNVAnToan();
+        if (maNV != null && !PhienDangNhap.laQuanLy()) {
+            throw new SecurityException("Chỉ Quản lý được mở màn hình Nhân viên.");
+        }
+        this.nhanVienBUS = new NhanVienBUS(maNV);
         setLayout(new BorderLayout());
-        setBackground(BG);
+        setBackground(UiTheme.BG_APP);
         taoGiaoDien();
         lamMoiTuCSDL();
     }
@@ -78,8 +86,8 @@ public class NhanVienPanel extends JPanel implements HoTroPhimTat {
 
     @Override
     public void phimTimKiem() {
-        txtTim.requestFocusInWindow();
-        txtTim.selectAll();
+        txtTimKiem.requestFocusInWindow();
+        txtTimKiem.selectAll();
     }
 
     @Override
@@ -87,490 +95,281 @@ public class NhanVienPanel extends JPanel implements HoTroPhimTat {
         lamMoiTuCSDL();
     }
 
-    /** Dữ liệu nạp lại từ SQL, không còn lưu mẫu trong RAM. */
     public void lamMoiTuCSDL() {
-        nhanViens.clear();
-        for (NhanVien nv : bus.layTatCa()) {
-            TaiKhoan tk = nv.getTaiKhoan();
-            nhanViens.add(new DongNhanVien(nv.getMaNV(), nv.getHoTen(), nv.getSdtNV(),
-                    nv.getSoCCCD(), nv.getNgaySinh(), nv.getNgayVaoLam(),
-                    tk != null && tk.getVaiTro() == VaiTro.QUAN_LY ? "Quản lý" : "Nhân viên bán hàng",
-                    tk == null ? "" : tk.getTenDangNhap(), nv.getDiaChi() == null ? "" : nv.getDiaChi(),
-                    nv.isDangLamViec(), tk != null && tk.isDangHoatDong()));
+        try {
+            dsNhanVien.clear();
+            dsNhanVien.addAll(nhanVienBUS.layTatCa());
+            locVaHienThi();
+        } catch (RuntimeException ex) {
+            UiTheme.hienThiLoi(this, ex);
         }
-        taiDanhSach();
     }
 
     private void taoGiaoDien() {
-        JPanel page = new JPanel(new BorderLayout(0, 15));
-        page.setBorder(new EmptyBorder(22, 26, 22, 26));
-        page.setBackground(BG);
-        add(page, BorderLayout.CENTER);
+        JPanel pnlTrang = new JPanel(new BorderLayout(0, 16));
+        pnlTrang.setBorder(new EmptyBorder(24, 28, 24, 28));
+        pnlTrang.setBackground(UiTheme.BG_APP);
+        add(pnlTrang, BorderLayout.CENTER);
 
-        JPanel top = new JPanel(new BorderLayout(0, 15));
-        top.setOpaque(false);
-        JPanel heading = new JPanel(new BorderLayout());
-        heading.setOpaque(false);
-        JPanel titles = vertical();
-        titles.add(text("Nhân viên & tài khoản", 21, Font.BOLD, TEXT));
-        titles.add(Box.createVerticalStrut(5));
-        titles.add(text("Quản lý hồ sơ, phân quyền và trạng thái truy cập của nhân viên.", 11, Font.PLAIN, MUTED));
-        heading.add(titles, BorderLayout.WEST);
+        JPanel pnlTren = new JPanel(new BorderLayout(0, 16));
+        pnlTren.setOpaque(false);
 
-        // Đã bỏ nút Nhập Excel, chỉ giữ nút + Thêm nhân viên
-        JButton btnThem = button("+  Thêm nhân viên", true);
+        JPanel pnlTieuDe = new JPanel(new BorderLayout());
+        pnlTieuDe.setOpaque(false);
+        JPanel pnlChu = UiTheme.taoBoxDoc();
+        pnlChu.add(UiTheme.taoNhan("Nhân viên & Tài khoản", 22, Font.BOLD, UiTheme.TEXT_PRIMARY));
+        pnlChu.add(Box.createVerticalStrut(4));
+        pnlChu.add(UiTheme.taoNhan("Quản lý hồ sơ, phân quyền vai trò và trạng thái truy cập hệ thống.",
+                13, Font.PLAIN, UiTheme.TEXT_MUTED));
+        pnlTieuDe.add(pnlChu, BorderLayout.WEST);
+
+        JPanel pnlNutTren = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        pnlNutTren.setOpaque(false);
+        JButton btnDatLaiMK = UiTheme.taoNutPhu("Đặt lại mật khẩu");
+        btnDatLaiMK.setToolTipText("Đặt lại mật khẩu về mặc định 123456 cho nhân viên đang chọn");
+        btnDatLaiMK.addActionListener(e -> datLaiMatKhauDangChon());
+        JButton btnThem = UiTheme.taoNutChinh("+ Thêm nhân viên");
         btnThem.setToolTipText("Thêm nhân viên mới (Ctrl + N)");
         btnThem.addActionListener(e -> moForm(null));
-        JPanel tools = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        tools.setOpaque(false);
-        tools.add(btnThem);
-        heading.add(tools, BorderLayout.EAST);
-        top.add(heading, BorderLayout.NORTH);
+        pnlNutTren.add(btnDatLaiMK);
+        pnlNutTren.add(btnThem);
+        pnlTieuDe.add(pnlNutTren, BorderLayout.EAST);
+        pnlTren.add(pnlTieuDe, BorderLayout.NORTH);
 
-        JPanel stats = new JPanel(new GridLayout(1, 3, 12, 0));
-        stats.setOpaque(false);
-        stats.setPreferredSize(new Dimension(0, 104));
-        stats.add(stat("Đang làm việc", lblDangLam, "Nhân viên còn làm tại cửa hàng", BLUE));
-        stats.add(stat("Tài khoản hoạt động", lblTaiKhoan, "Có quyền truy cập theo vai trò", GREEN));
-        stats.add(stat("Đã nghỉ / khóa", lblNgung, "Nhân viên nghỉ hoặc tài khoản bị khóa", GOLD));
-        top.add(stats, BorderLayout.CENTER);
-        page.add(top, BorderLayout.NORTH);
+        JPanel pnlThongKe = new JPanel(new GridLayout(1, 3, 14, 0));
+        pnlThongKe.setOpaque(false);
+        pnlThongKe.setPreferredSize(new Dimension(0, 110));
+        pnlThongKe.add(UiTheme.taoTheKpi("Đang làm việc", lblDangLam, "Nhân viên còn làm việc", UiTheme.ACCENT_BLUE));
+        pnlThongKe.add(UiTheme.taoTheKpi("Tài khoản hoạt động", lblTaiKhoan, "Được phép đăng nhập", UiTheme.BRAND_EMERALD));
+        pnlThongKe.add(UiTheme.taoTheKpi("Đã nghỉ / Khóa", lblNgung, "Nhân viên nghỉ hoặc bị khóa", UiTheme.WARN_AMBER));
+        pnlTren.add(pnlThongKe, BorderLayout.CENTER);
+        pnlTrang.add(pnlTren, BorderLayout.NORTH);
 
-        JPanel listCard = new JPanel(new BorderLayout());
-        listCard.setBackground(CARD);
-        listCard.setBorder(new LineBorder(BORDER));
-        JPanel filters = new JPanel(new FlowLayout(FlowLayout.LEFT, 9, 10));
-        filters.setBackground(CARD);
-        styleInput(txtTim);
-        txtTim.setPreferredSize(new Dimension(280, 36));
-        txtTim.setToolTipText("Tìm họ tên, mã, SĐT hoặc tài khoản (Ctrl + F)");
-        styleCombo(cboVaiTro);
-        styleCombo(cboTrangThai);
-        filters.add(txtTim);
-        filters.add(cboVaiTro);
-        filters.add(cboTrangThai);
-        listCard.add(filters, BorderLayout.NORTH);
+        UiTheme.RoundedPanel pnlDanhSach = new UiTheme.RoundedPanel(UiTheme.BG_SURFACE, UiTheme.BORDER, 12);
+        pnlDanhSach.setLayout(new BorderLayout(0, 12));
+        pnlDanhSach.setBorder(new EmptyBorder(16, 16, 12, 16));
 
-        table.setRowHeight(58);
-        table.setShowGrid(false);
-        table.setFillsViewportHeight(true);
-        table.setBackground(CARD);
-        table.setForeground(TEXT);
-        table.setSelectionBackground(new Color(38, 51, 74));
-        table.setSelectionForeground(TEXT);
-        table.setFont(new Font("SansSerif", Font.PLAIN, 11));
-        table.getTableHeader().setReorderingAllowed(false);
-        table.getTableHeader().setPreferredSize(new Dimension(0, 35));
-        table.getTableHeader().setDefaultRenderer(new DefaultTableCellRenderer() {
-            @Override public Component getTableCellRendererComponent(JTable t, Object v,
-                    boolean selected, boolean focus, int row, int col) {
-                super.getTableCellRendererComponent(t, v, selected, focus, row, col);
-                setBackground(new Color(28, 30, 33));
-                setForeground(MUTED);
-                setFont(new Font("SansSerif", Font.BOLD, 10));
-                setBorder(new EmptyBorder(0, 12, 0, 5));
-                return this;
-            }
+        JPanel pnlBoLoc = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        pnlBoLoc.setOpaque(false);
+        UiTheme.dinhDangInput(txtTimKiem);
+        txtTimKiem.setPreferredSize(new Dimension(280, 36));
+        txtTimKiem.putClientProperty("JTextField.placeholderText", "Tìm họ tên, mã, SĐT hoặc tài khoản...");
+        txtTimKiem.setToolTipText("Tìm họ tên, mã, SĐT hoặc tài khoản (Ctrl + F)");
+        UiTheme.dinhDangComboBox(cmbVaiTro);
+        UiTheme.dinhDangComboBox(cmbTrangThai);
+        cmbVaiTro.setPreferredSize(new Dimension(175, 36));
+        cmbTrangThai.setPreferredSize(new Dimension(165, 36));
+        pnlBoLoc.add(txtTimKiem);
+        pnlBoLoc.add(cmbVaiTro);
+        pnlBoLoc.add(cmbTrangThai);
+        pnlDanhSach.add(pnlBoLoc, BorderLayout.NORTH);
+
+        cauHinhBang();
+        JScrollPane scrBang = UiTheme.bocScrollPane(tblNhanVien);
+        pnlDanhSach.add(scrBang, BorderLayout.CENTER);
+
+        JPanel pnlDuoi = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 2));
+        pnlDuoi.setOpaque(false);
+        pnlDuoi.add(lblSoDong);
+        pnlDanhSach.add(pnlDuoi, BorderLayout.SOUTH);
+        pnlTrang.add(pnlDanhSach, BorderLayout.CENTER);
+
+        txtTimKiem.getDocument().addDocumentListener(new DocumentListener() {
+            @Override public void insertUpdate(DocumentEvent e) { locVaHienThi(); }
+            @Override public void removeUpdate(DocumentEvent e) { locVaHienThi(); }
+            @Override public void changedUpdate(DocumentEvent e) { locVaHienThi(); }
         });
-        DefaultTableCellRenderer cell = new DefaultTableCellRenderer() {
-            @Override public Component getTableCellRendererComponent(JTable t, Object v,
-                    boolean selected, boolean focus, int row, int col) {
-                super.getTableCellRendererComponent(t, v, selected, focus, row, col);
-                setBorder(new EmptyBorder(0, 12, 0, 5));
-                setHorizontalAlignment(col >= 5 ? SwingConstants.CENTER : SwingConstants.LEFT);
-                if (col == 5 || col == 6) setForeground(new Color(157, 190, 250));
-                else if (col == 4) setForeground("Đang làm".equals(v) ? GREEN : MUTED);
-                else setForeground(TEXT);
+        cmbVaiTro.addActionListener(e -> locVaHienThi());
+        cmbTrangThai.addActionListener(e -> locVaHienThi());
+    }
+
+    private void cauHinhBang() {
+        UiTheme.dinhDangBang(tblNhanVien);
+        tblNhanVien.setRowHeight(56);
+
+        DefaultTableCellRenderer boVe = new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value,
+                    boolean isSelected, boolean hasFocus, int row, int column) {
+                super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+                setBorder(new EmptyBorder(0, 12, 0, 6));
+                setHorizontalAlignment(column >= 5 ? SwingConstants.CENTER : SwingConstants.LEFT);
+                if (isSelected) {
+                    setBackground(UiTheme.BG_ROW_SELECTED);
+                    setForeground(UiTheme.TEXT_ROW_SELECTED);
+                } else {
+                    setBackground(row % 2 == 0 ? UiTheme.BG_SURFACE : UiTheme.BG_ROW_ALT);
+                    if (column == 5 || column == 6) {
+                        setForeground(UiTheme.ACCENT_BLUE);
+                    } else if (column == 4) {
+                        setForeground("Đang làm".equals(value) ? UiTheme.BRAND_EMERALD_DARK : UiTheme.TEXT_MUTED);
+                    } else {
+                        setForeground(UiTheme.TEXT_PRIMARY);
+                    }
+                }
                 return this;
             }
         };
-        for (int i = 0; i < table.getColumnCount(); i++) {
-            table.getColumnModel().getColumn(i).setCellRenderer(cell);
+        for (int i = 0; i < tblNhanVien.getColumnCount(); i++) {
+            tblNhanVien.getColumnModel().getColumn(i).setCellRenderer(boVe);
         }
-        table.getColumnModel().getColumn(0).setPreferredWidth(220);
-        table.getColumnModel().getColumn(1).setPreferredWidth(170);
-        table.getColumnModel().getColumn(2).setPreferredWidth(145);
-        table.getColumnModel().getColumn(3).setPreferredWidth(125);
-        table.getColumnModel().getColumn(4).setPreferredWidth(105);
-        table.getColumnModel().getColumn(5).setPreferredWidth(60);
-        table.getColumnModel().getColumn(6).setPreferredWidth(95);
+        int[] doRong = {220, 175, 145, 135, 100, 65, 95};
+        for (int i = 0; i < doRong.length; i++) {
+            tblNhanVien.getColumnModel().getColumn(i).setPreferredWidth(doRong[i]);
+        }
 
-        table.addMouseListener(new MouseAdapter() {
-            @Override public void mouseClicked(MouseEvent e) {
-                int row = table.rowAtPoint(e.getPoint());
-                int col = table.columnAtPoint(e.getPoint());
-                if (row < 0 || (col != 5 && col != 6)) return;
-                DongNhanVien nv = dangHienThi.get(table.convertRowIndexToModel(row));
-                if (col == 5) moForm(nv);
-                else doiKhoaTaiKhoan(nv);
+        tblNhanVien.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                int dong = tblNhanVien.rowAtPoint(e.getPoint());
+                int cot = tblNhanVien.columnAtPoint(e.getPoint());
+                if (dong < 0 || (cot != 5 && cot != 6)) {
+                    return;
+                }
+                NhanVien nv = dsDangHienThi.get(tblNhanVien.convertRowIndexToModel(dong));
+                if (cot == 5) {
+                    moForm(nv);
+                } else {
+                    doiKhoaTaiKhoan(nv);
+                }
             }
         });
-        JScrollPane scroll = new JScrollPane(table);
-        scroll.setBorder(null);
-        scroll.getViewport().setBackground(CARD);
-        listCard.add(scroll, BorderLayout.CENTER);
-        JPanel bottom = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 6));
-        bottom.setBackground(CARD);
-        bottom.add(lblSoDong);
-        listCard.add(bottom, BorderLayout.SOUTH);
-        page.add(listCard, BorderLayout.CENTER);
-
-        txtTim.getDocument().addDocumentListener(new DocumentListener() {
-            public void insertUpdate(DocumentEvent e) { taiDanhSach(); }
-            public void removeUpdate(DocumentEvent e) { taiDanhSach(); }
-            public void changedUpdate(DocumentEvent e) { taiDanhSach(); }
-        });
-        cboVaiTro.addActionListener(e -> taiDanhSach());
-        cboTrangThai.addActionListener(e -> taiDanhSach());
     }
 
-    private void taiDanhSach() {
-        String q = txtTim.getText().trim().toLowerCase(Locale.ROOT);
-        String vaiTro = String.valueOf(cboVaiTro.getSelectedItem());
-        String trangThai = String.valueOf(cboTrangThai.getSelectedItem());
-        dangHienThi.clear();
-        model.setRowCount(0);
-        int lamViec = 0, taiKhoan = 0, ngung = 0;
-        for (DongNhanVien nv : nhanViens) {
-            if (nv.dangLamViec) lamViec++;
-            if (nv.dangLamViec && nv.choPhepTruyCap) taiKhoan++;
-            if (!nv.dangLamViec || !nv.choPhepTruyCap) ngung++;
+    private void locVaHienThi() {
+        String tuKhoa = txtTimKiem.getText().trim().toLowerCase(Locale.ROOT);
+        String vaiTroLoc = String.valueOf(cmbVaiTro.getSelectedItem());
+        String trangThaiLoc = String.valueOf(cmbTrangThai.getSelectedItem());
 
-            String searchable = (nv.ma + " " + nv.hoTen + " " + nv.sdt + " " + nv.tenDangNhap)
+        dsDangHienThi.clear();
+        mdlNhanVien.setRowCount(0);
+
+        int soDangLam = 0;
+        int soTaiKhoanMo = 0;
+        int soNgung = 0;
+
+        for (NhanVien nv : dsNhanVien) {
+            TaiKhoan tk = nv.getTaiKhoan();
+            boolean taiKhoanMo = (tk != null && tk.isDangHoatDong());
+            String tenDangNhap = (tk == null || tk.getTenDangNhap() == null) ? "" : tk.getTenDangNhap();
+            String tenVaiTro = (tk != null && tk.getVaiTro() == VaiTro.QUAN_LY)
+                    ? "Quản lý" : "Nhân viên bán hàng";
+
+            if (nv.isDangLamViec()) {
+                soDangLam++;
+            }
+            if (nv.isDangLamViec() && taiKhoanMo) {
+                soTaiKhoanMo++;
+            }
+            if (!nv.isDangLamViec() || !taiKhoanMo) {
+                soNgung++;
+            }
+
+            String chuoiTim = (nv.getMaNV() + " " + nv.getHoTen() + " " + nv.getSdtNV() + " " + tenDangNhap)
                     .toLowerCase(Locale.ROOT);
-            boolean matchVaiTro = vaiTro.startsWith("Tất cả") || vaiTro.equals(nv.vaiTro);
-            boolean matchTrangThai = "Mọi trạng thái".equals(trangThai)
-                    || ("Đang làm".equals(trangThai) && nv.dangLamViec)
-                    || ("Đã nghỉ".equals(trangThai) && !nv.dangLamViec)
-                    || ("Tài khoản khóa".equals(trangThai) && !nv.choPhepTruyCap);
-            if (!searchable.contains(q) || !matchVaiTro || !matchTrangThai) continue;
-            dangHienThi.add(nv);
-            model.addRow(new Object[] {
-                    "<html><b>" + escape(nv.hoTen) + "</b><br><font color='#8F9BAD'>" + nv.ma + "</font></html>",
-                    "<html>" + nv.sdt + "<br><font color='#8F9BAD'>CCCD: ****" + nv.cccd.substring(8) + "</font></html>",
-                    nv.vaiTro,
-                    "<html>" + escape(nv.tenDangNhap) + "<br><font color='#8F9BAD'>"
-                            + (nv.choPhepTruyCap ? "Đang mở" : "Đã khóa") + "</font></html>",
-                    nv.dangLamViec ? "Đang làm" : "Đã nghỉ",
+            boolean khopVaiTro = vaiTroLoc.startsWith("Tất cả") || vaiTroLoc.equals(tenVaiTro);
+            boolean khopTrangThai = "Mọi trạng thái".equals(trangThaiLoc)
+                    || ("Đang làm".equals(trangThaiLoc) && nv.isDangLamViec())
+                    || ("Đã nghỉ".equals(trangThaiLoc) && !nv.isDangLamViec())
+                    || ("Tài khoản khóa".equals(trangThaiLoc) && !taiKhoanMo);
+
+            if (!chuoiTim.contains(tuKhoa) || !khopVaiTro || !khopTrangThai) {
+                continue;
+            }
+
+            dsDangHienThi.add(nv);
+            String cccdAn = (nv.getSoCCCD() != null && nv.getSoCCCD().length() >= 4)
+                    ? "****" + nv.getSoCCCD().substring(nv.getSoCCCD().length() - 4) : "";
+            String mauPhu = UiTheme.HEX_TEXT_SUBTLE;
+            mdlNhanVien.addRow(new Object[]{
+                    "<html><b>" + escapeHtml(nv.getHoTen()) + "</b><br><font color='" + mauPhu + "'>"
+                            + nv.getMaNV() + "</font></html>",
+                    "<html>" + nv.getSdtNV() + "<br><font color='" + mauPhu + "'>CCCD: " + cccdAn + "</font></html>",
+                    tenVaiTro,
+                    "<html>" + escapeHtml(tenDangNhap) + "<br><font color='" + mauPhu + "'>"
+                            + (taiKhoanMo ? "Đang mở" : "Đã khóa") + "</font></html>",
+                    nv.isDangLamViec() ? "Đang làm" : "Đã nghỉ",
                     "Sửa",
-                    nv.dangLamViec ? (nv.choPhepTruyCap ? "Khóa" : "Mở khóa") : "—"
+                    nv.isDangLamViec() ? (taiKhoanMo ? "Khóa" : "Mở khóa") : "—"
             });
         }
-        lblDangLam.setText(String.valueOf(lamViec));
-        lblTaiKhoan.setText(String.valueOf(taiKhoan));
-        lblNgung.setText(String.valueOf(ngung));
-        lblSoDong.setText(dangHienThi.size() + " nhân viên");
+
+        lblDangLam.setText(String.valueOf(soDangLam));
+        lblTaiKhoan.setText(String.valueOf(soTaiKhoanMo));
+        lblNgung.setText(String.valueOf(soNgung));
+        lblSoDong.setText(dsDangHienThi.size() + " nhân viên");
     }
 
-    private void doiKhoaTaiKhoan(DongNhanVien nv) {
-        if (!nv.dangLamViec) {
-            JOptionPane.showMessageDialog(this, "Nhân viên đã nghỉ. Cập nhật trạng thái làm việc trước.");
+    private void doiKhoaTaiKhoan(NhanVien nv) {
+        if (!nv.isDangLamViec()) {
+            UiTheme.hienThiThongBao(this, "Nhân viên đã nghỉ. Vui lòng cập nhật trạng thái làm việc trước.");
             return;
         }
-        boolean trangThaiCu = nv.choPhepTruyCap;
-        String action = trangThaiCu ? "Khóa" : "Mở khóa";
-        int confirm = JOptionPane.showConfirmDialog(this,
-                action + " tài khoản " + nv.tenDangNhap + "?\nHồ sơ và lịch sử giao dịch vẫn được giữ nguyên.",
-                "Xác nhận", JOptionPane.YES_NO_OPTION);
-        if (confirm != JOptionPane.YES_OPTION) return;
+        TaiKhoan tk = nv.getTaiKhoan();
+        if (tk == null) {
+            UiTheme.hienThiCanhBao(this, "Nhân viên chưa có tài khoản.");
+            return;
+        }
+        boolean trangThaiCu = tk.isDangHoatDong();
+        String hanhDong = trangThaiCu ? "Khóa" : "Mở khóa";
+        int xacNhan = JOptionPane.showConfirmDialog(
+                this,
+                hanhDong + " tài khoản " + tk.getTenDangNhap() + "?\nHồ sơ và lịch sử giao dịch vẫn được giữ nguyên.",
+                "Xác nhận",
+                JOptionPane.YES_NO_OPTION);
+        if (xacNhan != JOptionPane.YES_OPTION) {
+            return;
+        }
         try {
-            if (!bus.khoaMoTaiKhoan(nv.ma, !trangThaiCu))
+            if (!nhanVienBUS.khoaMoTaiKhoan(nv.getMaNV(), !trangThaiCu)) {
                 throw new IllegalArgumentException("Không tìm thấy tài khoản.");
-
-            QuanLyHoanTac.ghiNhan(
-                (trangThaiCu ? "Mở lại" : "Khóa lại") + " tài khoản " + nv.tenDangNhap,
-                () -> bus.khoaMoTaiKhoan(nv.ma, trangThaiCu),
-                this::lamMoiTuCSDL
-            );
+            }
             lamMoiTuCSDL();
         } catch (RuntimeException ex) {
-            warning(this, ex.getMessage());
+            UiTheme.hienThiLoi(this, ex);
         }
     }
 
-    private void moForm(DongNhanVien nvCu) {
-        boolean sua = nvCu != null;
-        Window owner = SwingUtilities.getWindowAncestor(this);
-        JDialog dialog = new JDialog(owner, sua ? "Cập nhật nhân viên" : "Thêm nhân viên",
-                Dialog.ModalityType.APPLICATION_MODAL);
-        dialog.setSize(770, 690);
-        dialog.setMinimumSize(new Dimension(640, 570));
-        dialog.setLocationRelativeTo(owner);
-        dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
-
-        JPanel root = new JPanel(new BorderLayout());
-        root.setBackground(CARD);
-        JPanel header = new JPanel(new BorderLayout());
-        header.setBackground(CARD);
-        header.setBorder(new CompoundBorder(new MatteBorder(0, 0, 1, 0, BORDER),
-                new EmptyBorder(20, 26, 20, 26)));
-        JPanel title = vertical();
-        title.add(text(sua ? "Cập nhật nhân viên" : "Thêm nhân viên", 22, Font.BOLD, TEXT));
-        title.add(Box.createVerticalStrut(7));
-        title.add(text(sua ? "Mã hồ sơ: " + nvCu.ma : "Tạo hồ sơ và tài khoản mẫu theo vai trò.",
-                12, Font.PLAIN, MUTED));
-        header.add(title, BorderLayout.WEST);
-        JButton x = button("×", false);
-        x.addActionListener(e -> dialog.dispose());
-        header.add(x, BorderLayout.EAST);
-        root.add(header, BorderLayout.NORTH);
-
-        JTextField ten = input(sua ? nvCu.hoTen : "");
-        JTextField sdt = input(sua ? nvCu.sdt : "");
-        JTextField cccd = input(sua ? nvCu.cccd : "");
-        JTextField ngaySinh = input(sua ? DATE.format(nvCu.ngaySinh) : "");
-        JTextField ngayVao = input(sua ? DATE.format(nvCu.ngayVaoLam) : DATE.format(LocalDate.now()));
-        JComboBox<String> vaiTro = new JComboBox<>(new String[] {"Nhân viên bán hàng", "Quản lý"});
-        styleCombo(vaiTro);
-        if (sua) vaiTro.setSelectedItem(nvCu.vaiTro);
-        JTextField username = input(sua ? nvCu.tenDangNhap : "");
-        JTextField diaChi = input(sua ? nvCu.diaChi : "");
-        JCheckBox dangLam = checkbox("Nhân viên đang làm việc", !sua || nvCu.dangLamViec);
-        JCheckBox truyCap = checkbox("Cho phép truy cập tài khoản", !sua || nvCu.choPhepTruyCap);
-        truyCap.setEnabled(dangLam.isSelected());
-        dangLam.addActionListener(e -> {
-            if (!dangLam.isSelected()) truyCap.setSelected(false);
-            truyCap.setEnabled(dangLam.isSelected());
-        });
-
-        JPanel fields = new JPanel(new GridLayout(4, 2, 17, 15));
-        fields.setOpaque(false);
-        fields.add(field("Họ tên *", ten));
-        fields.add(field("Số điện thoại *", sdt));
-        fields.add(field("CCCD *", cccd));
-        fields.add(field("Ngày sinh * (dd/MM/yyyy)", ngaySinh));
-        fields.add(field("Ngày vào làm * (dd/MM/yyyy)", ngayVao));
-        fields.add(field("Vai trò *", vaiTro));
-        fields.add(field("Tên đăng nhập mẫu *", username));
-        fields.add(field("Địa chỉ", diaChi));
-        JPanel checks = new JPanel(new GridLayout(1, 2, 15, 0));
-        checks.setOpaque(false);
-        checks.add(dangLam);
-        checks.add(truyCap);
-        JPanel notice = new JPanel(new BorderLayout());
-        notice.setBackground(new Color(31, 37, 46));
-        notice.setBorder(new EmptyBorder(13, 14, 13, 14));
-        notice.add(text("ⓘ Tài khoản mới có mật khẩu ban đầu 123456 (chỉ dành cho demo).",
-                11, Font.PLAIN, MUTED), BorderLayout.WEST);
-        JPanel content = new JPanel(new BorderLayout(0, 17));
-        content.setBackground(CARD);
-        content.setBorder(new EmptyBorder(25, 26, 25, 26));
-        content.add(fields, BorderLayout.NORTH);
-        JPanel lower = vertical();
-        checks.setAlignmentX(Component.LEFT_ALIGNMENT);
-        checks.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
-        notice.setAlignmentX(Component.LEFT_ALIGNMENT);
-        notice.setMaximumSize(new Dimension(Integer.MAX_VALUE, 54));
-        lower.add(checks);
-        lower.add(Box.createVerticalStrut(15));
-        lower.add(notice);
-        content.add(lower, BorderLayout.CENTER);
-        JScrollPane scroll = new JScrollPane(content);
-        scroll.setBorder(null);
-        scroll.getViewport().setBackground(CARD);
-        scroll.getVerticalScrollBar().setUnitIncrement(18);
-        root.add(scroll, BorderLayout.CENTER);
-
-        JPanel footer = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 13));
-        footer.setBackground(new Color(30, 31, 34));
-        footer.setBorder(new MatteBorder(1, 0, 0, 0, BORDER));
-        JButton huy = button("Quay lại", false);
-        JButton luu = button("Lưu thông tin", true);
-        huy.addActionListener(e -> dialog.dispose());
-        luu.addActionListener(e -> {
-            String hoTen = ten.getText().trim();
-            String phone = sdt.getText().trim();
-            String id = cccd.getText().trim();
-            String user = username.getText().trim().toLowerCase(Locale.ROOT);
-            if (hoTen.isEmpty() || !phone.matches("0\\d{9}") || !id.matches("\\d{12}")) {
-                warning(dialog, "Nhập họ tên, SĐT 10 chữ số và CCCD 12 chữ số hợp lệ.");
-                return;
+    private void datLaiMatKhauDangChon() {
+        int dong = tblNhanVien.getSelectedRow();
+        if (dong < 0) {
+            UiTheme.hienThiThongBao(this, "Vui lòng chọn một nhân viên trong bảng để đặt lại mật khẩu.");
+            return;
+        }
+        NhanVien nv = dsDangHienThi.get(tblNhanVien.convertRowIndexToModel(dong));
+        TaiKhoan tk = nv.getTaiKhoan();
+        if (tk == null) {
+            UiTheme.hienThiCanhBao(this, "Nhân viên chưa có tài khoản.");
+            return;
+        }
+        int xacNhan = JOptionPane.showConfirmDialog(
+                this,
+                "Đặt lại mật khẩu cho tài khoản " + tk.getTenDangNhap() + " (" + nv.getHoTen()
+                        + ") về mặc định " + NhanVienBUS.MAT_KHAU_MAC_DINH + "?",
+                "Xác nhận đặt lại mật khẩu",
+                JOptionPane.YES_NO_OPTION);
+        if (xacNhan != JOptionPane.YES_OPTION) {
+            return;
+        }
+        try {
+            if (!nhanVienBUS.datLaiMatKhau(nv.getMaNV())) {
+                throw new IllegalArgumentException("Không tìm thấy tài khoản nhân viên.");
             }
-            if (!user.matches("[a-z0-9_]{4,30}")) {
-                warning(dialog, "Tên đăng nhập cần 4–30 ký tự: chữ thường, số hoặc gạch dưới.");
-                return;
-            }
-            LocalDate birth, joined;
-            try {
-                birth = LocalDate.parse(ngaySinh.getText().trim(), DATE);
-                joined = LocalDate.parse(ngayVao.getText().trim(), DATE);
-            } catch (DateTimeParseException ex) {
-                warning(dialog, "Ngày phải đúng định dạng dd/MM/yyyy.");
-                return;
-            }
-            if (!birth.isBefore(joined) || birth.isAfter(LocalDate.now())) {
-                warning(dialog, "Ngày sinh phải trước ngày vào làm và không ở tương lai.");
-                return;
-            }
-            try {
-                NhanVien data = new NhanVien();
-                NhanVien snapshotCu = null;
-                if (nvCu != null) {
-                    data.setMaNV(nvCu.ma);
-                    snapshotCu = bus.timTheoMa(nvCu.ma);
-                }
-                data.setHoTen(hoTen); data.setSdtNV(phone); data.setSoCCCD(id);
-                data.setNgaySinh(birth); data.setNgayVaoLam(joined);
-                data.setDiaChi(diaChi.getText().trim()); data.setDangLamViec(dangLam.isSelected());
-                TaiKhoan tk = new TaiKhoan();
-                if (nvCu != null) {
-                    if (snapshotCu == null || snapshotCu.getTaiKhoan() == null)
-                        throw new IllegalArgumentException("Không tìm thấy tài khoản cần sửa.");
-                    tk.setMaTK(snapshotCu.getTaiKhoan().getMaTK());
-                }
-                tk.setTenDangNhap(user);
-                tk.setVaiTro("Quản lý".equals(vaiTro.getSelectedItem())
-                        ? VaiTro.QUAN_LY : VaiTro.NHAN_VIEN_BAN_HANG);
-                tk.setDangHoatDong(dangLam.isSelected() && truyCap.isSelected());
-                data.setTaiKhoan(tk);
-
-                if (nvCu == null) {
-                    NhanVien daTao = bus.themNhanVien(data);
-                    QuanLyHoanTac.ghiNhan(
-                        "Ngừng kích hoạt nhân viên vừa thêm " + daTao.getMaNV(),
-                        () -> {
-                            daTao.setDangLamViec(false);
-                            daTao.getTaiKhoan().setDangHoatDong(false);
-                            bus.capNhatNhanVien(daTao);
-                        },
-                        this::lamMoiTuCSDL
-                    );
-                } else {
-                    if (!bus.capNhatNhanVien(data))
-                        throw new IllegalArgumentException("Không tìm thấy hồ sơ cần cập nhật.");
-                    final NhanVien banLuuCu = snapshotCu;
-                    QuanLyHoanTac.ghiNhan(
-                        "Khôi phục thông tin nhân viên " + banLuuCu.getMaNV(),
-                        () -> bus.capNhatNhanVien(banLuuCu),
-                        this::lamMoiTuCSDL
-                    );
-                }
-                lamMoiTuCSDL();
-            } catch (RuntimeException ex) {
-                warning(dialog, ex.getMessage());
-                return;
-            }
-            dialog.dispose();
-        });
-        footer.add(huy);
-        footer.add(luu);
-        root.add(footer, BorderLayout.SOUTH);
-        dialog.setContentPane(root);
-        dialog.setVisible(true);
+            UiTheme.hienThiThongBao(this, "Đã đặt lại mật khẩu cho " + nv.getHoTen()
+                    + " về " + NhanVienBUS.MAT_KHAU_MAC_DINH + ".");
+        } catch (RuntimeException ex) {
+            UiTheme.hienThiLoi(this, ex);
+        }
     }
 
-    private static JPanel stat(String title, JLabel value, String desc, Color accent) {
-        JPanel card = new JPanel(new BorderLayout());
-        card.setBackground(CARD);
-        card.setBorder(new CompoundBorder(new LineBorder(BORDER), new EmptyBorder(14, 14, 14, 14)));
-        JPanel lines = vertical();
-        lines.add(text(title, 11, Font.PLAIN, MUTED));
-        lines.add(Box.createVerticalStrut(8));
-        lines.add(value);
-        lines.add(Box.createVerticalStrut(6));
-        lines.add(text(desc, 10, Font.PLAIN, MUTED));
-        card.add(lines, BorderLayout.CENTER);
-        card.add(text("●", 15, Font.BOLD, accent), BorderLayout.EAST);
-        return card;
+    private void moForm(NhanVien nvCu) {
+        NhanVienFormDialog.moForm(this, nhanVienBUS, nvCu, this::lamMoiTuCSDL);
     }
 
-    private static JPanel vertical() {
-        JPanel panel = new JPanel();
-        panel.setOpaque(false);
-        panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
-        return panel;
-    }
-
-    private static JLabel text(String value, int size, int style, Color color) {
-        JLabel l = new JLabel(value);
-        l.setFont(new Font("SansSerif", style, size));
-        l.setForeground(color);
-        l.setAlignmentX(Component.LEFT_ALIGNMENT);
-        return l;
-    }
-
-    private static JButton button(String title, boolean primary) {
-        JButton b = new JButton(title);
-        b.setFont(new Font("SansSerif", Font.BOLD, 11));
-        b.setBackground(primary ? BLUE : new Color(30, 33, 38));
-        b.setForeground(TEXT);
-        b.setFocusPainted(false);
-        b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        b.setBorder(new CompoundBorder(new LineBorder(primary ? BLUE : BORDER),
-                new EmptyBorder(9, 12, 9, 12)));
-        return b;
-    }
-
-    private static JTextField input(String value) {
-        JTextField f = new JTextField(value);
-        styleInput(f);
-        return f;
-    }
-
-    private static void styleInput(JTextField f) {
-        f.setBackground(new Color(23, 25, 29));
-        f.setForeground(TEXT);
-        f.setCaretColor(TEXT);
-        f.setFont(new Font("SansSerif", Font.PLAIN, 12));
-        f.setBorder(new CompoundBorder(new LineBorder(BORDER), new EmptyBorder(8, 11, 8, 11)));
-        f.setPreferredSize(new Dimension(160, 36));
-    }
-
-    private static void styleCombo(JComboBox<String> c) {
-        c.setBackground(new Color(23, 25, 29));
-        c.setForeground(TEXT);
-        c.setFont(new Font("SansSerif", Font.PLAIN, 11));
-        c.setPreferredSize(new Dimension(155, 36));
-    }
-
-    private static JPanel field(String caption, JComponent comp) {
-        JPanel p = new JPanel(new BorderLayout(0, 8));
-        p.setOpaque(false);
-        p.add(text(caption, 12, Font.BOLD, MUTED), BorderLayout.NORTH);
-        p.add(comp, BorderLayout.CENTER);
-        return p;
-    }
-
-    private static JCheckBox checkbox(String caption, boolean selected) {
-        JCheckBox c = new JCheckBox(caption, selected);
-        c.setOpaque(false);
-        c.setForeground(MUTED);
-        c.setFont(new Font("SansSerif", Font.PLAIN, 11));
-        return c;
-    }
-
-    private static String escape(String s) {
+    private static String escapeHtml(String s) {
+        if (s == null) {
+            return "";
+        }
         return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
-    }
-
-    private static void warning(Component parent, String message) {
-        JOptionPane.showMessageDialog(parent, message, "Kiểm tra dữ liệu", JOptionPane.WARNING_MESSAGE);
-    }
-
-    private static class DongNhanVien {
-        final String ma;
-        String hoTen, sdt, cccd, vaiTro, tenDangNhap, diaChi;
-        LocalDate ngaySinh, ngayVaoLam;
-        boolean dangLamViec, choPhepTruyCap;
-
-        DongNhanVien(String ma, String hoTen, String sdt, String cccd,
-                LocalDate ngaySinh, LocalDate ngayVaoLam, String vaiTro, String tenDangNhap,
-                String diaChi, boolean dangLamViec, boolean choPhepTruyCap) {
-            this.ma = ma;
-            this.hoTen = hoTen;
-            this.sdt = sdt;
-            this.cccd = cccd;
-            this.ngaySinh = ngaySinh;
-            this.ngayVaoLam = ngayVaoLam;
-            this.vaiTro = vaiTro;
-            this.tenDangNhap = tenDangNhap;
-            this.diaChi = diaChi;
-            this.dangLamViec = dangLamViec;
-            this.choPhepTruyCap = choPhepTruyCap;
-        }
-    }
-
-    public static void main(String[] args) {
-        SwingUtilities.invokeLater(() -> new LoginFrame().setVisible(true));
     }
 }

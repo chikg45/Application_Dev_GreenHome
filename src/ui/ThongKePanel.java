@@ -1,977 +1,393 @@
 package ui;
 
 import bus.ThongKeBUS;
-import dao.ThongKeDAO;
-import util.*;
-import java.awt.*;
-import java.awt.event.*;
-import java.io.*;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
+import dto.BaoCaoThongKeDTO;
+import dto.DuLieuThongKeDTO;
+import dto.KpiDTO;
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.GridLayout;
+import java.awt.RenderingHints;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
-import java.util.*;
+import java.util.LinkedHashMap;
 import java.util.List;
-
-import javax.swing.*;
-import javax.swing.border.*;
-import javax.swing.table.*;
+import java.util.Map;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JTable;
+import javax.swing.JTextField;
+import javax.swing.border.EmptyBorder;
+import javax.swing.table.DefaultTableModel;
+import ui.theme.UiTheme;
+import util.HoTroPhimTat;
+import util.PhienDangNhap;
 
 /**
- * Giao diện báo cáo thống kê Green Home.
- * Đọc báo cáo thực từ SQL Server theo khoảng ngày.
+ * Màn hình Báo cáo & Thống kê (UC003, BC-01..BC-04 - Studio Light Mode).
+ * Thiết kế gọn gàng, trực quan; chỉ gọi ThongKeBUS và dùng DTO.
  */
-public class ThongKePanel extends JPanel {
+public class ThongKePanel extends JPanel implements HoTroPhimTat {
 
-    // ==================== MÀU SẮC ====================
+    private static final DateTimeFormatter DINH_DANG_NGAY =
+            DateTimeFormatter.ofPattern("dd/MM/uuuu").withResolverStyle(ResolverStyle.STRICT);
+    private static final String[] DANH_SACH_TAB = {"Doanh thu", "Sản phẩm", "Khách hàng", "Đổi / trả"};
 
-    private static final Color BG = new Color(30, 33, 37);
-    private static final Color CARD = new Color(18, 19, 21);
-    private static final Color BORDER = new Color(57, 61, 67);
+    private final ThongKeBUS thongKeBUS;
+    private DuLieuThongKeDTO duLieu = new DuLieuThongKeDTO(List.of(), List.of());
+    private String tabHienTai = "Doanh thu";
 
-    private static final Color TEXT = new Color(228, 234, 244);
-    private static final Color MUTED = new Color(146, 160, 180);
+    private final JComboBox<String> cmbKhoangNhanh = new JComboBox<>(
+            new String[]{"7 ngày gần nhất", "Hôm nay", "Tháng này", "Tùy chọn ngày"});
+    private final JTextField txtTuNgay = new JTextField(9);
+    private final JTextField txtDenNgay = new JTextField(9);
+    private final JComboBox<String> cmbNhom = new JComboBox<>(new String[]{"Theo ngày", "Theo tuần", "Theo tháng"});
+    private final JButton btnXem = UiTheme.taoNutChinh("Xem");
 
-    private static final Color BLUE = new Color(54, 111, 232);
-    private static final Color RED = new Color(188, 90, 95);
-    private static final Color GREEN = new Color(60, 176, 124);
+    private final JPanel pnlKpi = new JPanel(new GridLayout(1, 4, 14, 0));
+    private final JPanel pnlTab = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+    private final JLabel lblTieuDeBieuDo = UiTheme.taoNhan("Doanh thu bán hàng", 15, Font.BOLD, UiTheme.TEXT_PRIMARY);
+    private final JLabel lblGhiChu = UiTheme.taoNhan("Chọn khoảng thời gian để xem báo cáo.", 13, Font.PLAIN, UiTheme.TEXT_MUTED);
+    private final BieuDoCotPanel pnlBieuDo = new BieuDoCotPanel();
 
-    // ==================== NGÀY THÁNG ====================
+    private final DefaultTableModel mdlBang = UiTheme.taoModelBang();
+    private final JTable tblThongKe = new JTable(mdlBang);
 
-    private static final DateTimeFormatter DATE =
-        DateTimeFormatter.ofPattern("dd/MM/uuuu")
-            .withResolverStyle(ResolverStyle.STRICT);
-
-    // ==================== DỮ LIỆU ====================
-
-    private ThongKeDAO.DuLieu duLieu = new ThongKeDAO.DuLieu(List.of(), List.of());
-    private boolean daTai;
-    private boolean dangTai;
-    private LocalDate tuDaTai, denDaTai;
-
-    private final JTextField txtTu = new JTextField(11);
-    private final JTextField txtDen = new JTextField(11);
-
-    private final JComboBox<String> cboNhom =
-        new JComboBox<>(new String[] {
-            "Theo ngày",
-            "Theo tuần",
-            "Theo tháng"
-        });
-
-    private final JPanel tabBar = new JPanel(
-        new FlowLayout(FlowLayout.LEFT, 6, 0)
-    );
-
-    private final JPanel kpiPanel = new JPanel(
-        new GridLayout(1, 4, 12, 0)
-    );
-
-    private final JLabel lblBieuDo = label(
-        "Tiền bán hàng & hoàn trả",
-        13, Font.BOLD, TEXT
-    );
-
-    private final JLabel lblMoTa = label(
-        "Theo thời gian đã chọn",
-        11, Font.PLAIN, MUTED
-    );
-
-    private final ChartPanel chart = new ChartPanel();
-
-    private final DefaultTableModel model =
-        new DefaultTableModel() {
-
-            @Override
-            public boolean isCellEditable(
-                    int row, int column) {
-
-                return false;
-            }
-        };
-
-    private final JTable table = new JTable(model);
-
-    private String tab = "Doanh thu";
-
-    private LocalDate tuNgay;
-    private LocalDate denNgay;
-
-    // ==================== CONSTRUCTOR ====================
-
-    public ThongKePanel() {
-
-        setLayout(new BorderLayout());
-        setBackground(BG);
-
-
-        LocalDate now = LocalDate.now();
-
-        tuNgay = now.withDayOfMonth(1);
-        denNgay = now.withDayOfMonth(
-            now.lengthOfMonth()
-        );
-
-        txtTu.setText(DATE.format(tuNgay));
-        txtDen.setText(DATE.format(denNgay));
+    public ThongKePanel(ThongKeBUS thongKeBUS) {
+        this.thongKeBUS = thongKeBUS != null ? thongKeBUS : new ThongKeBUS();
+        setLayout(new BorderLayout(0, 14));
+        setBackground(UiTheme.BG_APP);
+        setBorder(new EmptyBorder(22, 26, 22, 26));
 
         taoGiaoDien();
-        capNhatBaoCao();
+        apDungKhoangNhanh();
     }
 
-    // ==================== DỮ LIỆU MẪU ====================
-
-    public void lamMoiDuLieu() {
-        if (dangTai) return;
-        String maNV;
-        try { maNV = PhienDangNhap.hienTai().getMaNV(); }
-        catch (IllegalStateException e) { JOptionPane.showMessageDialog(this,e.getMessage()); return; }
-        dangTai = true; daTai = false; capNhatBaoCao();
-        LocalDate start = tuNgay, end = denNgay;
-        SwingTask.chay(this, "Đọc thống kê", () -> {
-            try { return new ThongKeDAO().tai(maNV,start,end); }
-            finally { dangTai = false; }
-        }, data -> {
-            duLieu = data; daTai = true; tuDaTai = start; denDaTai = end;
-            capNhatBaoCao();
-        });
+    @Override
+    public void phimTimKiem() {
+        cmbKhoangNhanh.setSelectedIndex(3);
+        txtTuNgay.requestFocusInWindow();
+        txtTuNgay.selectAll();
     }
 
-    // ==================== GIAO DIỆN ====================
+    @Override
+    public void phimLamMoi() {
+        lamMoiDuLieu();
+    }
 
     private void taoGiaoDien() {
-
-        JPanel page = vertical();
-
-        page.setBackground(BG);
-        page.setOpaque(true);
-
-        page.setBorder(
-            new EmptyBorder(22, 27, 20, 27)
-        );
-
-        // -------- TIÊU ĐỀ --------
-
-        JPanel heading = new JPanel(
-            new BorderLayout()
-        );
-
-        heading.setOpaque(false);
-
-        heading.setAlignmentX(
-            Component.LEFT_ALIGNMENT
-        );
-
-        JPanel title = vertical();
-
-        title.add(label(
-            "Báo cáo & thống kê",
-            21, Font.BOLD, TEXT
-        ));
-
-        title.add(Box.createVerticalStrut(5));
-
-        title.add(label(
-            "Tổng hợp hoạt động kinh doanh trong khoảng thời gian lựa chọn.",
-            11, Font.PLAIN, MUTED
-        ));
-
-        heading.add(title, BorderLayout.WEST);
-
-        JButton btnXuat = button(
-            "Xuất CSV", false
-        );
-
-        btnXuat.addActionListener(e -> xuatCsv());
-
-        heading.add(btnXuat, BorderLayout.EAST);
-
-        addRow(page, heading, 48, 13);
-
-        // -------- BỘ LỌC THỜI GIAN --------
-
-        JPanel filter = new JPanel(
-            new FlowLayout(FlowLayout.LEFT, 9, 9)
-        );
-
-        filter.setBackground(CARD);
-
-        filter.setBorder(
-            new LineBorder(BORDER)
-        );
-
-        filter.add(label(
-            "Từ ngày", 11, Font.PLAIN, MUTED
-        ));
-
-        styleInput(txtTu);
-        filter.add(txtTu);
-
-        filter.add(label(
-            "Đến ngày", 11, Font.PLAIN, MUTED
-        ));
-
-        styleInput(txtDen);
-        filter.add(txtDen);
-
-        filter.add(label(
-            "Nhóm theo", 11, Font.PLAIN, MUTED
-        ));
-
-        cboNhom.setBackground(
-            new Color(25, 27, 31)
-        );
-
-        cboNhom.setForeground(TEXT);
-
-        cboNhom.setFont(
-            new Font("SansSerif", Font.PLAIN, 11)
-        );
-
-        filter.add(cboNhom);
-
-        // Nút áp dụng bộ lọc
-
-        JButton btnApDung = button(
-            "Áp dụng", true
-        );
-
-        btnApDung.addActionListener(
-            e -> apDungThoiGian()
-        );
-
-        filter.add(btnApDung);
-
-        // Nút chọn tháng hiện tại
-
-        JButton btnThang = button(
-            "Tháng này", false
-        );
-
-        btnThang.addActionListener(e -> {
-
-            LocalDate n = LocalDate.now();
-
-            txtTu.setText(DATE.format(
-                n.withDayOfMonth(1)
-            ));
-
-            txtDen.setText(DATE.format(
-                n.withDayOfMonth(n.lengthOfMonth())
-            ));
-
-            apDungThoiGian();
-        });
-
-        filter.add(btnThang);
-
-        cboNhom.addActionListener(
-            e -> capNhatBaoCao()
-        );
-
-        addRow(page, filter, 60, 13);
-
-        // -------- THẺ THỐNG KÊ --------
-
-        kpiPanel.setOpaque(false);
-
-        addRow(page, kpiPanel, 108, 13);
-
-        // -------- KHUNG BÁO CÁO --------
-
-        JPanel body = new JPanel(
-            new BorderLayout()
-        );
-
-        body.setBackground(CARD);
-        body.setBorder(new LineBorder(BORDER));
-
-        body.setAlignmentX(
-            Component.LEFT_ALIGNMENT
-        );
-
-        // Các tab thống kê
-
-        tabBar.setOpaque(false);
-
-        tabBar.setBorder(
-            new EmptyBorder(8, 11, 8, 11)
-        );
-
-        body.add(tabBar, BorderLayout.NORTH);
-
-        JPanel report = vertical();
-
-        report.setBackground(CARD);
-        report.setOpaque(true);
-
-        report.setBorder(
-            new EmptyBorder(11, 14, 15, 14)
-        );
-
-        JPanel chartTitle = vertical();
-
-        chartTitle.add(lblBieuDo);
-        chartTitle.add(Box.createVerticalStrut(5));
-        chartTitle.add(lblMoTa);
-
-        chartTitle.setAlignmentX(
-            Component.LEFT_ALIGNMENT
-        );
-
-        addRow(report, chartTitle, 38, 5);
-
-        // Biểu đồ
-
-        addRow(report, chart, 235, 10);
-
-        JLabel tableTitle = label(
-            "Dữ liệu chi tiết",
-            12, Font.BOLD, TEXT
-        );
-
-        tableTitle.setAlignmentX(
-            Component.LEFT_ALIGNMENT
-        );
-
-        addRow(report, tableTitle, 20, 6);
-
-        // -------- BẢNG CHI TIẾT --------
-
-        table.setRowHeight(35);
-        table.setShowGrid(false);
-
-        table.setBackground(CARD);
-        table.setForeground(TEXT);
-
-        table.setSelectionBackground(
-            new Color(37, 51, 75)
-        );
-
-        table.setSelectionForeground(TEXT);
-
-        table.setFont(
-            new Font("SansSerif", Font.PLAIN, 11)
-        );
-
-        table.setFillsViewportHeight(true);
-
-        table.getTableHeader()
-             .setReorderingAllowed(false);
-
-        table.getTableHeader()
-             .setPreferredSize(new Dimension(0, 31));
-
-        // Renderer tiêu đề
-
-        table.getTableHeader().setDefaultRenderer(
-            new DefaultTableCellRenderer() {
-
-                @Override
-                public Component getTableCellRendererComponent(
-                        JTable t,
-                        Object value,
-                        boolean selected,
-                        boolean focus,
-                        int row,
-                        int col) {
-
-                    super.getTableCellRendererComponent(
-                        t, value, selected, focus, row, col
-                    );
-
-                    setBackground(
-                        new Color(30, 32, 35)
-                    );
-
-                    setForeground(MUTED);
-
-                    setFont(new Font(
-                        "SansSerif", Font.BOLD, 10
-                    ));
-
-                    setBorder(
-                        new EmptyBorder(0, 11, 0, 6)
-                    );
-
-                    return this;
-                }
-            }
-        );
-
-        JScrollPane tableScroll =
-            new JScrollPane(table);
-
-        tableScroll.setBorder(
-            new LineBorder(BORDER)
-        );
-
-        tableScroll.getViewport()
-                   .setBackground(CARD);
-
-        addRow(report, tableScroll, 185, 0);
-
-        body.add(report, BorderLayout.CENTER);
-
-        addRow(page, body, 585, 0);
-
-        // Cho phép cuộn toàn bộ trang khi cần
-
-        JScrollPane wholeScroll =
-            new JScrollPane(page);
-
-        wholeScroll.setBorder(null);
-
-        wholeScroll.getViewport()
-                   .setBackground(BG);
-
-        wholeScroll.getVerticalScrollBar()
-                   .setUnitIncrement(18);
-
-        wholeScroll.setHorizontalScrollBarPolicy(
-            ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER
-        );
-
-        add(wholeScroll, BorderLayout.CENTER);
+        JPanel pnlDau = new JPanel(new BorderLayout(0, 12));
+        pnlDau.setOpaque(false);
+
+        JPanel pnlTieuDe = new JPanel();
+        pnlTieuDe.setOpaque(false);
+        pnlTieuDe.setLayout(new BoxLayout(pnlTieuDe, BoxLayout.Y_AXIS));
+        pnlTieuDe.add(UiTheme.taoNhan("Báo cáo & Thống kê", 22, Font.BOLD, UiTheme.TEXT_PRIMARY));
+        pnlTieuDe.add(Box.createVerticalStrut(4));
+        pnlTieuDe.add(lblGhiChu);
+        pnlDau.add(pnlTieuDe, BorderLayout.NORTH);
+
+        pnlDau.add(taoThanhLoc(), BorderLayout.CENTER);
+
+        pnlKpi.setOpaque(false);
+        pnlKpi.setPreferredSize(new Dimension(0, 102));
+        pnlDau.add(pnlKpi, BorderLayout.SOUTH);
+        add(pnlDau, BorderLayout.NORTH);
+
+        JPanel pnlNoiDung = new JPanel(new BorderLayout(0, 12));
+        pnlNoiDung.setOpaque(false);
+        pnlNoiDung.add(taoThanhTabVaNhom(), BorderLayout.NORTH);
+
+        JPanel pnlGiua = new JPanel(new GridLayout(2, 1, 0, 14));
+        pnlGiua.setOpaque(false);
+
+        UiTheme.RoundedPanel pnlKhungBieuDo = new UiTheme.RoundedPanel(UiTheme.BG_SURFACE, UiTheme.BORDER, 12);
+        pnlKhungBieuDo.setLayout(new BorderLayout(0, 6));
+        pnlKhungBieuDo.setBorder(new EmptyBorder(14, 16, 10, 16));
+        pnlKhungBieuDo.add(lblTieuDeBieuDo, BorderLayout.NORTH);
+        pnlKhungBieuDo.add(pnlBieuDo, BorderLayout.CENTER);
+        pnlGiua.add(pnlKhungBieuDo);
+
+        UiTheme.dinhDangBang(tblThongKe);
+        pnlGiua.add(UiTheme.bocScrollPane(tblThongKe));
+        pnlNoiDung.add(pnlGiua, BorderLayout.CENTER);
+
+        add(pnlNoiDung, BorderLayout.CENTER);
     }
 
-    // ==================== LỌC THỜI GIAN ====================
+    private JPanel taoThanhLoc() {
+        UiTheme.RoundedPanel pnl = new UiTheme.RoundedPanel(UiTheme.BG_SURFACE, UiTheme.BORDER, 10);
+        pnl.setLayout(new FlowLayout(FlowLayout.LEFT, 10, 10));
 
-    private void apDungThoiGian() {
+        UiTheme.dinhDangComboBox(cmbKhoangNhanh);
+        UiTheme.dinhDangInput(txtTuNgay);
+        UiTheme.dinhDangInput(txtDenNgay);
 
-        try {
+        cmbKhoangNhanh.addActionListener(e -> apDungKhoangNhanh());
+        btnXem.addActionListener(e -> lamMoiDuLieu());
 
-            LocalDate start = LocalDate.parse(
-                txtTu.getText().trim(), DATE
-            );
+        pnl.add(UiTheme.taoNhan("Thời gian:", 13, Font.BOLD, UiTheme.TEXT_MUTED));
+        pnl.add(cmbKhoangNhanh);
+        pnl.add(UiTheme.taoNhan("Từ:", 13, Font.PLAIN, UiTheme.TEXT_MUTED));
+        pnl.add(txtTuNgay);
+        pnl.add(UiTheme.taoNhan("Đến:", 13, Font.PLAIN, UiTheme.TEXT_MUTED));
+        pnl.add(txtDenNgay);
+        pnl.add(btnXem);
+        return pnl;
+    }
 
-            LocalDate end = LocalDate.parse(
-                txtDen.getText().trim(), DATE
-            );
+    private JPanel taoThanhTabVaNhom() {
+        JPanel pnl = new JPanel(new BorderLayout());
+        pnl.setOpaque(false);
 
-            if (start.isAfter(end)) {
+        pnlTab.setOpaque(false);
+        taoCacNutTab();
+        pnl.add(pnlTab, BorderLayout.WEST);
 
-                JOptionPane.showMessageDialog(
-                    this,
-                    "Từ ngày không được lớn hơn Đến ngày."
-                );
+        UiTheme.dinhDangComboBox(cmbNhom);
+        cmbNhom.addActionListener(e -> capNhatHienThi());
+        pnl.add(cmbNhom, BorderLayout.EAST);
+        return pnl;
+    }
 
-                return;
-            }
+    private void taoCacNutTab() {
+        pnlTab.removeAll();
+        for (String tenTab : DANH_SACH_TAB) {
+            JButton btnTab = tenTab.equals(tabHienTai)
+                    ? UiTheme.taoNutChinh(tenTab)
+                    : UiTheme.taoNutPhu(tenTab);
+            btnTab.addActionListener(e -> {
+                tabHienTai = tenTab;
+                taoCacNutTab();
+                cmbNhom.setVisible("Doanh thu".equals(tabHienTai));
+                capNhatHienThi();
+            });
+            pnlTab.add(btnTab);
+        }
+        pnlTab.revalidate();
+        pnlTab.repaint();
+    }
 
-            tuNgay = start;
-            denNgay = end;
+    private void apDungKhoangNhanh() {
+        int chon = cmbKhoangNhanh.getSelectedIndex();
+        LocalDate homNay = LocalDate.now();
+        boolean tuyChon = (chon == 3);
+        txtTuNgay.setEnabled(tuyChon);
+        txtDenNgay.setEnabled(tuyChon);
 
+        if (chon == 0) {
+            txtTuNgay.setText(DINH_DANG_NGAY.format(homNay.minusDays(6)));
+            txtDenNgay.setText(DINH_DANG_NGAY.format(homNay));
+            cmbNhom.setSelectedIndex(0);
             lamMoiDuLieu();
+        } else if (chon == 1) {
+            txtTuNgay.setText(DINH_DANG_NGAY.format(homNay));
+            txtDenNgay.setText(DINH_DANG_NGAY.format(homNay));
+            cmbNhom.setSelectedIndex(0);
+            lamMoiDuLieu();
+        } else if (chon == 2) {
+            txtTuNgay.setText(DINH_DANG_NGAY.format(homNay.withDayOfMonth(1)));
+            txtDenNgay.setText(DINH_DANG_NGAY.format(homNay));
+            cmbNhom.setSelectedIndex(0);
+            lamMoiDuLieu();
+        }
+    }
 
+    /** Tải lại dữ liệu từ SQL Server qua ThongKeBUS. */
+    public void lamMoiDuLieu() {
+        try {
+            LocalDate tu = docNgay(txtTuNgay.getText().trim(), "Từ ngày");
+            LocalDate den = docNgay(txtDenNgay.getText().trim(), "Đến ngày");
+            if (tu.isAfter(den)) {
+                throw new IllegalArgumentException("Từ ngày không được lớn hơn Đến ngày.");
+            }
+            duLieu = thongKeBUS.taiDuLieu(PhienDangNhap.maNVAnToan(), tu, den);
+            capNhatHienThi();
+        } catch (Exception ex) {
+            UiTheme.hienThiLoi(this, ex);
+        }
+    }
+
+    private LocalDate docNgay(String chuoi, String tenTruong) {
+        try {
+            return LocalDate.parse(chuoi, DINH_DANG_NGAY);
         } catch (DateTimeParseException ex) {
-
-            JOptionPane.showMessageDialog(
-                this,
-                "Ngày phải đúng định dạng dd/MM/yyyy."
-            );
+            throw new IllegalArgumentException(tenTruong + " phải đúng định dạng dd/MM/yyyy (VD: 01/12/2026).");
         }
     }
 
-    // ==================== CẬP NHẬT BÁO CÁO ====================
+    private void capNhatHienThi() {
+        String nhom = String.valueOf(cmbNhom.getSelectedItem());
+        BaoCaoThongKeDTO baoCao = thongKeBUS.tongHop(duLieu, tabHienTai, nhom);
 
-    private void capNhatBaoCao() {
-        tabBar.removeAll();
-        for (String name : new String[]{"Doanh thu","Sản phẩm","Khách hàng","Đổi / trả"}) {
-            JButton b = button(name,name.equals(tab));
-            b.addActionListener(e -> { tab = name; capNhatBaoCao(); });
-            tabBar.add(b);
+        lblTieuDeBieuDo.setText(baoCao.getTieuDe());
+        lblGhiChu.setText(baoCao.getGhiChu());
+
+        pnlKpi.removeAll();
+        Color[] mauKpi = layMauKpiTheoTab();
+        List<KpiDTO> kpis = baoCao.getDanhSachKpi();
+        for (int i = 0; i < kpis.size(); i++) {
+            KpiDTO kpi = kpis.get(i);
+            JLabel lblVal = UiTheme.taoNhan(kpi.getGiaTri(), 20, Font.BOLD, mauKpi[i % mauKpi.length]);
+            pnlKpi.add(UiTheme.taoTheKpi(kpi.getTen(), lblVal, kpi.getMoTa(), mauKpi[i % mauKpi.length]));
         }
-        kpiPanel.removeAll();
-        ThongKeBUS.BaoCao r = ThongKeBUS.tongHop(daTai ? duLieu : new ThongKeDAO.DuLieu(List.of(),List.of()),
-            tab,String.valueOf(cboNhom.getSelectedItem()));
-        int i=0;
-        for (var k : r.kpis()) themKpi(k.ten(),daTai ? k.giaTri() : "—", k.moTa(), i++ == 1 ? RED : BLUE);
-        lblBieuDo.setText(r.tieuDe());
-        lblBieuDo.setMaximumSize(new Dimension(Integer.MAX_VALUE,26));
-        lblMoTa.setText(daTai ? "Dữ liệu từ " + DATE.format(tuDaTai) + " đến " + DATE.format(denDaTai) : "Chưa tải được dữ liệu từ CSDL");
-        lblMoTa.setToolTipText(r.ghiChu());
-        model.setColumnIdentifiers(r.cot()); model.setRowCount(0);
-        for (String[] row : r.dong()) model.addRow(row);
-        DefaultTableCellRenderer cell = new DefaultTableCellRenderer();
-        cell.setBorder(new EmptyBorder(0,11,0,6)); cell.setForeground(TEXT); cell.setBackground(CARD);
-        for (int c=0;c<table.getColumnCount();c++) table.getColumnModel().getColumn(c).setCellRenderer(cell);
-        chart.setData(r.bieuDo(),r.tien());
-        tabBar.revalidate(); tabBar.repaint(); kpiPanel.revalidate(); kpiPanel.repaint();
-    }
+        pnlKpi.revalidate();
+        pnlKpi.repaint();
 
-    // ==================== THẺ THỐNG KÊ ====================
+        Color mauCot = layMauBieuDoTheoTab();
+        pnlBieuDo.capNhat(baoCao.getBieuDo(), baoCao.isHienThiTien(), mauCot);
 
-    private void themKpi(
-            String name,
-            String value,
-            String description,
-            Color accent) {
-
-        JPanel box = new JPanel(
-            new BorderLayout()
-        );
-
-        box.setBackground(CARD);
-
-        box.setBorder(new CompoundBorder(
-            new LineBorder(BORDER),
-            new EmptyBorder(12, 13, 12, 13)
-        ));
-
-        JPanel info = vertical();
-
-        info.add(label(
-            name, 11, Font.PLAIN, MUTED
-        ));
-
-        info.add(Box.createVerticalStrut(8));
-
-        info.add(label(
-            value,
-            19,
-            Font.BOLD,
-            new Color(160, 191, 247)
-        ));
-
-        info.add(Box.createVerticalStrut(7));
-
-        info.add(label(
-            description, 10, Font.PLAIN, MUTED
-        ));
-
-        box.add(info, BorderLayout.CENTER);
-
-        box.add(label(
-            "●", 13, Font.BOLD, accent
-        ), BorderLayout.EAST);
-
-        kpiPanel.add(box);
-    }
-
-    // ==================== XUẤT CSV ====================
-
-    private void xuatCsv() {
-        if (!daTai) { JOptionPane.showMessageDialog(this,"Cần tải dữ liệu thành công trước khi xuất CSV."); return; }
-
-        JFileChooser chooser = new JFileChooser();
-
-        chooser.setSelectedFile(
-            new File("greenhome_thongke.csv")
-        );
-
-        if (chooser.showSaveDialog(this)
-                != JFileChooser.APPROVE_OPTION) {
-
-            return;
-        }
-
-        File file = chooser.getSelectedFile();
-
-        if (file.exists()
-                && JOptionPane.showConfirmDialog(
-                    this,
-                    "Ghi đè tệp đã có?",
-                    "Xác nhận",
-                    JOptionPane.YES_NO_OPTION
-                ) != JOptionPane.YES_OPTION) {
-
-            return;
-        }
-
-        try (BufferedWriter writer =
-                Files.newBufferedWriter(
-                    file.toPath(),
-                    StandardCharsets.UTF_8
-                )) {
-
-            // UTF-8 BOM hỗ trợ Excel đọc tiếng Việt
-            writer.write('\uFEFF');
-
-            // Ghi tiêu đề cột
-
-            for (int c = 0; c < model.getColumnCount(); c++) {
-
-                if (c > 0) {
-                    writer.write(',');
-                }
-
-                writer.write(
-                    csv(model.getColumnName(c))
-                );
-            }
-
-            writer.newLine();
-
-            // Ghi dữ liệu
-
-            for (int r = 0; r < model.getRowCount(); r++) {
-
-                for (int c = 0;
-                        c < model.getColumnCount();
-                        c++) {
-
-                    if (c > 0) {
-                        writer.write(',');
-                    }
-
-                    writer.write(csv(
-                        String.valueOf(
-                            model.getValueAt(r, c)
-                        )
-                    ));
-                }
-
-                writer.newLine();
-            }
-
-            JOptionPane.showMessageDialog(
-                this,
-                "Đã xuất bảng thống kê thành công."
-            );
-
-        } catch (IOException ex) {
-
-            JOptionPane.showMessageDialog(
-                this,
-                "Không thể xuất CSV: "
-                    + ex.getMessage()
-            );
+        mdlBang.setColumnIdentifiers(baoCao.getCot());
+        mdlBang.setRowCount(0);
+        for (String[] dong : baoCao.getDanhSachDong()) {
+            mdlBang.addRow(dong);
         }
     }
 
-    private static String csv(String s) {
-        // Ngăn tên khách/sản phẩm bị Excel hiểu là công thức khi mở CSV.
-        if (s.matches("^[=+@\\-].*") || s.startsWith("\t") || s.startsWith("\r")) s = "'" + s;
-
-        return "\""
-            + s.replace("\"", "\"\"")
-            + "\"";
-    }
-
-    // ==================== HÀM HỖ TRỢ ====================
-
-    private static String tien(long n) {
-
-        return java.text.NumberFormat.getIntegerInstance(
-            Locale.forLanguageTag("vi-VN")
-        ).format(n) + " đ";
-    }
-
-    private static JLabel label(
-            String value,
-            int size,
-            int style,
-            Color color) {
-
-        JLabel label = new JLabel(value);
-
-        label.setForeground(color);
-
-        label.setFont(new Font(
-            "SansSerif", style, size
-        ));
-
-        label.setAlignmentX(
-            Component.LEFT_ALIGNMENT
-        );
-
-        return label;
-    }
-
-    private static JPanel vertical() {
-
-        JPanel p = new JPanel();
-
-        p.setOpaque(false);
-
-        p.setLayout(
-            new BoxLayout(p, BoxLayout.Y_AXIS)
-        );
-
-        return p;
-    }
-
-    private static void addRow(
-            JPanel parent,
-            JComponent child,
-            int height,
-            int gap) {
-
-        child.setAlignmentX(
-            Component.LEFT_ALIGNMENT
-        );
-
-        child.setPreferredSize(
-            new Dimension(950, height)
-        );
-
-        child.setMaximumSize(
-            new Dimension(Integer.MAX_VALUE, height)
-        );
-
-        parent.add(child);
-
-        if (gap > 0) {
-
-            parent.add(
-                Box.createVerticalStrut(gap)
-            );
+    private Color[] layMauKpiTheoTab() {
+        if ("Khách hàng".equals(tabHienTai)) {
+            return new Color[]{UiTheme.ACCENT_BLUE, UiTheme.BRAND_EMERALD, UiTheme.WARN_AMBER, UiTheme.TEXT_PRIMARY};
         }
+        if ("Đổi / trả".equals(tabHienTai)) {
+            return new Color[]{UiTheme.WARN_AMBER, UiTheme.BRAND_EMERALD, UiTheme.TEXT_MUTED, UiTheme.DANGER_RED};
+        }
+        if ("Sản phẩm".equals(tabHienTai)) {
+            return new Color[]{UiTheme.TEXT_PRIMARY, UiTheme.ACCENT_BLUE, UiTheme.BRAND_EMERALD, UiTheme.TEXT_MUTED};
+        }
+        return new Color[]{UiTheme.TEXT_PRIMARY, UiTheme.DANGER_RED, UiTheme.BRAND_EMERALD, UiTheme.ACCENT_BLUE};
     }
 
-    private static void styleInput(JTextField input) {
-
-        input.setBackground(
-            new Color(24, 26, 30)
-        );
-
-        input.setForeground(TEXT);
-        input.setCaretColor(TEXT);
-
-        input.setFont(new Font(
-            "SansSerif", Font.PLAIN, 11
-        ));
-
-        input.setBorder(new CompoundBorder(
-            new LineBorder(BORDER),
-            new EmptyBorder(8, 9, 8, 9)
-        ));
+    private Color layMauBieuDoTheoTab() {
+        if ("Đổi / trả".equals(tabHienTai)) {
+            return UiTheme.DANGER_RED;
+        }
+        if ("Doanh thu".equals(tabHienTai)) {
+            return UiTheme.BRAND_EMERALD;
+        }
+        return UiTheme.ACCENT_BLUE;
     }
 
-    private static JButton button(
-            String title,
-            boolean active) {
+    /** Biểu đồ cột hiển thị trực tiếp giá trị trên đầu mỗi cột (Studio Light Mode). */
+    private static class BieuDoCotPanel extends JPanel {
+        private Map<String, Long> duLieu = new LinkedHashMap<>();
+        private boolean laTien = true;
+        private Color mauCot = UiTheme.BRAND_EMERALD;
 
-        JButton b = new JButton(title);
-
-        b.setFont(new Font(
-            "SansSerif",
-            active ? Font.BOLD : Font.PLAIN,
-            11
-        ));
-
-        b.setForeground(
-            active ? Color.WHITE : TEXT
-        );
-
-        b.setBackground(
-            active
-                ? BLUE
-                : new Color(30, 33, 38)
-        );
-
-        b.setFocusPainted(false);
-
-        b.setBorder(new CompoundBorder(
-            new LineBorder(
-                active ? BLUE : BORDER
-            ),
-            new EmptyBorder(8, 11, 8, 11)
-        ));
-
-        b.setCursor(
-            Cursor.getPredefinedCursor(
-                Cursor.HAND_CURSOR
-            )
-        );
-
-        return b;
-    }
-
-    // ==================== BIỂU ĐỒ ====================
-
-    /**
-     * Biểu đồ cột vẽ thủ công bằng Graphics2D.
-     * Không sử dụng thư viện ngoài.
-     */
-    private static class ChartPanel extends JPanel {
-
-        private Map<String, Long> data =
-            new LinkedHashMap<>();
-
-        private boolean money = true;
-
-        ChartPanel() {
-            setBackground(CARD);
+        BieuDoCotPanel() {
+            setOpaque(true);
+            setBackground(UiTheme.BG_SURFACE);
         }
 
-        void setData(
-                Map<String, Long> values,
-                boolean money) {
-
-            data = new LinkedHashMap<>(values);
-
-            this.money = money;
-
+        void capNhat(Map<String, Long> moi, boolean laTien, Color mauCot) {
+            this.duLieu = new LinkedHashMap<>(moi);
+            this.laTien = laTien;
+            this.mauCot = mauCot;
             repaint();
         }
 
         @Override
         protected void paintComponent(Graphics g) {
-
             super.paintComponent(g);
-
             Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
-            g2.setRenderingHint(
-                RenderingHints.KEY_ANTIALIASING,
-                RenderingHints.VALUE_ANTIALIAS_ON
-            );
-
-            int x0 = 55;
-            int top = 15;
-            int bottom = getHeight() - 37;
-            int right = getWidth() - 16;
-
-            if (right <= x0 || bottom <= top) {
-
+            int left = 64;
+            int top = 26;
+            int right = getWidth() - 20;
+            int bottom = getHeight() - 32;
+            if (right <= left || bottom <= top) {
+                g2.dispose();
+                return;
+            }
+            if (duLieu.isEmpty()) {
+                g2.setColor(UiTheme.TEXT_MUTED);
+                g2.setFont(UiTheme.font(13, Font.PLAIN));
+                g2.drawString("Chưa có dữ liệu trong khoảng thời gian đã chọn.", left, (top + bottom) / 2);
                 g2.dispose();
                 return;
             }
 
-            long max = 1;
-
-            for (long v : data.values()) {
-                max = Math.max(max, v);
-            }
-
-            g2.setFont(new Font(
-                "SansSerif", Font.PLAIN, 10
-            ));
-
-            // -------- VẼ LƯỚI VÀ TRỤC Y --------
-
-            int ticks = money ? 4 : (int)Math.min(4,max);
-            if (!money) max = ((max + ticks - 1)/ticks)*ticks;
-            for (int i = 0; i <= ticks; i++) {
-
-                int y = bottom
-                    - (bottom - top) * i / ticks;
-
-                g2.setColor(
-                    new Color(62, 66, 72)
-                );
-
-                g2.drawLine(
-                    x0, y, right, y
-                );
-
-                String tick;
-
-                if (money) {
-
-                    tick = String.format(
-                        Locale.US,
-                        "%.1f tr",
-                        (max * i / (double)ticks) / 1_000_000
-                    );
-
-                } else {
-
-                    tick = String.valueOf(
-                        Math.round(max * i / (double)ticks)
-                    );
-                }
-
-                if (i == 0) {
-                    tick = "0";
-                }
-
-                g2.setColor(MUTED);
-                g2.drawString(tick, 4, y + 4);
-            }
-
-            // -------- KHÔNG CÓ DỮ LIỆU --------
-
-            if (data.isEmpty()) {
-
-                g2.setColor(MUTED);
-
-                g2.drawString(
-                    "Không có dữ liệu trong khoảng thời gian đã chọn",
-                    x0 + 20,
-                    (top + bottom) / 2
-                );
-
-            } else {
-
-                // -------- VẼ CỘT --------
-
-                int n = data.size();
-                int i = 0;
-
-                for (Map.Entry<String, Long> entry
-                        : data.entrySet()) {
-
-                    int cx = x0 + (int) (
-                        (i + 0.5)
-                        * (right - x0) / n
-                    );
-
-                    int height = (int) (
-                        entry.getValue()
-                        * 1.0 / max
-                        * (bottom - top)
-                    );
-
-                    int barWidth = Math.max(
-                        8,
-                        Math.min(
-                            35,
-                            (right - x0)
-                                / Math.max(1, n * 3)
-                        )
-                    );
-
-                    g2.setColor(BLUE);
-
-                    if (height > 0) {
-
-                        g2.fillRoundRect(
-                            cx - barWidth / 2,
-                            bottom - height,
-                            barWidth,
-                            height,
-                            5,
-                            5
-                        );
-                    }
-
-                    // -------- NHÃN TRỤC X --------
-
-                    g2.setColor(MUTED);
-
-                    String label = entry.getKey();
-
-                    if (label.length() > 16) {
-
-                        label = label.substring(0, 14)
-                            + "…";
-                    }
-
-                    FontMetrics fm =
-                        g2.getFontMetrics();
-
-                    g2.drawString(
-                        label,
-                        cx - fm.stringWidth(label) / 2,
-                        bottom + 18
-                    );
-
-                    i++;
+            long maxVal = 1;
+            for (Long v : duLieu.values()) {
+                if (v != null && v > maxVal) {
+                    maxVal = v;
                 }
             }
 
+            veLuoiNgang(g2, left, top, right, bottom, maxVal);
+            veCacCot(g2, left, top, right, bottom, maxVal);
             g2.dispose();
         }
-    }
 
-    // ==================== CHẠY THỬ ====================
+        private void veLuoiNgang(Graphics2D g2, int left, int top, int right, int bottom, long maxVal) {
+            g2.setFont(UiTheme.font(11, Font.PLAIN));
+            for (int i = 0; i <= 4; i++) {
+                int y = bottom - (bottom - top) * i / 4;
+                g2.setColor(UiTheme.BORDER);
+                g2.drawLine(left, y, right, y);
+                g2.setColor(UiTheme.TEXT_MUTED);
+                long moc = maxVal * i / 4;
+                g2.drawString(i == 0 ? "0" : dinhDangNgan(moc), 6, y + 4);
+            }
+        }
 
-    public static void main(String[] args) {
-        SwingUtilities.invokeLater(() -> new LoginFrame().setVisible(true));
+        private void veCacCot(Graphics2D g2, int left, int top, int right, int bottom, long maxVal) {
+            int width = right - left;
+            int soCot = duLieu.size();
+            int doRongCot = Math.max(22, Math.min(54, (width / Math.max(soCot, 1)) - 16));
+            int idx = 0;
+            for (Map.Entry<String, Long> entry : duLieu.entrySet()) {
+                int xTam = left + (int) ((idx + 0.5) * width / soCot);
+                long val = entry.getValue() == null ? 0L : entry.getValue();
+                int chieuCao = (int) ((bottom - top) * ((double) val / maxVal));
+                int yDinh = bottom - chieuCao;
+
+                if (chieuCao > 0) {
+                    g2.setColor(mauCot);
+                    g2.fillRoundRect(xTam - doRongCot / 2, yDinh, doRongCot, chieuCao, 6, 6);
+                }
+
+                // Hiển thị giá trị ngay trên đầu cột để nhìn vào là đọc được số liệu ngay
+                g2.setFont(UiTheme.font(11, Font.BOLD));
+                g2.setColor(UiTheme.TEXT_PRIMARY);
+                String giaTriChu = dinhDangNgan(val);
+                int wVal = g2.getFontMetrics().stringWidth(giaTriChu);
+                g2.drawString(giaTriChu, xTam - wVal / 2, Math.max(top - 6, yDinh - 6));
+
+                g2.setFont(UiTheme.font(11, Font.PLAIN));
+                g2.setColor(UiTheme.TEXT_MUTED);
+                String nhanX = entry.getKey();
+                if (nhanX.length() > 14) {
+                    nhanX = nhanX.substring(0, 12) + "..";
+                }
+                int wText = g2.getFontMetrics().stringWidth(nhanX);
+                g2.drawString(nhanX, xTam - wText / 2, bottom + 18);
+                idx++;
+            }
+        }
+
+        private String dinhDangNgan(long val) {
+            if (!laTien) {
+                return String.valueOf(val);
+            }
+            if (val >= 1_000_000) {
+                return String.format("%.1f tr", val / 1_000_000.0);
+            }
+            if (val >= 1_000) {
+                return (val / 1_000) + "k";
+            }
+            return String.valueOf(val);
+        }
     }
 }

@@ -1,51 +1,32 @@
 package entity;
 
+import enums.TrangThaiDonHang;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
+/**
+ * Thực thể Đơn hàng (Bảng dbo.DonHang), lưu thông tin đơn hàng trước/khi thanh toán.
+ */
 public class DonHang {
-
-    // ==================== THUỘC TÍNH ====================
-
     private String maDH;
     private LocalDateTime ngayDat;
     private TrangThaiDonHang trangThaiDH;
     private String ghiChu;
-
-    // Quan hệ với KhachHang: mỗi đơn hàng có 1 khách hàng
     private KhachHang khachHang;
-
-    // Quan hệ với NhanVien: mỗi đơn hàng có 1 nhân viên
     private NhanVien nhanVien;
-
-    // Quan hệ với HoaDon: một đơn hàng có tối đa 1 hóa đơn
     private HoaDon hoaDon;
+    private final List<ChiTietDonHang> danhSachChiTietDonHang = new ArrayList<>();
 
-    // Composition: một đơn hàng có 1 hoặc nhiều chi tiết
-    private final List<ChiTietDonHang> danhSachChiTietDonHang;
-
-
-    // ==================== CONSTRUCTOR ====================
-
-    // Constructor không tham số
+    /** Khởi tạo đơn hàng rỗng. */
     public DonHang() {
-        this.danhSachChiTietDonHang = new ArrayList<>();
     }
 
-    // Constructor có đầy đủ thông tin cơ bản
-    public DonHang(
-            String maDH,
-            LocalDateTime ngayDat,
-            TrangThaiDonHang trangThaiDH,
-            String ghiChu,
-            KhachHang khachHang,
-            NhanVien nhanVien) {
-
-        this();
-
+    /** Khởi tạo đơn hàng đầy đủ thông tin cơ bản. */
+    public DonHang(String maDH, LocalDateTime ngayDat, TrangThaiDonHang trangThaiDH,
+                   String ghiChu, KhachHang khachHang, NhanVien nhanVien) {
         setMaDH(maDH);
         setNgayDat(ngayDat);
         setTrangThaiDH(trangThaiDH);
@@ -54,19 +35,31 @@ public class DonHang {
         setNhanVien(nhanVien);
     }
 
-
-    // ==================== GETTER / SETTER ====================
+    /** Sao chép thông tin cơ bản của đơn hàng. */
+    public DonHang(DonHang goc) {
+        if (goc == null) {
+            throw new IllegalArgumentException("Đơn hàng sao chép không được null.");
+        }
+        this.maDH = goc.maDH;
+        this.ngayDat = goc.ngayDat;
+        this.trangThaiDH = goc.trangThaiDH;
+        this.ghiChu = goc.ghiChu;
+        this.khachHang = goc.khachHang;
+        this.nhanVien = goc.nhanVien;
+        this.hoaDon = goc.hoaDon;
+    }
 
     public String getMaDH() {
         return maDH;
     }
 
     public void setMaDH(String maDH) {
-        // Bang 4.6: DH + 8 chu so; bat bien sau khi tao.
-        if (maDH == null || !maDH.matches("DH[0-9]{8}"))
+        if (maDH == null || !maDH.matches("DH[0-9]{8}")) {
             throw new IllegalArgumentException("Mã đơn hàng phải có dạng DH00000001 (DH + 8 chữ số).");
-        if (this.maDH != null && !this.maDH.equals(maDH))
+        }
+        if (this.maDH != null && !this.maDH.equals(maDH)) {
             throw new IllegalArgumentException("Không được thay đổi mã đơn hàng.");
+        }
         this.maDH = maDH;
     }
 
@@ -75,8 +68,9 @@ public class DonHang {
     }
 
     public void setNgayDat(LocalDateTime ngayDat) {
-        if (ngayDat == null || ngayDat.isAfter(LocalDateTime.now()))
+        if (ngayDat == null || ngayDat.isAfter(LocalDateTime.now())) {
             throw new IllegalArgumentException("Ngày đặt không được null hoặc trong tương lai.");
+        }
         this.ngayDat = ngayDat;
     }
 
@@ -85,9 +79,7 @@ public class DonHang {
     }
 
     public void setTrangThaiDH(TrangThaiDonHang trangThaiDH) {
-        this.trangThaiDH = Objects.requireNonNull(
-            trangThaiDH, "Trạng thái đơn hàng không được null"
-        );
+        this.trangThaiDH = Objects.requireNonNull(trangThaiDH, "Trạng thái đơn hàng không được null.");
     }
 
     public String getGhiChu() {
@@ -103,9 +95,7 @@ public class DonHang {
     }
 
     public void setKhachHang(KhachHang khachHang) {
-        this.khachHang = Objects.requireNonNull(
-            khachHang, "Khách hàng không được null"
-        );
+        this.khachHang = Objects.requireNonNull(khachHang, "Khách hàng không được null.");
     }
 
     public NhanVien getNhanVien() {
@@ -113,9 +103,7 @@ public class DonHang {
     }
 
     public void setNhanVien(NhanVien nhanVien) {
-        this.nhanVien = Objects.requireNonNull(
-            nhanVien, "Nhân viên không được null"
-        );
+        this.nhanVien = Objects.requireNonNull(nhanVien, "Nhân viên không được null.");
     }
 
     public HoaDon getHoaDon() {
@@ -123,32 +111,20 @@ public class DonHang {
     }
 
     public void setHoaDon(HoaDon hoaDon) {
-        // Quan hệ 0..1: được phép null
         this.hoaDon = hoaDon;
     }
 
-
-    // ==================== QUAN HỆ CHI TIẾT ĐƠN HÀNG ====================
-
     public List<ChiTietDonHang> getDanhSachChiTietDonHang() {
-        return Collections.unmodifiableList(
-            danhSachChiTietDonHang
-        );
+        return Collections.unmodifiableList(danhSachChiTietDonHang);
     }
 
-    /**
-     * Thêm một chi tiết đơn hàng.
-     */
+    /** Thêm một dòng chi tiết vào đơn hàng. */
     public void themChiTietDonHang(ChiTietDonHang chiTiet) {
-
         if (chiTiet == null) {
-            throw new IllegalArgumentException(
-                "Chi tiết đơn hàng không được null"
-            );
+            throw new IllegalArgumentException("Chi tiết đơn hàng không được null.");
         }
-
         if (chiTiet.getDonHang() != null && chiTiet.getDonHang() != this) {
-            throw new IllegalArgumentException("Chi tiet da thuoc " + "DonHang khac");
+            throw new IllegalArgumentException("Chi tiết đã thuộc đơn hàng khác.");
         }
         if (!danhSachChiTietDonHang.contains(chiTiet)) {
             chiTiet.ganDonHangNoiBo(this);
@@ -156,53 +132,54 @@ public class DonHang {
         }
     }
 
-    /**
-     * Xóa một chi tiết đơn hàng.
-     */
+    /** Xóa một dòng chi tiết khỏi đơn hàng (luôn giữ lại ít nhất 1 chi tiết). */
     public void xoaChiTietDonHang(ChiTietDonHang chiTiet) {
-
-        if (chiTiet == null) {
+        if (chiTiet == null || !danhSachChiTietDonHang.contains(chiTiet)) {
             return;
         }
-
-        if (!danhSachChiTietDonHang.contains(chiTiet)) {
-            return;
-        }
-
         if (danhSachChiTietDonHang.size() <= 1) {
-            throw new IllegalStateException(
-                "Đơn hàng phải có ít nhất một chi tiết"
-            );
+            throw new IllegalStateException("Đơn hàng phải có ít nhất một chi tiết.");
         }
-
         danhSachChiTietDonHang.remove(chiTiet);
         chiTiet.ganDonHangNoiBo(null);
     }
 
+    /** Kiểm tra đơn hàng đã đủ thông tin bắt buộc để xác nhận hay chưa. */
+    public boolean hopLeDeXacNhan() {
+        return maDH != null && !maDH.isBlank()
+                && ngayDat != null
+                && trangThaiDH != null
+                && khachHang != null
+                && nhanVien != null
+                && !danhSachChiTietDonHang.isEmpty();
+    }
 
-
-    /** Tong tien hang truoc giam gia, cong cac chi tiet don hang. */
+    /** Tính tổng tiền hàng trước giảm giá bằng tổng thành tiền các chi tiết. */
     public double tinhTongTienDonHang() {
-        double tong = 0;
-        for (ChiTietDonHang ct : danhSachChiTietDonHang) tong += ct.getThanhTienDonHang();
+        double tong = 0.0;
+        for (ChiTietDonHang ct : danhSachChiTietDonHang) {
+            tong += ct.getThanhTienDonHang();
+        }
         return tong;
     }
 
-    // ==================== TOSTRING ====================
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof DonHang other)) return false;
+        return Objects.equals(maDH, other.maDH);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(maDH);
+    }
 
     @Override
     public String toString() {
-        return "DonHang{" +
-                "maDH='" + maDH + '\'' +
-                ", ngayDat=" + ngayDat +
-                ", trangThaiDH=" + trangThaiDH +
-                ", ghiChu='" + ghiChu + '\'' +
-                ", maKH=" + (
-                    khachHang != null
-                        ? khachHang.getMaKH()
-                        : null
-                ) +
-                ", soChiTiet=" + danhSachChiTietDonHang.size() +
-                '}';
+        return "DonHang{maDH='" + maDH + "', ngayDat=" + ngayDat
+                + ", trangThaiDH=" + trangThaiDH
+                + ", maKH=" + (khachHang != null ? khachHang.getMaKH() : null)
+                + ", soChiTiet=" + danhSachChiTietDonHang.size() + "}";
     }
 }

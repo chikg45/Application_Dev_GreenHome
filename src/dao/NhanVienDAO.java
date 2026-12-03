@@ -1,165 +1,284 @@
 package dao;
 
-import connectDB.Jdbc;
-import connectDB.NguonKetNoi;
-import database.DatabaseConnection;
+import connectDB.ConnectDB;
 import entity.NhanVien;
 import entity.TaiKhoan;
-import java.sql.*;
-import java.time.LocalDate;
-import java.util.*;
+import exception.LoiDuLieu;
+import java.sql.Connection;
+import java.sql.Date;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 
-/** SQL Server dbo.NhanVien + dbo.TaiKhoan; khong xoa ho so da co giao dich. */
+/**
+ * Lớp truy cập dữ liệu cho bảng dbo.NhanVien và đồng bộ giao dịch với dbo.TaiKhoan.
+ */
 public class NhanVienDAO {
-    private final NguonKetNoi nguon;
+
+    private static final String SELECT_NV =
+            "SELECT nv.maNV, nv.hoTen, nv.sdtNV, nv.soCCCD, nv.ngaySinh, nv.ngayVaoLam, "
+            + "nv.diaChi, nv.dangLamViec, tk.maTK, tk.tenDangNhap, tk.matKhau, tk.vaiTro, tk.dangHoatDong "
+            + "FROM dbo.NhanVien nv "
+            + "LEFT JOIN dbo.TaiKhoan tk ON nv.maNV = tk.maNV ";
+
     private final TaiKhoanDAO taiKhoanDAO = new TaiKhoanDAO();
-    private static final String SELECT = "SELECT nv.maNV,nv.hoTen,nv.sdtNV,nv.soCCCD,nv.ngaySinh,"
-            + "nv.ngayVaoLam,nv.diaChi,nv.dangLamViec,tk.maTK,tk.tenDangNhap,tk.matKhau,"
-            + "tk.vaiTro,tk.dangHoatDong FROM dbo.NhanVien nv LEFT JOIN dbo.TaiKhoan tk ON nv.maNV=tk.maNV ";
 
-    public NhanVienDAO() { this(DatabaseConnection::getConnection); }
-    public NhanVienDAO(NguonKetNoi nguon) { this.nguon = Objects.requireNonNull(nguon); }
-
-    public static void yeuCauQuanLy(Connection c, String maDangNhap) throws SQLException {
-        if (maDangNhap == null || maDangNhap.isBlank()) throw new SecurityException("Chưa đăng nhập.");
-        String sql = "SELECT 1 FROM dbo.NhanVien nv JOIN dbo.TaiKhoan tk ON nv.maNV=tk.maNV "
-                + "WHERE nv.maNV=? AND nv.dangLamViec=1 AND tk.dangHoatDong=1 AND tk.vaiTro='QUAN_LY'";
-        try (PreparedStatement p = c.prepareStatement(sql)) {
-            p.setString(1, maDangNhap);
-            try (ResultSet r = p.executeQuery()) {
-                if (!r.next()) throw new SecurityException("Chỉ Quản lý đang hoạt động được thao tác.");
-            }
+    /** Kiểm tra nhân viên có đang làm việc, tài khoản đang mở và giữ vai trò Quản lý hay không. */
+    public boolean laQuanLyHoatDong(String maNV) {
+        if (maNV == null || maNV.isBlank()) {
+            return false;
         }
-    }
-
-    private static NhanVien doc(ResultSet rs) throws SQLException {
-        NhanVien nv = new NhanVien();
-        nv.setMaNV(rs.getString("maNV")); nv.setHoTen(rs.getString("hoTen"));
-        nv.setSdtNV(rs.getString("sdtNV")); nv.setSoCCCD(rs.getString("soCCCD"));
-        nv.setNgaySinh(rs.getDate("ngaySinh").toLocalDate());
-        nv.setNgayVaoLam(rs.getDate("ngayVaoLam").toLocalDate());
-        nv.setDiaChi(rs.getString("diaChi")); nv.setDangLamViec(rs.getBoolean("dangLamViec"));
-        TaiKhoan tk = TaiKhoanDAO.doc(rs);
-        if (tk != null) { nv.setTaiKhoan(tk); tk.setNhanVien(nv); }
-        return nv;
-    }
-
-    public List<NhanVien> layTatCa(String maDangNhap) {
-        return Jdbc.doc(nguon, c -> {
-            yeuCauQuanLy(c, maDangNhap);
-            List<NhanVien> list = new ArrayList<>();
-            try (PreparedStatement ps = c.prepareStatement(SELECT + " ORDER BY nv.maNV");
-                 ResultSet r = ps.executeQuery()) { while (r.next()) list.add(doc(r)); }
-            return list;
-        });
-    }
-    public NhanVien timTheoMa(String maDangNhap, String maCanXem) {
-        return Jdbc.doc(nguon, c -> {
-            if (!Objects.equals(maDangNhap, maCanXem)) yeuCauQuanLy(c, maDangNhap);
-            try (PreparedStatement p = c.prepareStatement(SELECT + " WHERE nv.maNV=?")) {
-                p.setString(1, maCanXem);
-                try (ResultSet r = p.executeQuery()) { return r.next() ? doc(r) : null; }
-            }
-        });
-    }
-    /** Ho so con lam va co tai khoan hoat dong moi duoc phan cong. */
-    public List<NhanVien> layNhanVienCoThePhanCong(String maQuanLy) {
-        return Jdbc.doc(nguon, c -> {
-            yeuCauQuanLy(c, maQuanLy);
-            List<NhanVien> list = new ArrayList<>();
-            try (PreparedStatement p = c.prepareStatement(SELECT
-                    + " WHERE nv.dangLamViec=1 AND tk.dangHoatDong=1 ORDER BY nv.maNV");
-                 ResultSet r = p.executeQuery()) { while (r.next()) list.add(doc(r)); }
-            return list;
-        });
-    }
-    /** Cap ma trong transaction voi khoa, demo NV0001..NV0005 -> NV0006. */
-    public static String maMoi(Connection c, String table, String col, String prefix) throws SQLException {
-        // table/column/prefix chi duoc truyen bang hang so noi bo, khong tu nguoi dung.
-        String query = "SELECT MAX(TRY_CONVERT(INT, SUBSTRING(" + col + "," + (prefix.length()+1)
-                + ",20))) FROM dbo." + table + " WITH (UPDLOCK,HOLDLOCK)";
-        try (Statement st = c.createStatement(); ResultSet rs = st.executeQuery(query)) {
-            rs.next(); int next = rs.getInt(1) + 1;
-            if (next > 9999) throw new SQLException("Đã hết khoảng mã " + prefix + ".");
-            return prefix + String.format(Locale.ROOT, "%04d", next);
-        }
-    }
-
-    /** Mot giao dich cho 1 nhan vien va tai khoan. */
-    public NhanVien them(String maQuanLy, NhanVien nv, TaiKhoan tk) {
-        return Jdbc.giaoDich(nguon, c -> {
-            yeuCauQuanLy(c, maQuanLy);
-            c.setTransactionIsolation(Connection.TRANSACTION_SERIALIZABLE);
-            return themTrongGiaoDich(c, nv, tk);
-        });
-    }
-
-    /** Import nhieu nhan vien, rollback tat ca neu bat ky TaiKhoan/CCCD/SĐT nao bi trung. */
-    public int themHangLoat(String maQuanLy, List<NhanVien> danhSach) {
-        if (danhSach == null || danhSach.isEmpty())
-            throw new IllegalArgumentException("Danh sách nhân viên import trống.");
-        return Jdbc.giaoDich(nguon, c -> {
-            yeuCauQuanLy(c, maQuanLy);
-            c.setTransactionIsolation(Connection.TRANSACTION_SERIALIZABLE);
-            for (NhanVien nv : danhSach) {
-                if (nv.getTaiKhoan() == null)
-                    throw new IllegalArgumentException("Nhân viên thiếu tài khoản.");
-                themTrongGiaoDich(c, nv, nv.getTaiKhoan());
-            }
-            return danhSach.size();
-        });
-    }
-
-    private NhanVien themTrongGiaoDich(Connection c, NhanVien nv, TaiKhoan tk) throws SQLException {
-        String maNV = maMoi(c, "NhanVien", "maNV", "NV");
-        String maTK = maMoi(c, "TaiKhoan", "maTK", "TK");
-        try (PreparedStatement p = c.prepareStatement("INSERT INTO dbo.NhanVien "
-                + "(maNV,hoTen,sdtNV,soCCCD,ngaySinh,ngayVaoLam,diaChi,dangLamViec) "
-                + "VALUES(?,?,?,?,?,?,?,?)")) {
-            p.setString(1, maNV); p.setString(2, nv.getHoTen()); p.setString(3, nv.getSdtNV());
-            p.setString(4, nv.getSoCCCD()); p.setDate(5, java.sql.Date.valueOf(nv.getNgaySinh()));
-            p.setDate(6, java.sql.Date.valueOf(nv.getNgayVaoLam())); p.setString(7, nv.getDiaChi());
-            p.setBoolean(8, nv.isDangLamViec()); p.executeUpdate();
-        }
-        tk.setMaTK(maTK);
-        tk.setDangHoatDong(nv.isDangLamViec() && tk.isDangHoatDong());
-        taiKhoanDAO.them(c, tk, maNV);
-        nv.setMaNV(maNV); nv.setTaiKhoan(tk);
-        return nv;
-    }
-    public boolean capNhat(String maQuanLy, NhanVien nv) {
-        return Jdbc.giaoDich(nguon, c -> {
-            yeuCauQuanLy(c, maQuanLy);
-            if (maQuanLy.equals(nv.getMaNV()) && (!nv.isDangLamViec()
-                    || !nv.getTaiKhoan().isDangHoatDong()
-                    || nv.getTaiKhoan().getVaiTro() != entity.VaiTro.QUAN_LY)) {
-                throw new IllegalArgumentException("Không thể tự khóa, nghỉ việc hoặc bỏ quyền Quản lý của chính mình.");
-            }
-            try (PreparedStatement p = c.prepareStatement("UPDATE dbo.NhanVien SET hoTen=?,sdtNV=?,"
-                    + "soCCCD=?,ngaySinh=?,ngayVaoLam=?,diaChi=?,dangLamViec=? WHERE maNV=?")) {
-                p.setString(1,nv.getHoTen()); p.setString(2,nv.getSdtNV()); p.setString(3,nv.getSoCCCD());
-                p.setDate(4,java.sql.Date.valueOf(nv.getNgaySinh())); p.setDate(5,java.sql.Date.valueOf(nv.getNgayVaoLam()));
-                p.setString(6,nv.getDiaChi()); p.setBoolean(7,nv.isDangLamViec()); p.setString(8,nv.getMaNV());
-                if (p.executeUpdate()!=1) return false;
-            }
-            nv.getTaiKhoan().setDangHoatDong(nv.isDangLamViec() && nv.getTaiKhoan().isDangHoatDong());
-            taiKhoanDAO.capNhat(c, nv.getTaiKhoan(),nv.getMaNV());
-            return true;
-        });
-    }
-    public boolean khoaMoTaiKhoan(String maQuanLy, String maNV, boolean mo) {
-        return Jdbc.giaoDich(nguon, c -> {
-            yeuCauQuanLy(c, maQuanLy);
-            if (maQuanLy.equals(maNV)) throw new IllegalArgumentException("Không thể tự khóa tài khoản.");
-            try (PreparedStatement p = c.prepareStatement("SELECT dangLamViec FROM dbo.NhanVien WHERE maNV=?")) {
-                p.setString(1, maNV);
-                try (ResultSet r = p.executeQuery()) {
-                    if (!r.next()) return false;
-                    if (mo && !r.getBoolean(1)) throw new IllegalArgumentException("Nhân viên đã nghỉ không thể mở tài khoản.");
+        String sql = "SELECT 1 FROM dbo.NhanVien nv "
+                + "JOIN dbo.TaiKhoan tk ON nv.maNV = tk.maNV "
+                + "WHERE nv.maNV = ? AND nv.dangLamViec = 1 "
+                + "AND tk.dangHoatDong = 1 AND tk.vaiTro = 'QUAN_LY'";
+        try {
+            Connection conn = ConnectDB.getInstance().getConnection();
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setString(1, maNV);
+                try (ResultSet rs = ps.executeQuery()) {
+                    return rs.next();
                 }
             }
-            taiKhoanDAO.doiTrangThai(c, maNV, mo);
-            return true;
-        });
+        } catch (SQLException ex) {
+            throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(ex), ex);
+        }
+    }
+
+    /** Lấy danh sách toàn bộ nhân viên kèm tài khoản. */
+    public List<NhanVien> layTatCa() {
+        List<NhanVien> danhSach = new ArrayList<>();
+        try {
+            Connection conn = ConnectDB.getInstance().getConnection();
+            try (PreparedStatement ps = conn.prepareStatement(SELECT_NV + "ORDER BY nv.maNV");
+                 ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    danhSach.add(docNhanVien(rs));
+                }
+            }
+            return danhSach;
+        } catch (SQLException ex) {
+            throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(ex), ex);
+        }
+    }
+
+    /** Tìm nhân viên kèm tài khoản theo mã nhân viên. */
+    public NhanVien timTheoMa(String maNV) {
+        try {
+            Connection conn = ConnectDB.getInstance().getConnection();
+            try (PreparedStatement ps = conn.prepareStatement(SELECT_NV + "WHERE nv.maNV = ?")) {
+                ps.setString(1, maNV);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        return docNhanVien(rs);
+                    }
+                    return null;
+                }
+            }
+        } catch (SQLException ex) {
+            throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(ex), ex);
+        }
+    }
+
+    /** Lấy danh sách nhân viên đang làm việc và tài khoản đang mở để phân công ca. */
+    public List<NhanVien> layNhanVienCoThePhanCong() {
+        List<NhanVien> danhSach = new ArrayList<>();
+        String sql = SELECT_NV + "WHERE nv.dangLamViec = 1 AND tk.dangHoatDong = 1 ORDER BY nv.maNV";
+        try {
+            Connection conn = ConnectDB.getInstance().getConnection();
+            try (PreparedStatement ps = conn.prepareStatement(sql);
+                 ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    danhSach.add(docNhanVien(rs));
+                }
+            }
+            return danhSach;
+        } catch (SQLException ex) {
+            throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(ex), ex);
+        }
+    }
+
+    /** Thêm 1 nhân viên và tài khoản trong cùng 1 transaction SERIALIZABLE. */
+    public NhanVien them(NhanVien nv, TaiKhoan tk) {
+        try {
+            Connection conn = ConnectDB.getInstance().getConnection();
+            conn.setTransactionIsolation(Connection.TRANSACTION_SERIALIZABLE);
+            conn.setAutoCommit(false);
+            try {
+                NhanVien ketQua = themTrongGiaoDich(conn, nv, tk);
+                conn.commit();
+                return ketQua;
+            } catch (SQLException | RuntimeException ex) {
+                conn.rollback();
+                if (ex instanceof SQLException sqlEx) {
+                    throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(sqlEx), sqlEx);
+                }
+                throw (RuntimeException) ex;
+            } finally {
+                ConnectDB.khoiPhucMacDinh(conn);
+            }
+        } catch (SQLException ex) {
+            throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(ex), ex);
+        }
+    }
+
+    /** Cập nhật thông tin nhân viên và tài khoản trong 1 transaction. */
+    public boolean capNhat(NhanVien nv) {
+        String sql = "UPDATE dbo.NhanVien SET hoTen = ?, sdtNV = ?, soCCCD = ?, "
+                + "ngaySinh = ?, ngayVaoLam = ?, diaChi = ?, dangLamViec = ? WHERE maNV = ?";
+        try {
+            Connection conn = ConnectDB.getInstance().getConnection();
+            conn.setAutoCommit(false);
+            try {
+                try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                    ps.setNString(1, nv.getHoTen());
+                    ps.setString(2, nv.getSdtNV());
+                    ps.setString(3, nv.getSoCCCD());
+                    ps.setDate(4, Date.valueOf(nv.getNgaySinh()));
+                    ps.setDate(5, Date.valueOf(nv.getNgayVaoLam()));
+                    ps.setNString(6, nv.getDiaChi());
+                    ps.setBoolean(7, nv.isDangLamViec());
+                    ps.setString(8, nv.getMaNV());
+                    if (ps.executeUpdate() != 1) {
+                        conn.rollback();
+                        return false;
+                    }
+                }
+                if (!taiKhoanDAO.capNhatTrongGiaoDich(conn, nv.getTaiKhoan(), nv.getMaNV())) {
+                    conn.rollback();
+                    return false;
+                }
+                if (!nv.isDangLamViec() || !nv.getTaiKhoan().isDangHoatDong()) {
+                    huyCaTuongLaiTrongGiaoDich(conn, nv.getMaNV());
+                }
+                conn.commit();
+                return true;
+            } catch (SQLException | RuntimeException ex) {
+                conn.rollback();
+                if (ex instanceof SQLException sqlEx) {
+                    throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(sqlEx), sqlEx);
+                }
+                throw (RuntimeException) ex;
+            } finally {
+                ConnectDB.khoiPhucMacDinh(conn);
+            }
+        } catch (SQLException ex) {
+            throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(ex), ex);
+        }
+    }
+
+    /** Khóa hoặc mở khóa tài khoản nhân viên; nếu khóa sẽ tự động hủy các ca trực từ hôm nay trở đi. */
+    public boolean khoaMoTaiKhoan(String maNV, boolean mo) {
+        try {
+            Connection conn = ConnectDB.getInstance().getConnection();
+            conn.setAutoCommit(false);
+            try {
+                boolean thanhCong = taiKhoanDAO.doiTrangThaiTrongGiaoDich(conn, maNV, mo);
+                if (!thanhCong) {
+                    conn.rollback();
+                    return false;
+                }
+                if (!mo) {
+                    huyCaTuongLaiTrongGiaoDich(conn, maNV);
+                }
+                conn.commit();
+                return true;
+            } catch (SQLException | RuntimeException ex) {
+                conn.rollback();
+                if (ex instanceof SQLException sqlEx) {
+                    throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(sqlEx), sqlEx);
+                }
+                throw (RuntimeException) ex;
+            } finally {
+                ConnectDB.khoiPhucMacDinh(conn);
+            }
+        } catch (SQLException ex) {
+            throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(ex), ex);
+        }
+    }
+
+    /** Cập nhật mật khẩu đã băm cho tài khoản nhân viên. */
+    public boolean capNhatMatKhau(String maNV, String matKhauHash) {
+        try {
+            Connection conn = ConnectDB.getInstance().getConnection();
+            return taiKhoanDAO.capNhatMatKhauTrongGiaoDich(conn, maNV, matKhauHash);
+        } catch (SQLException ex) {
+            throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(ex), ex);
+        }
+    }
+
+    private void huyCaTuongLaiTrongGiaoDich(Connection conn, String maNV) throws SQLException {
+        String sql = "UPDATE dbo.PhanCongCa SET trangThai = 'DA_HUY' "
+                + "WHERE maNV = ? AND trangThai = 'DA_PHAN_CONG' "
+                + "AND ngayLam >= CAST(GETDATE() AS DATE)";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, maNV);
+            ps.executeUpdate();
+        }
+    }
+
+    private NhanVien themTrongGiaoDich(Connection conn, NhanVien nv, TaiKhoan tk) throws SQLException {
+        String maNV = phatSinhMaTangDan(conn, "NhanVien", "maNV", "NV");
+        String maTK = phatSinhMaTangDan(conn, "TaiKhoan", "maTK", "TK");
+
+        String sql = "INSERT INTO dbo.NhanVien "
+                + "(maNV, hoTen, sdtNV, soCCCD, ngaySinh, ngayVaoLam, diaChi, dangLamViec) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, maNV);
+            ps.setNString(2, nv.getHoTen());
+            ps.setString(3, nv.getSdtNV());
+            ps.setString(4, nv.getSoCCCD());
+            ps.setDate(5, Date.valueOf(nv.getNgaySinh()));
+            ps.setDate(6, Date.valueOf(nv.getNgayVaoLam()));
+            ps.setNString(7, nv.getDiaChi());
+            ps.setBoolean(8, nv.isDangLamViec());
+            ps.executeUpdate();
+        }
+
+        tk.setMaTK(maTK);
+        tk.setDangHoatDong(nv.isDangLamViec() && tk.isDangHoatDong());
+        taiKhoanDAO.themTrongGiaoDich(conn, tk, maNV);
+        nv.setMaNV(maNV);
+        nv.setTaiKhoan(tk);
+        return nv;
+    }
+
+    private String phatSinhMaTangDan(Connection conn, String tenBang, String tenCot, String tienTo)
+            throws SQLException {
+        String sql = "SELECT MAX(TRY_CONVERT(INT, SUBSTRING(" + tenCot + ", " + (tienTo.length() + 1)
+                + ", 20))) FROM dbo." + tenBang + " WITH (UPDLOCK, HOLDLOCK)";
+        try (Statement st = conn.createStatement();
+             ResultSet rs = st.executeQuery(sql)) {
+            rs.next();
+            int tiepTheo = rs.getInt(1) + 1;
+            if (tiepTheo > 9999) {
+                throw new SQLException("Đã hết khoảng mã " + tienTo + ".");
+            }
+            return tienTo + String.format(Locale.ROOT, "%04d", tiepTheo);
+        }
+    }
+
+    private NhanVien docNhanVien(ResultSet rs) throws SQLException {
+        NhanVien nv = new NhanVien();
+        nv.setMaNV(rs.getString("maNV"));
+        nv.setHoTen(rs.getString("hoTen"));
+        nv.setSdtNV(rs.getString("sdtNV"));
+        nv.setSoCCCD(rs.getString("soCCCD"));
+        nv.setNgaySinh(rs.getDate("ngaySinh").toLocalDate());
+        nv.setNgayVaoLam(rs.getDate("ngayVaoLam").toLocalDate());
+        nv.setDiaChi(rs.getString("diaChi"));
+        nv.setDangLamViec(rs.getBoolean("dangLamViec"));
+
+        TaiKhoan tk = TaiKhoanDAO.docTuResultSet(rs);
+        if (tk != null) {
+            nv.setTaiKhoan(tk);
+            tk.setNhanVien(nv);
+        }
+        return nv;
     }
 }

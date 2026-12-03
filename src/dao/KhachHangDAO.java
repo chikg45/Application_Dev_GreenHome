@@ -1,113 +1,197 @@
 package dao;
 
-import database.DatabaseConnection;
+import connectDB.ConnectDB;
+import dto.KhachHangThongKeDTO;
 import entity.KhachHang;
-import java.sql.*;
+import exception.LoiDuLieu;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
-/** Doc va ghi ho so khach hang bang JDBC; khong giu du lieu trong RAM. */
+/**
+ * Lớp truy cập dữ liệu cho bảng dbo.KhachHang.
+ */
 public class KhachHangDAO {
-    public record KhachHangThongKe(KhachHang khachHang, String ngayMuaGanNhat,
-            int soHoaDon, long tongChiTieu) {}
 
-    public List<KhachHangThongKe> danhSach() throws SQLException {
-        List<KhachHangThongKe> ds = new ArrayList<>();
-        String sql = "SELECT k.maKH,k.tenKH,k.sdtKH,k.diaChi,k.diemTichLuy," +
-            " MAX(h.ngayLap) AS ngayMuaGanNhat,COUNT(h.maHD) AS soHoaDon," +
-            " COALESCE(SUM(t.tien),0) AS tongChiTieu" +
-            " FROM dbo.KhachHang k LEFT JOIN dbo.HoaDon h ON h.maKH=k.maKH" +
-            " LEFT JOIN (SELECT ct.maHD,SUM(ct.soLuong*ct.donGia-ct.soTienGiam) AS tien" +
-            " FROM dbo.ChiTietHoaDon ct GROUP BY ct.maHD) t ON t.maHD=h.maHD" +
-            " GROUP BY k.maKH,k.tenKH,k.sdtKH,k.diaChi,k.diemTichLuy ORDER BY k.tenKH,k.maKH";
-        try (Connection c = DatabaseConnection.getConnection();
-             PreparedStatement p = c.prepareStatement(sql);
-             ResultSet r = p.executeQuery()) {
-            while (r.next()) {
-                KhachHang kh = new KhachHang(r.getString("maKH"),r.getString("tenKH"),
-                    r.getString("sdtKH"),r.getString("diaChi"),r.getInt("diemTichLuy"));
-                Timestamp ngay = r.getTimestamp("ngayMuaGanNhat");
-                ds.add(new KhachHangThongKe(kh,
-                    ngay == null ? "—" : ngay.toLocalDateTime().toLocalDate()
-                        .format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")),
-                    r.getInt("soHoaDon"),r.getBigDecimal("tongChiTieu").longValue()));
+    private static final DateTimeFormatter DINH_DANG_NGAY = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+    /** Lấy danh sách khách hàng kèm số hóa đơn, tổng chi tiêu và ngày mua gần nhất. */
+    public List<KhachHangThongKeDTO> layDanhSach() {
+        List<KhachHangThongKeDTO> ketQua = new ArrayList<>();
+        String sql = "SELECT k.maKH, k.tenKH, k.sdtKH, k.diaChi, k.diemTichLuy, "
+                + "MAX(h.ngayLap) AS ngayMuaGanNhat, COUNT(h.maHD) AS soHoaDon, "
+                + "COALESCE(SUM(t.tien), 0) AS tongChiTieu "
+                + "FROM dbo.KhachHang k "
+                + "LEFT JOIN dbo.HoaDon h ON h.maKH = k.maKH "
+                + "LEFT JOIN (SELECT ct.maHD, SUM(ct.soLuong * ct.donGia - ct.soTienGiam) AS tien "
+                + "           FROM dbo.ChiTietHoaDon ct GROUP BY ct.maHD) t ON t.maHD = h.maHD "
+                + "GROUP BY k.maKH, k.tenKH, k.sdtKH, k.diaChi, k.diemTichLuy "
+                + "ORDER BY k.tenKH, k.maKH";
+
+        try {
+            Connection conn = ConnectDB.getInstance().getConnection();
+            try (PreparedStatement ps = conn.prepareStatement(sql);
+                 ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    KhachHang kh = docKhachHang(rs);
+                    Timestamp ts = rs.getTimestamp("ngayMuaGanNhat");
+                    String ngayGanNhat = (ts == null) ? "—" : ts.toLocalDateTime().toLocalDate().format(DINH_DANG_NGAY);
+                    ketQua.add(new KhachHangThongKeDTO(
+                            kh, ngayGanNhat, rs.getInt("soHoaDon"),
+                            rs.getBigDecimal("tongChiTieu").longValue()));
+                }
+                return ketQua;
             }
+        } catch (SQLException ex) {
+            throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(ex), ex);
         }
-        return ds;
     }
 
-    public List<String[]> lichSuHoaDon(String maKH) throws SQLException {
-        List<String[]> ds = new ArrayList<>();
-        String sql = "SELECT h.maHD,h.ngayLap AS ngay," +
-            " COALESCE(SUM(ct.soLuong*ct.donGia-ct.soTienGiam),0) AS tien" +
-            " FROM dbo.HoaDon h LEFT JOIN dbo.ChiTietHoaDon ct ON ct.maHD=h.maHD" +
-            " WHERE h.maKH=? GROUP BY h.maHD,h.ngayLap ORDER BY h.ngayLap DESC";
-        try (Connection c = DatabaseConnection.getConnection();
-             PreparedStatement p = c.prepareStatement(sql)) {
-            p.setString(1,maKH);
-            try (ResultSet r=p.executeQuery()) {
-                while (r.next()) ds.add(new String[]{r.getString("maHD"),r.getTimestamp("ngay").toLocalDateTime().toString().replace("T"," "),
-                    r.getBigDecimal("tien").toPlainString()});
+    /** Lấy lịch sử các hóa đơn của một khách hàng. */
+    public List<String[]> layLichSuHoaDon(String maKH) {
+        List<String[]> ketQua = new ArrayList<>();
+        String sql = "SELECT h.maHD, h.ngayLap AS ngay, "
+                + "COALESCE(SUM(ct.soLuong * ct.donGia - ct.soTienGiam), 0) AS tien "
+                + "FROM dbo.HoaDon h "
+                + "LEFT JOIN dbo.ChiTietHoaDon ct ON ct.maHD = h.maHD "
+                + "WHERE h.maKH = ? "
+                + "GROUP BY h.maHD, h.ngayLap "
+                + "ORDER BY h.ngayLap DESC";
+
+        try {
+            Connection conn = ConnectDB.getInstance().getConnection();
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setString(1, maKH);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        String ngayStr = rs.getTimestamp("ngay").toLocalDateTime().toString().replace("T", " ");
+                        ketQua.add(new String[]{
+                            rs.getString("maHD"),
+                            ngayStr,
+                            rs.getBigDecimal("tien").toPlainString()
+                        });
+                    }
+                }
             }
+            return ketQua;
+        } catch (SQLException ex) {
+            throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(ex), ex);
         }
-        return ds;
     }
 
-    public KhachHang them(String ten, String sdt, String diaChi) throws SQLException {
-        try (Connection c = DatabaseConnection.getConnection()) {
-            c.setAutoCommit(false);
-            c.setTransactionIsolation(Connection.TRANSACTION_SERIALIZABLE);
+    /** Tìm khách hàng theo số điện thoại. */
+    public KhachHang timTheoSDT(String sdt) {
+        String sql = "SELECT maKH, tenKH, sdtKH, diaChi, diemTichLuy FROM dbo.KhachHang WHERE sdtKH = ?";
+        try {
+            Connection conn = ConnectDB.getInstance().getConnection();
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setString(1, sdt);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        return docKhachHang(rs);
+                    }
+                    return null;
+                }
+            }
+        } catch (SQLException ex) {
+            throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(ex), ex);
+        }
+    }
+
+    /** Thêm khách hàng mới (tự sinh mã từ dbo.Seq_GH_KH trong transaction). */
+    public KhachHang them(String ten, String sdt, String diaChi) {
+        try {
+            Connection conn = ConnectDB.getInstance().getConnection();
+            conn.setTransactionIsolation(Connection.TRANSACTION_SERIALIZABLE);
+            conn.setAutoCommit(false);
             try {
-                kiemTraSDT(c,sdt,null);
-                long stt;
-                try (Statement st=c.createStatement(); ResultSet r=st.executeQuery(
-                        "SELECT NEXT VALUE FOR dbo.Seq_GH_KH")) {
-                    if(!r.next()) throw new SQLException("Không lấy được mã khách hàng mới.");
-                    stt=r.getLong(1);
+                kiemTraTrungSDT(conn, sdt, null);
+                String maKH = ConnectDB.getInstance().phatSinhMaSequence(conn, "KH");
+                KhachHang kh = new KhachHang(maKH, ten, sdt, diaChi, 0);
+
+                String sql = "INSERT INTO dbo.KhachHang (maKH, tenKH, sdtKH, diaChi, diemTichLuy) "
+                        + "VALUES (?, ?, ?, ?, 0)";
+                try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                    ps.setString(1, kh.getMaKH());
+                    ps.setNString(2, kh.getTenKH());
+                    ps.setString(3, kh.getSdtKH());
+                    ps.setNString(4, kh.getDiaChi());
+                    if (ps.executeUpdate() != 1) {
+                        throw new SQLException("Không lưu được hồ sơ khách hàng.");
+                    }
                 }
-                if(stt<1 || stt>99_999_999L)
-                    throw new SQLException("Đã hết dải mã khách hàng KH + 8 chữ số.");
-                KhachHang kh = new KhachHang("KH"+String.format(Locale.ROOT,"%08d",stt),
-                    ten,sdt,diaChi,0);
-                try (PreparedStatement p=c.prepareStatement(
-                        "INSERT INTO dbo.KhachHang(maKH,tenKH,sdtKH,diaChi,diemTichLuy) VALUES (?,?,?,?,0)")) {
-                    p.setString(1,kh.getMaKH());p.setString(2,kh.getTenKH());
-                    p.setString(3,kh.getSdtKH());p.setString(4,kh.getDiaChi());
-                    if(p.executeUpdate()!=1) throw new SQLException("Không lưu được hồ sơ khách hàng.");
-                }
-                c.commit();return kh;
+                conn.commit();
+                return kh;
             } catch (SQLException | RuntimeException ex) {
-                c.rollback();throw ex;
-            }
-        }
-    }
-
-    public void capNhat(String ma, String ten, String sdt, String diaChi) throws SQLException {
-        try (Connection c=DatabaseConnection.getConnection()) {
-            c.setAutoCommit(false);
-            c.setTransactionIsolation(Connection.TRANSACTION_SERIALIZABLE);
-            try {
-                kiemTraSDT(c,sdt,ma);
-                try (PreparedStatement p=c.prepareStatement(
-                    "UPDATE dbo.KhachHang SET tenKH=?,sdtKH=?,diaChi=? WHERE maKH=?")) {
-                    p.setString(1,ten);p.setString(2,sdt);p.setString(3,diaChi);p.setString(4,ma);
-                    if(p.executeUpdate()!=1)
-                        throw new IllegalArgumentException("Không tìm thấy khách hàng mã " + ma + " để cập nhật.");
+                conn.rollback();
+                if (ex instanceof SQLException sqlEx) {
+                    throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(sqlEx), sqlEx);
                 }
-                c.commit();
-            } catch(SQLException | RuntimeException ex) {c.rollback();throw ex;}
+                throw (RuntimeException) ex;
+            } finally {
+                ConnectDB.khoiPhucMacDinh(conn);
+            }
+        } catch (SQLException ex) {
+            throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(ex), ex);
         }
     }
 
-    private void kiemTraSDT(Connection c,String sdt,String truMa) throws SQLException {
-        String sql="SELECT maKH FROM dbo.KhachHang WITH (UPDLOCK,HOLDLOCK) WHERE sdtKH=?";
-        try(PreparedStatement p=c.prepareStatement(sql)) {
-            p.setString(1,sdt);
-            try(ResultSet r=p.executeQuery()) {
-                if(r.next() && !r.getString(1).equals(truMa))
-                    throw new IllegalArgumentException("Số điện thoại " + sdt +
-                        " đã tồn tại ở hồ sơ " + r.getString(1) + ". Vui lòng sử dụng số khác.");
+    /** Cập nhật thông tin khách hàng (kiểm tra trùng SĐT với hồ sơ khác). */
+    public boolean capNhat(String maKH, String ten, String sdt, String diaChi) {
+        try {
+            Connection conn = ConnectDB.getInstance().getConnection();
+            conn.setTransactionIsolation(Connection.TRANSACTION_SERIALIZABLE);
+            conn.setAutoCommit(false);
+            try {
+                kiemTraTrungSDT(conn, sdt, maKH);
+                String sql = "UPDATE dbo.KhachHang SET tenKH = ?, sdtKH = ?, diaChi = ? WHERE maKH = ?";
+                int soDong;
+                try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                    ps.setNString(1, ten);
+                    ps.setString(2, sdt);
+                    ps.setNString(3, diaChi);
+                    ps.setString(4, maKH);
+                    soDong = ps.executeUpdate();
+                }
+                conn.commit();
+                return soDong == 1;
+            } catch (SQLException | RuntimeException ex) {
+                conn.rollback();
+                if (ex instanceof SQLException sqlEx) {
+                    throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(sqlEx), sqlEx);
+                }
+                throw (RuntimeException) ex;
+            } finally {
+                ConnectDB.khoiPhucMacDinh(conn);
+            }
+        } catch (SQLException ex) {
+            throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(ex), ex);
+        }
+    }
+
+    private KhachHang docKhachHang(ResultSet rs) throws SQLException {
+        return new KhachHang(
+                rs.getString("maKH"),
+                rs.getString("tenKH"),
+                rs.getString("sdtKH"),
+                rs.getString("diaChi"),
+                rs.getInt("diemTichLuy"));
+    }
+
+    private void kiemTraTrungSDT(Connection conn, String sdt, String truMaKH) throws SQLException {
+        String sql = "SELECT maKH FROM dbo.KhachHang WITH (UPDLOCK, HOLDLOCK) WHERE sdtKH = ?";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, sdt);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next() && !rs.getString("maKH").equals(truMaKH)) {
+                    throw new IllegalArgumentException(
+                            "Số điện thoại " + sdt + " đã tồn tại ở hồ sơ " + rs.getString("maKH") + ".");
+                }
             }
         }
     }

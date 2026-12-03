@@ -2,1396 +2,603 @@ package ui;
 
 import bus.NhanVienBUS;
 import bus.PhanCongCaBUS;
-import util.PhienDangNhap;
-import java.awt.*;
-import java.awt.event.*;
-import java.time.*;
-import java.time.format.*;
-import java.time.temporal.TemporalAdjusters;
-import java.util.*;
+import entity.CaLamViec;
+import entity.NhanVien;
+import entity.PhanCongCa;
+import java.awt.BorderLayout;
+import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.GridLayout;
+import java.awt.Insets;
+import java.awt.Window;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
-import javax.swing.*;
-import javax.swing.border.*;
+import java.util.Map;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.JButton;
+import javax.swing.JCheckBox;
+import javax.swing.JComboBox;
+import javax.swing.JDialog;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
+import javax.swing.border.CompoundBorder;
+import javax.swing.border.EmptyBorder;
+import javax.swing.border.LineBorder;
+import ui.theme.UiTheme;
+import util.HoTroPhimTat;
+import util.PhienDangNhap;
 
 /**
- * UI-10: Lich lam viec Green Home - Java Swing thuan.
- * Quan ly phan cong, nhan vien chi xem lich ca nhan.
- * Du lieu ca duoc tai/lưu tu SQL Server qua PhanCongCaBUS.
+ * Man hinh Lich lam viec dang LICH TUAN TRUC QUAN (Calendar Grid Thu 2 -> Chu nhat x 3 ca co dinh).
+ * Ho tro phan cong/huy ca truc tiep tren tung o lich cho Quan ly va xem lich ca nhan cho Nhan vien (CL-01..CL-07).
  */
-public class LichLamViecPanel extends JPanel {
+public class LichLamViecPanel extends JPanel implements HoTroPhimTat {
 
-    // ==================== MAU SAC ====================
-
-    private static final Color BG = new Color(30, 33, 37);
-    private static final Color CARD = new Color(18, 19, 21);
-    private static final Color BORDER = new Color(58, 62, 69);
-    private static final Color TEXT = new Color(226, 232, 242);
-    private static final Color MUTED = new Color(145, 158, 177);
-    private static final Color BLUE = new Color(54, 111, 232);
-
-    // ==================== NGAY THANG ====================
-
-    private static final DateTimeFormatter DATE =
-            DateTimeFormatter.ofPattern("dd/MM/uuuu")
-                .withResolverStyle(ResolverStyle.STRICT);
-
-    private static final DateTimeFormatter SHORT_DATE =
-            DateTimeFormatter.ofPattern("dd/MM");
-
-    // ==================== DU LIEU ====================
+    private static final DateTimeFormatter NGAY_FULL = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final DateTimeFormatter NGAY_NGAN = DateTimeFormatter.ofPattern("dd/MM");
 
     private final boolean laQuanLy;
     private final String tenNguoiDung;
-    private final String maDangNhap;
-    private final PhanCongCaBUS bus;
+    private LocalDate dauTuan = LocalDate.now().with(DayOfWeek.MONDAY);
 
-    private final List<NhanVien> nhanViens = new ArrayList<>();
-    private final List<PhanCong> phanCongs = new ArrayList<>();
+    private List<PhanCongCa> dsLich = new ArrayList<>();
+    private List<CaLamViec> dsCa = new ArrayList<>();
+    private List<NhanVien> dsNhanVien = new ArrayList<>();
+    private PhanCongCa pcDangChon;
 
-    private LocalDate dauTuan = LocalDate.now().with(
-        TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)
-    );
+    private final JLabel lblKhoangTuan = UiTheme.taoNhan("", 14, Font.BOLD, UiTheme.BRAND_EMERALD_DARK);
+    private final JLabel lblTongCaTuan = UiTheme.taoNhan("Tổng ca trong tuần: 0", 12, Font.BOLD, UiTheme.ACCENT_BLUE);
+    private final JPanel pnlLuoiLich = new JPanel(new GridBagLayout());
 
+    public LichLamViecPanel(boolean laQuanLy, String tenNguoiDung) {
+        this.laQuanLy = laQuanLy;
+        this.tenNguoiDung = tenNguoiDung;
 
-
-    // ==================== COMPONENTS ====================
-
-    private final JPanel board =
-        new JPanel(new GridBagLayout());
-
-    private final JLabel lblTuan =
-        label("", 12, Font.BOLD, TEXT);
-
-    private final JLabel lblTong =
-        label("", 11, Font.PLAIN, MUTED);
-
-    private final JTextField txtNgay = input(10);
-
-    private boolean capNhatLoc = false;
-    private final JComboBox<String> cboNhanVien =
-        new JComboBox<>();
-
-    private final JComboBox<String> cboCa =
-        new JComboBox<>(new String[] {
-            "Tất cả ca",
-            "Ca sáng",
-            "Ca chiều",
-            "Ca tối"
-        });
-
-    // ==================== CONSTRUCTOR ====================
-
-    public LichLamViecPanel(
-            boolean laQuanLy,
-            String tenNguoiDung) {
-
-        this.laQuanLy = PhienDangNhap.laQuanLy();
-        this.maDangNhap = PhienDangNhap.hienTai().getMaNV();
-        this.bus = new PhanCongCaBUS(maDangNhap);
-
-        this.tenNguoiDung = tenNguoiDung == null
-                ? ""
-                : tenNguoiDung.trim();
-
-        setBackground(BG);
-        setLayout(new BorderLayout());
-
-        napNhanVienTuCSDL();
+        setLayout(new BorderLayout(0, 14));
+        setBackground(UiTheme.BG_APP);
+        setBorder(new EmptyBorder(22, 26, 22, 26));
         taoGiaoDien();
-        capNhatLich();
+        lamMoiTuCSDL();
     }
 
-    // Constructor phuc vu chay thu rieng
-    public LichLamViecPanel(boolean laQuanLy) {
-
-        this(
-            laQuanLy,
-            laQuanLy ? "Trần Minh Quân" : "Trần Thị Linh"
-        );
-    }
-
-    // ==================== DU LIEU TU SQL SERVER ====================
-    private void napNhanVienTuCSDL() {
-        nhanViens.clear();
+    @Override
+    public void phimThemMoi() {
         if (laQuanLy) {
-            for (entity.NhanVien nv : new NhanVienBUS(maDangNhap).layTatCa())
-                nhanViens.add(new NhanVien(nv.getMaNV(), nv.getHoTen()));
-        } else {
-            entity.NhanVien nv = new NhanVienBUS(maDangNhap).timTheoMa(maDangNhap);
-            if (nv != null) nhanViens.add(new NhanVien(nv.getMaNV(), nv.getHoTen()));
-        }
-    }
-    private Ca timCa(String maCa) {
-        return switch (maCa) {
-            case "CA001" -> Ca.SANG;
-            case "CA002" -> Ca.CHIEU;
-            case "CA003" -> Ca.TOI;
-            default -> throw new IllegalArgumentException("Mã ca chưa hỗ trợ: " + maCa);
-        };
-    }
-    private String maCa(Ca ca) {
-        return switch (ca) {
-            case SANG -> "CA001";
-            case CHIEU -> "CA002";
-            case TOI -> "CA003";
-        };
-    }
-    /** Tải lại cả nhân viên và lịch từ DB, dùng khi chuyển trang. */
-    public void lamMoiTuCSDL() {
-        napNhanVienTuCSDL();
-        if (laQuanLy) {
-            capNhatLoc = true;
-            String selected = String.valueOf(cboNhanVien.getSelectedItem());
-            cboNhanVien.removeAllItems();
-            cboNhanVien.addItem("Tất cả nhân viên");
-            for (NhanVien nv : nhanViens) cboNhanVien.addItem(nv.ma + " - " + nv.ten);
-            cboNhanVien.setSelectedItem(selected);
-            if (cboNhanVien.getSelectedIndex()<0) cboNhanVien.setSelectedIndex(0);
-            capNhatLoc = false;
-        }
-        capNhatLich();
-    }
-    private void napLichTheoTuan() {
-        phanCongs.clear();
-        for (entity.PhanCongCa pc : bus.layLich(dauTuan,dauTuan.plusDays(6),null)) {
-            NhanVien nv = nhanViens.stream()
-                    .filter(n -> n.ma.equals(pc.getNhanVien().getMaNV())).findFirst().orElse(null);
-            if (nv == null) continue;
-            phanCongs.add(new PhanCong(pc.getMaPhanCong(),nv,pc.getNgayLam(),
-                    timCa(pc.getCaLamViec().getMaCa()),""));
+            moHopThoaiPhanCongNhieuNgay();
         }
     }
 
-    // ==================== GIAO DIEN CHINH ====================
+    @Override
+    public void phimLamMoi() {
+        lamMoiTuCSDL();
+    }
+
+    @Override
+    public void phimXoa() {
+        if (laQuanLy) {
+            huyCaDangChon();
+        }
+    }
 
     private void taoGiaoDien() {
+        JPanel pnlDau = new JPanel(new BorderLayout(0, 12));
+        pnlDau.setOpaque(false);
 
-        JPanel page = new JPanel(
-            new BorderLayout(0, 13)
-        );
+        JPanel pnlTieuDe = new JPanel(new BorderLayout());
+        pnlTieuDe.setOpaque(false);
+        JPanel pnlChu = new JPanel();
+        pnlChu.setOpaque(false);
+        pnlChu.setLayout(new BoxLayout(pnlChu, BoxLayout.Y_AXIS));
+        pnlChu.add(UiTheme.taoNhan("Lịch làm việc theo tuần", 22, Font.BOLD, UiTheme.TEXT_PRIMARY));
+        pnlChu.add(Box.createVerticalStrut(4));
+        pnlChu.add(UiTheme.taoNhan(
+                laQuanLy ? "Lưới lịch 3 ca cố định (Sáng 08-14h, Chiều 14-18h, Tối 18-22h). Bấm '+' tại ô ngày/ca để xếp lịch hoặc [×] để hủy."
+                         : "Lịch làm việc cá nhân theo tuần đã được phân công cho " + tenNguoiDung + " (CL-02).",
+                13, Font.PLAIN, UiTheme.TEXT_MUTED));
+        pnlTieuDe.add(pnlChu, BorderLayout.WEST);
 
-        page.setBackground(BG);
-
-        page.setBorder(
-            new EmptyBorder(22, 25, 18, 25)
-        );
-
-        add(page, BorderLayout.CENTER);
-
-        JPanel top = new JPanel(
-            new BorderLayout(0, 14)
-        );
-
-        top.setOpaque(false);
-
-        // ==================== TIEU DE ====================
-
-        JPanel heading = new JPanel(
-            new BorderLayout(12, 0)
-        );
-
-        heading.setOpaque(false);
-
-        JPanel title = vertical();
-
-        title.add(label(
-            laQuanLy
-                ? "Phân công lịch làm việc"
-                : "Lịch làm việc của tôi",
-            21,
-            Font.BOLD,
-            TEXT
-        ));
-
-        title.add(Box.createVerticalStrut(6));
-
-        title.add(label(
-            laQuanLy
-                ? "Chọn nhân viên, ngày và ca; theo dõi lịch trong tuần."
-                : "Xem các ca đã được quản lý phân công theo tuần.",
-            11,
-            Font.PLAIN,
-            MUTED
-        ));
-
-        heading.add(title, BorderLayout.WEST);
-
-        // Chi quan ly moi duoc phan cong
-
+        JPanel pnlNut = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        pnlNut.setOpaque(false);
         if (laQuanLy) {
-
-            JButton btn = button(
-                "+  Phân công",
-                true
-            );
-
-            btn.addActionListener(e ->
-                moForm(null, null, dauTuan)
-            );
-
-            heading.add(btn, BorderLayout.EAST);
+            JButton btnPhanCong = UiTheme.taoNutChinh("+ Phân công ca");
+            btnPhanCong.setToolTipText("Phân công nhanh cho nhiều ngày trong tuần (Ctrl + N)");
+            btnPhanCong.addActionListener(e -> moHopThoaiPhanCongNhieuNgay());
+            pnlNut.add(btnPhanCong);
         }
+        JButton btnLamMoi = UiTheme.taoNutPhu("Làm mới");
+        btnLamMoi.setToolTipText("Tải lại lịch tuần (F5)");
+        btnLamMoi.addActionListener(e -> lamMoiTuCSDL());
+        pnlNut.add(btnLamMoi);
+        pnlTieuDe.add(pnlNut, BorderLayout.EAST);
+        pnlDau.add(pnlTieuDe, BorderLayout.NORTH);
 
-        top.add(heading, BorderLayout.NORTH);
+        UiTheme.RoundedPanel pnlTuan = new UiTheme.RoundedPanel(UiTheme.BG_SURFACE, UiTheme.BORDER, 10);
+        pnlTuan.setLayout(new BorderLayout(12, 0));
+        pnlTuan.setBorder(new EmptyBorder(8, 12, 8, 14));
 
-        // ==================== THANH DIEU KHIEN ====================
+        JPanel pnlDieuHuongTuan = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        pnlDieuHuongTuan.setOpaque(false);
+        JButton btnTuanTruoc = UiTheme.taoNutPhu("‹ Tuần trước");
+        JButton btnTuanNay = UiTheme.taoNutPhu("Tuần này");
+        JButton btnTuanSau = UiTheme.taoNutPhu("Tuần sau ›");
 
-        JPanel toolbar = new JPanel(
-            new BorderLayout(12, 6)
-        );
+        btnTuanTruoc.addActionListener(e -> { dauTuan = dauTuan.minusWeeks(1); lamMoiTuCSDL(); });
+        btnTuanNay.addActionListener(e -> { dauTuan = LocalDate.now().with(DayOfWeek.MONDAY); lamMoiTuCSDL(); });
+        btnTuanSau.addActionListener(e -> { dauTuan = dauTuan.plusWeeks(1); lamMoiTuCSDL(); });
 
-        toolbar.setBackground(CARD);
+        pnlDieuHuongTuan.add(btnTuanTruoc);
+        pnlDieuHuongTuan.add(btnTuanNay);
+        pnlDieuHuongTuan.add(btnTuanSau);
+        pnlDieuHuongTuan.add(Box.createHorizontalStrut(10));
+        pnlDieuHuongTuan.add(lblKhoangTuan);
+        pnlTuan.add(pnlDieuHuongTuan, BorderLayout.WEST);
+        pnlTuan.add(lblTongCaTuan, BorderLayout.EAST);
+        pnlDau.add(pnlTuan, BorderLayout.SOUTH);
 
-        toolbar.setBorder(new CompoundBorder(
-            new LineBorder(BORDER),
-            new EmptyBorder(10, 12, 10, 12)
-        ));
+        add(pnlDau, BorderLayout.NORTH);
 
-        JPanel nav = new JPanel(
-            new FlowLayout(FlowLayout.LEFT, 6, 0)
-        );
-
-        nav.setOpaque(false);
-
-        JButton truoc = button("‹", false);
-        JButton sau = button("›", false);
-        JButton homNay = button("Tuần này", false);
-
-        truoc.addActionListener(e -> doiTuan(-1));
-        sau.addActionListener(e -> doiTuan(1));
-
-        homNay.addActionListener(e -> {
-
-            dauTuan = LocalDate.now().with(
-                TemporalAdjusters.previousOrSame(
-                    DayOfWeek.MONDAY
-                )
-            );
-
-            capNhatLich();
-        });
-
-        nav.add(truoc);
-        nav.add(lblTuan);
-        nav.add(sau);
-        nav.add(homNay);
-
-        toolbar.add(nav, BorderLayout.WEST);
-
-        // ==================== BO LOC ====================
-
-        JPanel filters = new JPanel(
-            new FlowLayout(FlowLayout.RIGHT, 6, 0)
-        );
-
-        filters.setOpaque(false);
-
-        txtNgay.setText(
-            DATE.format(LocalDate.now())
-        );
-
-        txtNgay.setToolTipText(
-            "Nhập ngày dd/MM/yyyy và nhấn Đi tới"
-        );
-
-        JButton btnDiToi = button("Đi tới", false);
-
-        btnDiToi.addActionListener(e -> {
-
-            try {
-
-                LocalDate ngay = LocalDate.parse(
-                    txtNgay.getText().trim(),
-                    DATE
-                );
-
-                dauTuan = ngay.with(
-                    TemporalAdjusters.previousOrSame(
-                        DayOfWeek.MONDAY
-                    )
-                );
-
-                capNhatLich();
-
-            } catch (DateTimeParseException ex) {
-
-                baoLoi(
-                    "Ngày không hợp lệ. Nhập theo dd/MM/yyyy."
-                );
-            }
-        });
-
-        filters.add(txtNgay);
-        filters.add(btnDiToi);
-
-        // Bo loc nhan vien chi danh cho quan ly
-
-        if (laQuanLy) {
-
-            cboNhanVien.addItem(
-                "Tất cả nhân viên"
-            );
-
-            for (NhanVien nv : nhanViens) {
-                cboNhanVien.addItem(nv.ma + " - " + nv.ten);
-            }
-
-            comboStyle(cboNhanVien);
-
-            cboNhanVien.addActionListener(e -> {
-                if (!capNhatLoc) capNhatLich();
-            });
-
-            filters.add(cboNhanVien);
-        }
-
-        comboStyle(cboCa);
-
-        cboCa.addActionListener(e ->
-            capNhatLich()
-        );
-
-        filters.add(cboCa);
-
-        toolbar.add(filters, BorderLayout.EAST);
-
-        top.add(toolbar, BorderLayout.SOUTH);
-
-        page.add(top, BorderLayout.NORTH);
-
-        // ==================== BANG LICH ====================
-
-        JPanel main = new JPanel(
-            new BorderLayout(0, 8)
-        );
-
-        main.setOpaque(false);
-
-        JPanel caption = new JPanel(
-            new BorderLayout()
-        );
-
-        caption.setOpaque(false);
-
-        caption.add(
-            lblTong,
-            BorderLayout.WEST
-        );
-
-        caption.add(label(
-            "Lịch phân công trực tiếp từ SQL Server",
-            10,
-            Font.PLAIN,
-            MUTED
-        ), BorderLayout.EAST);
-
-        main.add(caption, BorderLayout.NORTH);
-
-        board.setBackground(CARD);
-
-        JScrollPane scroll = new JScrollPane(board);
-
-        scroll.getViewport().setBackground(CARD);
-
-        scroll.setBorder(
-            new LineBorder(BORDER)
-        );
-
-        scroll.getVerticalScrollBar()
-              .setUnitIncrement(18);
-
-        scroll.getHorizontalScrollBar()
-              .setUnitIncrement(18);
-
-        main.add(scroll, BorderLayout.CENTER);
-
-        page.add(main, BorderLayout.CENTER);
-
-        // ==================== CHU THICH CA ====================
-
-        JPanel legend = new JPanel(
-            new FlowLayout(FlowLayout.LEFT, 17, 3)
-        );
-
-        legend.setOpaque(false);
-
-        for (Ca ca : Ca.values()) {
-
-            legend.add(label(
-                "●  " + ca.ten + " " + ca.gio(),
-                11,
-                Font.PLAIN,
-                ca.mauChu
-            ));
-        }
-
-        page.add(legend, BorderLayout.SOUTH);
+        UiTheme.RoundedPanel pnlKhungLich = new UiTheme.RoundedPanel(UiTheme.BG_SURFACE, UiTheme.BORDER, 12);
+        pnlKhungLich.setLayout(new BorderLayout());
+        pnlKhungLich.setBorder(new EmptyBorder(14, 14, 14, 14));
+        pnlLuoiLich.setBackground(UiTheme.BG_SURFACE);
+        JScrollPane scr = UiTheme.bocScrollPane(pnlLuoiLich);
+        scr.getVerticalScrollBar().setUnitIncrement(16);
+        pnlKhungLich.add(scr, BorderLayout.CENTER);
+        add(pnlKhungLich, BorderLayout.CENTER);
     }
 
-    // ==================== CHUYEN TUAN ====================
+    /** Tai lai lich lam viec tuan hien tai tu SQL Server va ve lai luoi Calendar Grid. */
+    public void lamMoiTuCSDL() {
+        try {
+            LocalDate cuoiTuan = dauTuan.plusDays(6);
+            lblKhoangTuan.setText("Tuần: " + dauTuan.format(NGAY_FULL) + " — " + cuoiTuan.format(NGAY_FULL));
 
-    private void doiTuan(int soTuan) {
-
-        dauTuan = dauTuan.plusWeeks(soTuan);
-
-        capNhatLich();
+            String maNV = PhienDangNhap.maNVAnToan();
+            PhanCongCaBUS bus = layPhanCongCaBUS(maNV);
+            dsCa = bus.layDanhSachCa();
+            dsLich = bus.layLich(dauTuan, cuoiTuan, laQuanLy ? null : maNV);
+            if (laQuanLy) {
+                NhanVienBUS nvBus = layNhanVienBUS(maNV);
+                dsNhanVien = nvBus.layNhanVienCoThePhanCong();
+            }
+            if (pcDangChon != null && !dsLich.contains(pcDangChon)) {
+                pcDangChon = null;
+            }
+            lblTongCaTuan.setText("Số lượt trực trong tuần: " + dsLich.size());
+            veLuoiLichTuan();
+        } catch (Exception ex) {
+            UiTheme.hienThiLoi(this, ex);
+        }
     }
 
-    // ==================== CAP NHAT BANG LICH ====================
+    private void veLuoiLichTuan() {
+        pnlLuoiLich.removeAll();
+        LocalDate homNay = LocalDate.now();
 
-    private void capNhatLich() {
-        napLichTheoTuan();
+        GridBagConstraints g = new GridBagConstraints();
+        g.insets = new Insets(4, 4, 4, 4);
+        g.fill = GridBagConstraints.BOTH;
 
-        lblTuan.setText(
-            SHORT_DATE.format(dauTuan)
-            + " – "
-            + SHORT_DATE.format(dauTuan.plusDays(6))
-        );
+        // Hang 0: Tieu de cot (Ca lam viec | Thu 2 .. Chu nhat)
+        g.gridy = 0;
+        g.gridx = 0;
+        g.weightx = 0.75;
+        g.weighty = 0;
+        pnlLuoiLich.add(taoHeaderCa(), g);
 
-        board.removeAll();
-
-        List<NhanVien> hienThi = new ArrayList<>();
-
-        // Loc nhan vien theo vai tro va bo loc
-
-        for (NhanVien nv : nhanViens) {
-
-            if (!laQuanLy
-                    && !nv.ma.equals(maDangNhap)) {
-                continue;
-            }
-
-            if (laQuanLy
-                    && cboNhanVien.getSelectedIndex() > 0
-                    && !(nv.ma + " - " + nv.ten).equals(
-                        cboNhanVien.getSelectedItem()
-                    )) {
-                continue;
-            }
-
-            hienThi.add(nv);
+        for (int i = 0; i < 7; i++) {
+            LocalDate ngay = dauTuan.plusDays(i);
+            g.gridx = i + 1;
+            g.weightx = 1.0;
+            pnlLuoiLich.add(taoHeaderNgay(ngay, ngay.equals(homNay)), g);
         }
 
-        // ==================== TIEU DE BANG ====================
+        // Nhom danh sach phan cong theo (ngay + "_" + maCa)
+        Map<String, List<PhanCongCa>> nhom = new LinkedHashMap<>();
+        for (PhanCongCa pc : dsLich) {
+            String key = pc.getNgayLam() + "_" + pc.getCaLamViec().getMaCa();
+            List<PhanCongCa> ds = nhom.computeIfAbsent(key, k -> new ArrayList<>());
+            ds.add(pc);
+        }
 
-        addCell(
-            label("Nhân viên", 11, Font.BOLD, TEXT),
-            0, 0, 1, 155, 55, true
-        );
+        // Cac hang ca lam viec co dinh
+        for (int r = 0; r < dsCa.size(); r++) {
+            CaLamViec ca = dsCa.get(r);
+            g.gridy = r + 1;
+            g.weighty = 1.0;
 
-        String[] days = {
-            "Thứ hai",
-            "Thứ ba",
-            "Thứ tư",
-            "Thứ năm",
-            "Thứ sáu",
-            "Thứ bảy",
-            "Chủ nhật"
+            g.gridx = 0;
+            g.weightx = 0.75;
+            pnlLuoiLich.add(taoOThongTinCa(ca), g);
+
+            for (int c = 0; c < 7; c++) {
+                LocalDate ngay = dauTuan.plusDays(c);
+                String key = ngay + "_" + ca.getMaCa();
+                List<PhanCongCa> dsTrongO = nhom.getOrDefault(key, List.of());
+                g.gridx = c + 1;
+                g.weightx = 1.0;
+                pnlLuoiLich.add(taoOLichNgayCa(ngay, ca, dsTrongO, ngay.equals(homNay)), g);
+            }
+        }
+
+        pnlLuoiLich.revalidate();
+        pnlLuoiLich.repaint();
+    }
+
+    private JPanel taoHeaderCa() {
+        JPanel p = new JPanel(new BorderLayout());
+        p.setBackground(UiTheme.BG_HEADER);
+        p.setBorder(new CompoundBorder(new LineBorder(UiTheme.BORDER, 1, true), new EmptyBorder(10, 10, 10, 10)));
+        JLabel lbl = UiTheme.taoNhan("Ca làm việc", 12, Font.BOLD, UiTheme.TEXT_HEADER);
+        lbl.setHorizontalAlignment(SwingConstants.CENTER);
+        p.add(lbl, BorderLayout.CENTER);
+        return p;
+    }
+
+    private JPanel taoHeaderNgay(LocalDate ngay, boolean laHomNay) {
+        JPanel p = new JPanel();
+        p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
+        p.setBackground(laHomNay ? UiTheme.DATE_BADGE_BG : UiTheme.BG_HEADER);
+        p.setBorder(new CompoundBorder(
+                new LineBorder(laHomNay ? UiTheme.ACCENT_BLUE : UiTheme.BORDER, laHomNay ? 2 : 1, true),
+                new EmptyBorder(8, 6, 8, 6)));
+
+        String thuChu = tenThu(ngay.getDayOfWeek());
+        JLabel lblThu = UiTheme.taoNhan(thuChu, 12, Font.BOLD,
+                laHomNay ? UiTheme.ACCENT_BLUE : UiTheme.TEXT_PRIMARY);
+        lblThu.setAlignmentX(CENTER_ALIGNMENT);
+        JLabel lblNgay = UiTheme.taoNhan(ngay.format(NGAY_NGAN) + (laHomNay ? " (Hôm nay)" : ""),
+                11, Font.BOLD, laHomNay ? UiTheme.DATE_BADGE_FG : UiTheme.TEXT_MUTED);
+        lblNgay.setAlignmentX(CENTER_ALIGNMENT);
+
+        p.add(lblThu);
+        p.add(Box.createVerticalStrut(2));
+        p.add(lblNgay);
+        return p;
+    }
+
+    private JPanel taoOThongTinCa(CaLamViec ca) {
+        JPanel p = new JPanel();
+        p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
+        p.setBackground(UiTheme.BG_ROW_ALT);
+        p.setBorder(new CompoundBorder(new LineBorder(UiTheme.BORDER, 1, true), new EmptyBorder(12, 8, 12, 8)));
+        p.setPreferredSize(new Dimension(104, 146));
+        p.add(UiTheme.taoNhanTrai(ca.getTenCa(), 13, Font.BOLD, UiTheme.TEXT_PRIMARY));
+        p.add(Box.createVerticalStrut(4));
+        p.add(UiTheme.taoNhanTrai(ca.getGioBatDau() + " – " + ca.getGioKetThuc(),
+                12, Font.BOLD, UiTheme.BRAND_EMERALD_DARK));
+        p.add(Box.createVerticalStrut(4));
+        p.add(UiTheme.taoNhanTrai(ca.getMaCa(), 11, Font.PLAIN, UiTheme.TEXT_SUBTLE));
+        return p;
+    }
+
+    private JPanel taoOLichNgayCa(LocalDate ngay, CaLamViec ca, List<PhanCongCa> dsTrongO, boolean laHomNay) {
+        JPanel cell = new JPanel(new BorderLayout(0, 6));
+        cell.setBackground(laHomNay ? UiTheme.DATE_BADGE_BG : UiTheme.BG_SURFACE);
+        cell.setBorder(new CompoundBorder(
+                new LineBorder(laHomNay ? UiTheme.DATE_BADGE_BORDER : UiTheme.BORDER, 1, true),
+                new EmptyBorder(7, 7, 7, 7)));
+        cell.setPreferredSize(new Dimension(104, 146));
+
+        JPanel pnlThe = UiTheme.taoBoxDoc();
+        if (dsTrongO.isEmpty()) {
+            JLabel lblTrong = UiTheme.taoNhanTrai("Chưa phân công", 11, Font.ITALIC, UiTheme.TEXT_SUBTLE);
+            pnlThe.add(lblTrong);
+        } else {
+            for (PhanCongCa pc : dsTrongO) {
+                pnlThe.add(taoTheNhanVien(pc));
+                pnlThe.add(Box.createVerticalStrut(5));
+            }
+        }
+        cell.add(pnlThe, BorderLayout.CENTER);
+
+        if (laQuanLy) {
+            JButton btnThemO = UiTheme.taoNutNho("+", null);
+            btnThemO.setToolTipText("Phân nhanh vào " + ca.getTenCa() + " ngày " + ngay.format(NGAY_FULL));
+            btnThemO.addActionListener(e -> moHopThoaiPhanCongMotNgay(ngay, ca));
+            cell.add(btnThemO, BorderLayout.SOUTH);
+        }
+        return cell;
+    }
+
+    private JPanel taoTheNhanVien(PhanCongCa pc) {
+        boolean dangChon = pc.equals(pcDangChon);
+        UiTheme.RoundedPanel chip = new UiTheme.RoundedPanel(
+                dangChon ? UiTheme.BG_ROW_SELECTED : UiTheme.BRAND_EMERALD_SOFT,
+                dangChon ? UiTheme.ACCENT_BLUE : UiTheme.BORDER, 8);
+        chip.setLayout(new BorderLayout(4, 0));
+        chip.setBorder(new EmptyBorder(5, 7, 5, 5));
+        chip.setAlignmentX(LEFT_ALIGNMENT);
+        chip.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
+        chip.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        chip.setToolTipText(pc.getMaPhanCong() + " · " + pc.getNhanVien().getMaNV() + " - " + pc.getNhanVien().getHoTen());
+
+        JPanel pnlChu = UiTheme.taoBoxDoc();
+        pnlChu.add(UiTheme.taoNhanTrai(pc.getNhanVien().getHoTen(), 11, Font.BOLD,
+                dangChon ? UiTheme.TEXT_ROW_SELECTED : UiTheme.TEXT_PRIMARY));
+        pnlChu.add(UiTheme.taoNhanTrai(pc.getNhanVien().getMaNV(), 10, Font.PLAIN, UiTheme.TEXT_MUTED));
+        chip.add(pnlChu, BorderLayout.CENTER);
+
+        MouseAdapter chonChip = new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                pcDangChon = pc;
+                veLuoiLichTuan();
+            }
         };
-
-        for (int d = 0; d < 7; d++) {
-
-            LocalDate date = dauTuan.plusDays(d);
-
-            JPanel head = vertical();
-
-            head.add(label(
-                days[d],
-                11,
-                Font.BOLD,
-                MUTED
-            ));
-
-            head.add(Box.createVerticalStrut(5));
-
-            head.add(label(
-                SHORT_DATE.format(date),
-                11,
-                Font.BOLD,
-                BLUE
-            ));
-
-            addCell(
-                head,
-                d + 1, 0, 1, 138, 55, true
-            );
-        }
-
-        // ==================== CAC DONG NHAN VIEN ====================
-
-        int dem = 0;
-
-        for (int i = 0; i < hienThi.size(); i++) {
-
-            NhanVien nv = hienThi.get(i);
-
-            JPanel employee = vertical();
-
-            employee.add(label(
-                nv.ten,
-                11,
-                Font.BOLD,
-                TEXT
-            ));
-
-            employee.add(Box.createVerticalStrut(5));
-
-            employee.add(label(
-                nv.ma,
-                10,
-                Font.PLAIN,
-                MUTED
-            ));
-
-            addCell(
-                employee,
-                0, i + 1, 1, 155, 112, false
-            );
-
-            // 7 ngay trong tuan
-
-            for (int d = 0; d < 7; d++) {
-
-                LocalDate ngay = dauTuan.plusDays(d);
-
-                JPanel cell = vertical();
-
-                int caTrongO = 0;
-
-                // Tim cac ca duoc phan cong
-
-                for (PhanCong pc : phanCongs) {
-
-                    if (!pc.nhanVien.ma.equals(nv.ma)
-                            || !pc.ngay.equals(ngay)) {
-                        continue;
-                    }
-
-                    if (!"Tất cả ca".equals(
-                            cboCa.getSelectedItem())
-                            && !pc.ca.ten.equals(
-                                cboCa.getSelectedItem()
-                            )) {
-                        continue;
-                    }
-
-                    JButton card = shiftButton(pc);
-
-                    card.setAlignmentX(
-                        Component.LEFT_ALIGNMENT
-                    );
-
-                    card.setMaximumSize(
-                        new Dimension(Integer.MAX_VALUE, 55)
-                    );
-
-                    cell.add(card);
-
-                    cell.add(
-                        Box.createVerticalStrut(5)
-                    );
-
-                    caTrongO++;
-                    dem++;
-                }
-
-                // Quan ly duoc them ca
-
-                if (laQuanLy) {
-
-                    JButton plus = button("+", false);
-
-                    plus.setAlignmentX(
-                        Component.LEFT_ALIGNMENT
-                    );
-
-                    plus.setMaximumSize(
-                        new Dimension(Integer.MAX_VALUE, 25)
-                    );
-
-                    plus.setToolTipText(
-                        "Phân công " + nv.ten
-                        + " ngày " + DATE.format(ngay)
-                    );
-
-                    plus.addActionListener(e ->
-                        moForm(null, nv, ngay)
-                    );
-
-                    cell.add(plus);
-
-                } else if (caTrongO == 0) {
-
-                    cell.add(label(
-                        "—",
-                        12,
-                        Font.PLAIN,
-                        MUTED
-                    ));
-                }
-
-                addCell(
-                    cell,
-                    d + 1, i + 1, 1, 138, 112, false
-                );
-            }
-        }
-
-        if (hienThi.isEmpty()) {
-
-            JPanel empty = new JPanel(
-                new FlowLayout(FlowLayout.LEFT)
-            );
-
-            empty.setBackground(CARD);
-
-            empty.add(label(
-                "Không có nhân viên phù hợp trong cơ sở dữ liệu.",
-                12,
-                Font.PLAIN,
-                MUTED
-            ));
-
-            addCell(
-                empty,
-                0, 1, 8, 0, 95, false
-            );
-        }
-
-        lblTong.setText(
-            dem + " ca đã phân công"
-            + (laQuanLy
-                ? " · " + hienThi.size() + " nhân viên"
-                : "")
-        );
-
-        board.revalidate();
-        board.repaint();
-    }
-
-    // ==================== THE CA LAM ====================
-
-    private JButton shiftButton(PhanCong pc) {
-
-        JButton b = new JButton(
-            "<html><b>" + pc.ca.ten + "</b><br>"
-            + pc.ca.gio() + "</html>"
-        );
-
-        b.setHorizontalAlignment(
-            SwingConstants.LEFT
-        );
-
-        b.setBackground(pc.ca.mauNen);
-        b.setForeground(pc.ca.mauChu);
-
-        b.setFont(
-            new Font("SansSerif", Font.PLAIN, 10)
-        );
-
-        b.setFocusPainted(false);
-
-        b.setBorder(
-            new EmptyBorder(7, 8, 7, 5)
-        );
-
-        b.setToolTipText(
-            laQuanLy
-                ? "Bấm để sửa/xóa phân công"
-                : pc.ghiChu
-        );
+        chip.addMouseListener(chonChip);
+        pnlChu.addMouseListener(chonChip);
 
         if (laQuanLy) {
-
-            b.addActionListener(e ->
-                moForm(pc, pc.nhanVien, pc.ngay)
-            );
+            JButton btnHuyNhanh = new JButton("×");
+            btnHuyNhanh.setFont(UiTheme.font(12, Font.BOLD));
+            btnHuyNhanh.setForeground(UiTheme.DANGER_RED);
+            btnHuyNhanh.setBorder(new EmptyBorder(0, 4, 0, 4));
+            btnHuyNhanh.setContentAreaFilled(false);
+            btnHuyNhanh.setFocusPainted(false);
+            btnHuyNhanh.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            btnHuyNhanh.setToolTipText("Hủy ca " + pc.getMaPhanCong());
+            btnHuyNhanh.addActionListener(e -> xacNhanVaHuyCa(pc));
+            chip.add(btnHuyNhanh, BorderLayout.EAST);
         }
-
-        return b;
+        return chip;
     }
 
-    // ==================== TAO O TRONG BANG ====================
-
-    private void addCell(
-            Component comp,
-            int x,
-            int y,
-            int span,
-            int w,
-            int h,
-            boolean header) {
-
-        JPanel wrapper = new JPanel(
-            new BorderLayout()
-        );
-
-        wrapper.setBackground(
-            header
-                ? new Color(29, 32, 36)
-                : CARD
-        );
-
-        wrapper.setBorder(new CompoundBorder(
-            new MatteBorder(0, 0, 1, 1, BORDER),
-            new EmptyBorder(9, 9, 9, 9)
-        ));
-
-        wrapper.setPreferredSize(
-            new Dimension(Math.max(1, w), h)
-        );
-
-        wrapper.add(comp, BorderLayout.CENTER);
-
-        GridBagConstraints gbc =
-            new GridBagConstraints();
-
-        gbc.gridx = x;
-        gbc.gridy = y;
-        gbc.gridwidth = span;
-
-        gbc.weightx = 1.0;
-        gbc.fill = GridBagConstraints.BOTH;
-
-        gbc.anchor =
-            GridBagConstraints.NORTHWEST;
-
-        board.add(wrapper, gbc);
+    private PhanCongCaBUS layPhanCongCaBUS(String maNV) {
+        if (maNV == null) {
+            throw new IllegalStateException("Vui lòng chạy ui.LoginFrame và đăng nhập trước.");
+        }
+        return new PhanCongCaBUS(maNV);
     }
 
-    // ==================== FORM PHAN CONG ====================
+    private NhanVienBUS layNhanVienBUS(String maNV) {
+        if (maNV == null) {
+            throw new IllegalStateException("Vui lòng chạy ui.LoginFrame và đăng nhập trước.");
+        }
+        return new NhanVienBUS(maNV);
+    }
 
-    private void moForm(
-            PhanCong dangSua,
-            NhanVien nvGoiY,
-            LocalDate ngayGoiY) {
+    private String tenThu(DayOfWeek dow) {
+        return switch (dow) {
+            case MONDAY -> "Thứ 2";
+            case TUESDAY -> "Thứ 3";
+            case WEDNESDAY -> "Thứ 4";
+            case THURSDAY -> "Thứ 5";
+            case FRIDAY -> "Thứ 6";
+            case SATURDAY -> "Thứ 7";
+            case SUNDAY -> "Chủ nhật";
+        };
+    }
 
-        if (!laQuanLy) {
+    /** Nút '+ Phân công ca' ở trên: chọn nhân viên, chọn NHIỀU ngày trong tuần và chọn ca. */
+    private void moHopThoaiPhanCongNhieuNgay() {
+        if (dsNhanVien.isEmpty() || dsCa.isEmpty()) {
+            UiTheme.hienThiThongBao(this, "Chưa có nhân viên hoạt động hoặc danh sách ca làm việc.");
             return;
         }
-
-        Window owner =
-            SwingUtilities.getWindowAncestor(this);
-
-        JDialog dialog = new JDialog(
-            owner,
-            dangSua == null
-                ? "Phân công ca làm việc"
-                : "Cập nhật phân công",
-            Dialog.ModalityType.APPLICATION_MODAL
-        );
-
-        dialog.setSize(655, 570);
-
-        dialog.setMinimumSize(
-            new Dimension(560, 500)
-        );
-
-        dialog.setLocationRelativeTo(owner);
-
-        JPanel root = new JPanel(
-            new BorderLayout()
-        );
-
-        root.setBackground(CARD);
-
-        // ==================== HEADER ====================
-
-        JPanel top = new JPanel(
-            new BorderLayout()
-        );
-
-        top.setOpaque(false);
-
-        top.setBorder(new CompoundBorder(
-            new MatteBorder(0, 0, 1, 0, BORDER),
-            new EmptyBorder(22, 25, 20, 25)
-        ));
-
-        JPanel heading = vertical();
-
-        heading.add(label(
-            dangSua == null
-                ? "Phân công ca làm việc"
-                : "Cập nhật ca làm việc",
-            21,
-            Font.BOLD,
-            TEXT
-        ));
-
-        heading.add(Box.createVerticalStrut(7));
-
-        heading.add(label(
-            "Không phân ca trùng hoặc chồng lấn cho cùng một nhân viên.",
-            12,
-            Font.PLAIN,
-            MUTED
-        ));
-
-        top.add(heading, BorderLayout.CENTER);
-
-        JButton x = button("×", false);
-
-        x.addActionListener(e ->
-            dialog.dispose()
-        );
-
-        top.add(x, BorderLayout.EAST);
-
-        root.add(top, BorderLayout.NORTH);
-
-        // ==================== FORM NHAP ====================
-
-        JPanel fields = vertical();
-
-        fields.setBorder(
-            new EmptyBorder(23, 25, 16, 25)
-        );
-
-        // -------- NHAN VIEN --------
-
-        java.util.Set<String> dangHoatDong = new java.util.HashSet<>();
-        for (entity.NhanVien item : new NhanVienBUS(maDangNhap).layNhanVienCoThePhanCong())
-            dangHoatDong.add(item.getMaNV());
-        java.util.List<NhanVien> coThePhanCong = new java.util.ArrayList<>();
-        for (NhanVien item : nhanViens)
-            if (dangHoatDong.contains(item.ma)) coThePhanCong.add(item);
-        JComboBox<NhanVien> cboNhanVienForm =
-            new JComboBox<>(coThePhanCong.toArray(new NhanVien[0]));
-
-        cboNhanVienForm.setBackground(CARD);
-        cboNhanVienForm.setForeground(TEXT);
-
-        cboNhanVienForm.setPreferredSize(
-            new Dimension(0, 37)
-        );
-
-        cboNhanVienForm.setMaximumSize(
-            new Dimension(Integer.MAX_VALUE, 37)
-        );
-
-        if (nvGoiY != null) {
-
-            cboNhanVienForm.setSelectedItem(nvGoiY);
-        }
-
-        addFormRow(
-            fields,
-            field("Nhân viên *", cboNhanVienForm),
-            67
-        );
-
-        // -------- NGAY VA CA --------
-
-        JTextField txtNgayForm = input(12);
-
-        txtNgayForm.setText(
-            DATE.format(ngayGoiY)
-        );
-
-        JComboBox<Ca> cboCaForm =
-            new JComboBox<>(Ca.values());
-
-        cboCaForm.setBackground(CARD);
-        cboCaForm.setForeground(TEXT);
-
-        if (dangSua != null) {
-
-            cboCaForm.setSelectedItem(
-                dangSua.ca
-            );
-        }
-
-        JPanel pair = new JPanel(
-            new GridLayout(1, 2, 15, 0)
-        );
-
-        pair.setOpaque(false);
-
-        pair.add(field(
-            "Ngày làm việc * (dd/MM/yyyy)",
-            txtNgayForm
-        ));
-
-        pair.add(field(
-            "Ca làm *",
-            cboCaForm
-        ));
-
-        addFormRow(fields, pair, 71);
-
-        // -------- GHI CHU --------
-
-        JTextArea txtGhiChu = new JTextArea(
-            dangSua == null
-                ? ""
-                : dangSua.ghiChu,
-            4,
-            20
-        );
-
-        txtGhiChu.setEditable(false); // Schema PhanCongCa khong co cot ghiChu.
-        txtGhiChu.setToolTipText("Chưa hỗ trợ lưu ghi chú trong cơ sở dữ liệu.");
-        txtGhiChu.setLineWrap(true);
-        txtGhiChu.setWrapStyleWord(true);
-
-        txtGhiChu.setFont(
-            new Font("SansSerif", Font.PLAIN, 12)
-        );
-
-        txtGhiChu.setBackground(
-            new Color(23, 25, 29)
-        );
-
-        txtGhiChu.setForeground(TEXT);
-        txtGhiChu.setCaretColor(TEXT);
-
-        txtGhiChu.setBorder(
-            new EmptyBorder(9, 10, 9, 10)
-        );
-
-        JScrollPane noteScroll =
-            new JScrollPane(txtGhiChu);
-
-        noteScroll.setBorder(
-            new LineBorder(BORDER)
-        );
-
-        addFormRow(
-            fields,
-            field("Ghi chú (chưa lưu trong CSDL)", noteScroll),
-            114
-        );
-
-        // -------- THONG BAO --------
-
-        JPanel note = new JPanel(
-            new BorderLayout()
-        );
-
-        note.setBackground(
-            new Color(31, 37, 46)
-        );
-
-        note.setBorder(
-            new EmptyBorder(13, 13, 13, 13)
-        );
-
-        note.add(label(
-            "ⓘ Lịch là phân công dự kiến, không phải dữ liệu chấm công.",
-            11,
-            Font.PLAIN,
-            MUTED
-        ), BorderLayout.WEST);
-
-        addFormRow(fields, note, 50);
-
-        root.add(fields, BorderLayout.CENTER);
-
-        // ==================== FOOTER ====================
-
-        JPanel footer = new JPanel(
-            new FlowLayout(
-                FlowLayout.RIGHT, 10, 13
-            )
-        );
-
-        footer.setBackground(
-            new Color(30, 31, 34)
-        );
-
-        footer.setBorder(
-            new MatteBorder(1, 0, 0, 0, BORDER)
-        );
-
-        // -------- XOA PHAN CONG --------
-
-        if (dangSua != null) {
-
-            JButton xoa = button(
-                "Xóa phân công",
-                false
-            );
-
-            xoa.addActionListener(e -> {
-
-                int ok = JOptionPane.showConfirmDialog(
-                    dialog,
-                    "Xóa phân công này?",
-                    "Xác nhận",
-                    JOptionPane.YES_NO_OPTION
-                );
-
-                if (ok == JOptionPane.YES_OPTION) {
-
-                    try {
-                        if (!bus.huy(dangSua.ma)) throw new IllegalArgumentException("Không tìm thấy phân công.");
-                        capNhatLich();
-                        dialog.dispose();
-                    } catch (RuntimeException ex) { baoLoi(ex.getMessage()); }
+        JDialog dlg = taoDialogPhanCong("Phân công ca theo tuần", 470, 480);
+        JPanel pnl = taoKhungNoiDungDialog();
+
+        Map<Integer, String> mapMaNV = new LinkedHashMap<>();
+        JComboBox<String> cmbNhanVien = taoComboNhanVien(mapMaNV);
+
+        List<LocalDate> dsNgayTuan = new ArrayList<>();
+        List<JCheckBox> chkNgayList = new ArrayList<>();
+        JPanel pnlNgay = taoLuoiChonNgayTuan(dsNgayTuan, chkNgayList);
+
+        List<JCheckBox> chkCaList = new ArrayList<>();
+        JPanel pnlCa = taoDanhSachChonCa(null, chkCaList);
+
+        pnl.add(UiTheme.taoNhan("Nhân viên *", 13, Font.BOLD, UiTheme.TEXT_MUTED));
+        pnl.add(Box.createVerticalStrut(6));
+        pnl.add(cmbNhanVien);
+        pnl.add(Box.createVerticalStrut(12));
+        pnl.add(UiTheme.taoNhan("Chọn các ngày trong tuần *", 13, Font.BOLD, UiTheme.TEXT_MUTED));
+        pnl.add(Box.createVerticalStrut(6));
+        pnl.add(pnlNgay);
+        pnl.add(Box.createVerticalStrut(12));
+        pnl.add(UiTheme.taoNhan("Chọn ca làm việc *", 13, Font.BOLD, UiTheme.TEXT_MUTED));
+        pnl.add(Box.createVerticalStrut(6));
+        pnl.add(pnlCa);
+        pnl.add(Box.createVerticalStrut(16));
+
+        ganNutLuuDialog(dlg, pnl, () -> {
+            List<LocalDate> ngayChon = new ArrayList<>();
+            for (int i = 0; i < chkNgayList.size(); i++) {
+                if (chkNgayList.get(i).isSelected()) {
+                    ngayChon.add(dsNgayTuan.get(i));
                 }
-            });
-
-            footer.add(xoa);
-        }
-
-        JButton huy = button("Quay lại", false);
-
-        huy.addActionListener(e ->
-            dialog.dispose()
-        );
-
-        JButton luu = button("Lưu thông tin", true);
-
-        // ==================== SU KIEN LUU ====================
-
-        luu.addActionListener(e -> {
-
-            LocalDate ngay;
-
-            try {
-
-                ngay = LocalDate.parse(
-                    txtNgayForm.getText().trim(),
-                    DATE
-                );
-
-            } catch (DateTimeParseException ex) {
-
-                baoLoi(
-                    "Ngày không hợp lệ. Nhập theo dd/MM/yyyy."
-                );
-
+            }
+            if (ngayChon.isEmpty()) {
+                UiTheme.hienThiCanhBao(dlg, "Vui lòng chọn ít nhất một ngày làm việc.");
                 return;
             }
-
-            NhanVien nv = (NhanVien)
-                cboNhanVienForm.getSelectedItem();
-
-            Ca ca = (Ca)
-                cboCaForm.getSelectedItem();
-
-            if (nv == null || ca == null) {
-
-                baoLoi(
-                    "Hãy chọn nhân viên và ca làm việc."
-                );
-
-                return;
-            }
-
-            // BUS/DAO va trigger SQL kiem tra giao thoa ngay/ca va tai khoan.
-            try {
-                if (dangSua == null) bus.them(nv.ma,ngay,maCa(ca));
-                else if (!bus.capNhat(dangSua.ma,nv.ma,ngay,maCa(ca)))
-                    throw new IllegalArgumentException("Không tìm thấy phân công cần sửa.");
-            } catch (RuntimeException ex) {
-                baoLoi(ex.getMessage());
-                return;
-            }
-
-            // Chuyen den tuan vua phan cong
-
-            dauTuan = ngay.with(
-                TemporalAdjusters.previousOrSame(
-                    DayOfWeek.MONDAY
-                )
-            );
-
-            capNhatLich();
-
-            dialog.dispose();
+            luuPhanCong(dlg, mapMaNV.get(cmbNhanVien.getSelectedIndex()), ngayChon, chkCaList);
         });
-
-        footer.add(huy);
-        footer.add(luu);
-
-        root.add(footer, BorderLayout.SOUTH);
-
-        dialog.setContentPane(root);
-        dialog.setVisible(true);
+        dlg.setVisible(true);
     }
 
-    // ==================== HAM HO TRO ====================
-
-    private void baoLoi(String message) {
-
-        JOptionPane.showMessageDialog(
-            this,
-            message,
-            "Green Home",
-            JOptionPane.WARNING_MESSAGE
-        );
-    }
-
-    private static JPanel vertical() {
-
-        JPanel p = new JPanel();
-
-        p.setOpaque(false);
-
-        p.setLayout(
-            new BoxLayout(p, BoxLayout.Y_AXIS)
-        );
-
-        return p;
-    }
-
-    private static JLabel label(
-            String s,
-            int size,
-            int style,
-            Color color) {
-
-        JLabel l = new JLabel(s);
-
-        l.setFont(
-            new Font("SansSerif", style, size)
-        );
-
-        l.setForeground(color);
-
-        l.setAlignmentX(
-            Component.LEFT_ALIGNMENT
-        );
-
-        return l;
-    }
-
-    private static JTextField input(int cols) {
-
-        JTextField f = new JTextField(cols);
-
-        f.setFont(
-            new Font("SansSerif", Font.PLAIN, 12)
-        );
-
-        f.setBackground(
-            new Color(23, 25, 29)
-        );
-
-        f.setForeground(TEXT);
-        f.setCaretColor(TEXT);
-
-        f.setBorder(new CompoundBorder(
-            new LineBorder(BORDER),
-            new EmptyBorder(8, 10, 8, 10)
-        ));
-
-        return f;
-    }
-
-    private static void comboStyle(
-            JComboBox<String> c) {
-
-        c.setBackground(CARD);
-        c.setForeground(TEXT);
-
-        c.setFont(
-            new Font("SansSerif", Font.PLAIN, 11)
-        );
-    }
-
-    private static JButton button(
-            String s,
-            boolean primary) {
-
-        JButton b = new JButton(s);
-
-        b.setFont(
-            new Font("SansSerif", Font.BOLD, 11)
-        );
-
-        b.setForeground(TEXT);
-
-        b.setBackground(
-            primary
-                ? BLUE
-                : new Color(31, 34, 40)
-        );
-
-        b.setBorder(new CompoundBorder(
-            new LineBorder(
-                primary ? BLUE : BORDER
-            ),
-            new EmptyBorder(8, 11, 8, 11)
-        ));
-
-        b.setFocusPainted(false);
-
-        b.setCursor(
-            Cursor.getPredefinedCursor(
-                Cursor.HAND_CURSOR
-            )
-        );
-
-        return b;
-    }
-
-    private static JPanel field(
-            String title,
-            JComponent comp) {
-
-        JPanel p = new JPanel(
-            new BorderLayout(0, 7)
-        );
-
-        p.setOpaque(false);
-
-        p.add(label(
-            title,
-            12,
-            Font.BOLD,
-            MUTED
-        ), BorderLayout.NORTH);
-
-        p.add(comp, BorderLayout.CENTER);
-
-        return p;
-    }
-
-    private static void addFormRow(
-            JPanel parent,
-            JComponent row,
-            int height) {
-
-        row.setAlignmentX(
-            Component.LEFT_ALIGNMENT
-        );
-
-        row.setMaximumSize(
-            new Dimension(
-                Integer.MAX_VALUE,
-                height
-            )
-        );
-
-        row.setPreferredSize(
-            new Dimension(450, height)
-        );
-
-        parent.add(row);
-
-        parent.add(
-            Box.createVerticalStrut(15)
-        );
-    }
-
-    // ==================== MODEL NHAN VIEN MAU ====================
-
-    private static class NhanVien {
-
-        final String ma;
-        final String ten;
-
-        NhanVien(String ma, String ten) {
-
-            this.ma = ma;
-            this.ten = ten;
+    /** Nút '+' ngay trong ô lịch: cố định đúng ngày đó, chỉ chọn nhân viên và ca. */
+    private void moHopThoaiPhanCongMotNgay(LocalDate ngayCoDinh, CaLamViec caMacDinh) {
+        if (dsNhanVien.isEmpty() || dsCa.isEmpty()) {
+            UiTheme.hienThiThongBao(this, "Chưa có nhân viên hoạt động hoặc danh sách ca làm việc.");
+            return;
         }
+        String tieuDeNgay = tenThu(ngayCoDinh.getDayOfWeek()) + " - " + ngayCoDinh.format(NGAY_FULL);
+        JDialog dlg = taoDialogPhanCong("Phân ca ngày " + ngayCoDinh.format(NGAY_FULL), 430, 330);
+        JPanel pnl = taoKhungNoiDungDialog();
 
-        @Override
-        public String toString() {
+        Map<Integer, String> mapMaNV = new LinkedHashMap<>();
+        JComboBox<String> cmbNhanVien = taoComboNhanVien(mapMaNV);
 
-            return ten + " - " + ma;
+        List<JCheckBox> chkCaList = new ArrayList<>();
+        JPanel pnlCa = taoDanhSachChonCa(caMacDinh, chkCaList);
+
+        pnl.add(UiTheme.taoNhan("Ngày làm việc: " + tieuDeNgay, 14, Font.BOLD, UiTheme.BRAND_EMERALD_DARK));
+        pnl.add(Box.createVerticalStrut(12));
+        pnl.add(UiTheme.taoNhan("Nhân viên *", 13, Font.BOLD, UiTheme.TEXT_MUTED));
+        pnl.add(Box.createVerticalStrut(6));
+        pnl.add(cmbNhanVien);
+        pnl.add(Box.createVerticalStrut(12));
+        pnl.add(UiTheme.taoNhan("Chọn ca làm việc *", 13, Font.BOLD, UiTheme.TEXT_MUTED));
+        pnl.add(Box.createVerticalStrut(6));
+        pnl.add(pnlCa);
+        pnl.add(Box.createVerticalStrut(16));
+
+        ganNutLuuDialog(dlg, pnl, () -> luuPhanCong(
+                dlg, mapMaNV.get(cmbNhanVien.getSelectedIndex()), List.of(ngayCoDinh), chkCaList));
+        dlg.setVisible(true);
+    }
+
+    private JDialog taoDialogPhanCong(String tieuDe, int rong, int cao) {
+        Window owner = SwingUtilities.getWindowAncestor(this);
+        JDialog dlg = new JDialog(owner, tieuDe, JDialog.ModalityType.APPLICATION_MODAL);
+        dlg.setSize(rong, cao);
+        dlg.setLocationRelativeTo(this);
+        return dlg;
+    }
+
+    private JPanel taoKhungNoiDungDialog() {
+        JPanel pnl = new JPanel();
+        pnl.setLayout(new BoxLayout(pnl, BoxLayout.Y_AXIS));
+        pnl.setBackground(UiTheme.BG_SURFACE);
+        pnl.setBorder(new EmptyBorder(18, 22, 18, 22));
+        return pnl;
+    }
+
+    private JComboBox<String> taoComboNhanVien(Map<Integer, String> mapMaNV) {
+        JComboBox<String> cmb = new JComboBox<>();
+        int idx = 0;
+        for (NhanVien nv : dsNhanVien) {
+            cmb.addItem(nv.getMaNV() + " - " + nv.getHoTen());
+            mapMaNV.put(idx++, nv.getMaNV());
+        }
+        UiTheme.dinhDangComboBox(cmb);
+        return cmb;
+    }
+
+    /** Tạo lưới 7 checkbox ngày trong tuần đang xem để chọn nhiều ngày một lần. */
+    private JPanel taoLuoiChonNgayTuan(List<LocalDate> dsNgayTuan, List<JCheckBox> chkNgayList) {
+        JPanel pnl = new JPanel(new GridLayout(4, 2, 8, 4));
+        pnl.setOpaque(false);
+        LocalDate homNay = LocalDate.now();
+        for (int i = 0; i < 7; i++) {
+            LocalDate d = dauTuan.plusDays(i);
+            dsNgayTuan.add(d);
+            JCheckBox chk = new JCheckBox(tenThu(d.getDayOfWeek()) + " (" + d.format(NGAY_NGAN) + ")");
+            UiTheme.dinhDangCheckBox(chk);
+            chk.setSelected(d.equals(homNay));
+            chkNgayList.add(chk);
+            pnl.add(chk);
+        }
+        return pnl;
+    }
+
+    /** Tạo danh sách checkbox chọn ca làm việc. */
+    private JPanel taoDanhSachChonCa(CaLamViec caMacDinh, List<JCheckBox> chkCaList) {
+        JPanel pnlCa = UiTheme.taoBoxDoc();
+        for (int i = 0; i < dsCa.size(); i++) {
+            CaLamViec ca = dsCa.get(i);
+            JCheckBox chk = new JCheckBox(ca.getTenCa() + " (" + ca.getGioBatDau() + " - " + ca.getGioKetThuc() + ")");
+            UiTheme.dinhDangCheckBox(chk);
+            boolean chonMacDinh = (caMacDinh != null && ca.getMaCa().equals(caMacDinh.getMaCa()))
+                    || (caMacDinh == null && i == 0);
+            chk.setSelected(chonMacDinh);
+            chkCaList.add(chk);
+            pnlCa.add(chk);
+            if (i < dsCa.size() - 1) {
+                pnlCa.add(Box.createVerticalStrut(4));
+            }
+        }
+        return pnlCa;
+    }
+
+    private void ganNutLuuDialog(JDialog dlg, JPanel pnl, Runnable khiLuu) {
+        JPanel pnlNut = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        pnlNut.setOpaque(false);
+        JButton btnHuy = UiTheme.taoNutPhu("Quay lại");
+        JButton btnLuu = UiTheme.taoNutChinh("Lưu phân công");
+        btnHuy.addActionListener(e -> dlg.dispose());
+        btnLuu.addActionListener(e -> khiLuu.run());
+        pnlNut.add(btnHuy);
+        pnlNut.add(btnLuu);
+        pnl.add(pnlNut);
+        dlg.getRootPane().setDefaultButton(btnLuu);
+        dlg.setContentPane(pnl);
+    }
+
+    /** Lưu phân công cho danh sách ngày và ca đã chọn qua PhanCongCaBUS (đúng kiến trúc 3 tầng). */
+    private void luuPhanCong(JDialog dlg, String maNVChon, List<LocalDate> dsNgayChon, List<JCheckBox> chkCaList) {
+        List<CaLamViec> caDuocChon = new ArrayList<>();
+        for (int i = 0; i < chkCaList.size(); i++) {
+            if (chkCaList.get(i).isSelected()) {
+                caDuocChon.add(dsCa.get(i));
+            }
+        }
+        if (caDuocChon.isEmpty()) {
+            UiTheme.hienThiCanhBao(dlg, "Vui lòng chọn ít nhất một ca làm việc.");
+            return;
+        }
+        List<String> dsMaMoi = new ArrayList<>();
+        try {
+            PhanCongCaBUS bus = layPhanCongCaBUS(PhienDangNhap.maNVAnToan());
+            for (LocalDate ngay : dsNgayChon) {
+                for (CaLamViec caChon : caDuocChon) {
+                    dsMaMoi.add(bus.them(maNVChon, ngay, caChon.getMaCa()));
+                }
+            }
+            UiTheme.hienThiThongBao(dlg, "Đã phân công thành công " + dsMaMoi.size() + " ca làm việc!");
+            dlg.dispose();
+            lamMoiTuCSDL();
+        } catch (Exception ex) {
+            if (!dsMaMoi.isEmpty()) {
+                lamMoiTuCSDL();
+            }
+            UiTheme.hienThiLoi(dlg, ex);
         }
     }
 
-    // ==================== ENUM CA LAM VIEC ====================
-
-    private enum Ca {
-
-        SANG(
-            "Ca sáng",
-            LocalTime.of(8, 0),
-            LocalTime.of(14, 0),
-            new Color(30, 46, 67),
-            new Color(150, 187, 244)
-        ),
-
-        CHIEU(
-            "Ca chiều",
-            LocalTime.of(14, 0),
-            LocalTime.of(18, 0),
-            new Color(48, 37, 60),
-            new Color(191, 157, 226)
-        ),
-
-        TOI(
-            "Ca tối",
-            LocalTime.of(18, 0),
-            LocalTime.of(22, 0),
-            new Color(56, 44, 27),
-            new Color(232, 184, 102)
-        );
-
-        final String ten;
-
-        final LocalTime batDau;
-        final LocalTime ketThuc;
-
-        final Color mauNen;
-        final Color mauChu;
-
-        Ca(
-                String ten,
-                LocalTime batDau,
-                LocalTime ketThuc,
-                Color mauNen,
-                Color mauChu) {
-
-            this.ten = ten;
-
-            this.batDau = batDau;
-            this.ketThuc = ketThuc;
-
-            this.mauNen = mauNen;
-            this.mauChu = mauChu;
+    private void huyCaDangChon() {
+        if (pcDangChon == null) {
+            UiTheme.hienThiThongBao(this, "Vui lòng bấm chọn một thẻ nhân viên trên lịch hoặc bấm nút [×] ở góc thẻ để hủy.");
+            return;
         }
-
-        String gio() {
-
-            return batDau + "–" + ketThuc;
-        }
-
-        @Override
-        public String toString() {
-
-            return ten + " - " + gio();
-        }
+        xacNhanVaHuyCa(pcDangChon);
     }
 
-    // ==================== MODEL PHAN CONG MAU ====================
-
-    private static class PhanCong {
-
-        final String ma;
-
-        NhanVien nhanVien;
-        LocalDate ngay;
-        Ca ca;
-        String ghiChu;
-
-        PhanCong(
-                String ma,
-                NhanVien nhanVien,
-                LocalDate ngay,
-                Ca ca,
-                String ghiChu) {
-
-            this.ma = ma;
-
-            this.nhanVien = nhanVien;
-            this.ngay = ngay;
-
-            this.ca = ca;
-            this.ghiChu = ghiChu;
+    private void xacNhanVaHuyCa(PhanCongCa pc) {
+        int xacNhan = JOptionPane.showConfirmDialog(this,
+                "Bạn có chắc muốn hủy ca " + pc.getMaPhanCong() + " của " + pc.getNhanVien().getHoTen()
+                + " (" + pc.getCaLamViec().getTenCa() + " ngày " + pc.getNgayLam().format(NGAY_FULL) + ")?",
+                "Xác nhận hủy ca", JOptionPane.YES_NO_OPTION);
+        if (xacNhan != JOptionPane.YES_OPTION) {
+            return;
         }
-    }
-
-    // ==================== MAIN CHAY THU ====================
-
-    public static void main(String[] args) {
-        SwingUtilities.invokeLater(() -> new LoginFrame().setVisible(true));
+        try {
+            String maQL = PhienDangNhap.maNVAnToan();
+            layPhanCongCaBUS(maQL).huy(pc.getMaPhanCong());
+            if (pc.equals(pcDangChon)) {
+                pcDangChon = null;
+            }
+            UiTheme.hienThiThongBao(this, "Đã hủy phân công ca " + pc.getMaPhanCong() + ".");
+            lamMoiTuCSDL();
+        } catch (Exception ex) {
+            UiTheme.hienThiLoi(this, ex);
+        }
     }
 }

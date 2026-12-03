@@ -2,22 +2,35 @@ package entity;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
-/** Bang 4.12: ThuongHieu, ma = TH + 3 chu so, ten tu 2 den 50 ky tu. */
+/**
+ * Thực thể Thương hiệu (Bảng dbo.ThuongHieu), mã dạng TH + 3 chữ số.
+ */
 public class ThuongHieu {
     private String maThuongHieu;
     private String tenThuongHieu;
-
-    // Phan mo rong da co trong code cu va SQL cua nhom.
     private String moTaThuongHieu;
     private final List<SanPham> danhSachSanPham = new ArrayList<>();
 
+    /** Khởi tạo thương hiệu rỗng. */
     public ThuongHieu() {
     }
 
+    /** Khởi tạo thương hiệu với mã và tên. */
     public ThuongHieu(String maThuongHieu, String tenThuongHieu) {
         setMaThuongHieu(maThuongHieu);
         setTenThuongHieu(tenThuongHieu);
+    }
+
+    /** Sao chép thông tin thương hiệu. */
+    public ThuongHieu(ThuongHieu goc) {
+        if (goc == null) {
+            throw new IllegalArgumentException("Thương hiệu sao chép không được null.");
+        }
+        this.maThuongHieu = goc.maThuongHieu;
+        this.tenThuongHieu = goc.tenThuongHieu;
+        this.moTaThuongHieu = goc.moTaThuongHieu;
     }
 
     public String getMaThuongHieu() {
@@ -26,7 +39,7 @@ public class ThuongHieu {
 
     public void setMaThuongHieu(String maThuongHieu) {
         if (maThuongHieu == null || !maThuongHieu.matches("TH\\d{3}")) {
-            throw new IllegalArgumentException("Mã thương hiệu phải có dạng TH001.");
+            throw new IllegalArgumentException("Mã thương hiệu phải có dạng TH001 (TH + 3 chữ số).");
         }
         if (this.maThuongHieu != null && !this.maThuongHieu.equals(maThuongHieu)) {
             throw new IllegalArgumentException("Mã thương hiệu không được thay đổi.");
@@ -41,26 +54,9 @@ public class ThuongHieu {
     public void setTenThuongHieu(String tenThuongHieu) {
         if (tenThuongHieu == null || tenThuongHieu.trim().length() < 2
                 || tenThuongHieu.trim().length() > 50) {
-            throw new IllegalArgumentException("Tên thương hiệu không hợp lệ.");
+            throw new IllegalArgumentException("Tên thương hiệu phải từ 2 đến 50 ký tự.");
         }
         this.tenThuongHieu = tenThuongHieu.trim();
-    }
-
-    // Getter/setter bi danh: giu tuong thich voi Entity cu va cot SQL maTH, tenTH.
-    public String getMaTH() {
-        return getMaThuongHieu();
-    }
-
-    public void setMaTH(String maTH) {
-        setMaThuongHieu(maTH);
-    }
-
-    public String getTenTH() {
-        return getTenThuongHieu();
-    }
-
-    public void setTenTH(String tenTH) {
-        setTenThuongHieu(tenTH);
     }
 
     public String getMoTaThuongHieu() {
@@ -82,7 +78,6 @@ public class ThuongHieu {
         sanPham.setThuongHieu(this);
     }
 
-    // Goi tu SanPham de giu dong bo quan he hai chieu.
     void themVaoDanhSach(SanPham sanPham) {
         if (!danhSachSanPham.contains(sanPham)) {
             danhSachSanPham.add(sanPham);
@@ -91,6 +86,18 @@ public class ThuongHieu {
 
     void xoaKhoiDanhSach(SanPham sanPham) {
         danhSachSanPham.remove(sanPham);
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof ThuongHieu other)) return false;
+        return Objects.equals(maThuongHieu, other.maThuongHieu);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(maThuongHieu);
     }
 
     @Override

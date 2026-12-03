@@ -1,60 +1,70 @@
 package bus;
 
+import dao.NhanVienDAO;
 import dao.ThuongHieuDAO;
 import entity.ThuongHieu;
-
 import java.util.List;
 
-/** Nghiep vu ThuongHieu: validation o day, JDBC o DAO. */
+/**
+ * Lớp nghiệp vụ quản lý Thương hiệu.
+ */
 public class ThuongHieuBUS {
-    private final ThuongHieuDAO dao;
     private final String maNVDangNhap;
+    private final ThuongHieuDAO dao = new ThuongHieuDAO();
+    private final NhanVienDAO nhanVienDAO = new NhanVienDAO();
 
-    /** maNV lay tu phien dang nhap da xac thuc, KHONG lay tu o nhap cua nguoi dung. */
+    /** Khởi tạo với mã nhân viên đăng nhập. */
     public ThuongHieuBUS(String maNVDangNhap) {
-        this(maNVDangNhap, new ThuongHieuDAO());
-    }
-
-    public ThuongHieuBUS(String maNVDangNhap, ThuongHieuDAO dao) {
-        if (dao == null) throw new IllegalArgumentException("DAO không được null.");
         this.maNVDangNhap = maNVDangNhap;
-        this.dao = dao;
     }
 
+    /** Lấy danh sách toàn bộ thương hiệu. */
     public List<ThuongHieu> layTatCa() {
         return dao.layTatCa();
     }
 
-    public ThuongHieu timTheoMa(String maTH) {
-        return dao.timTheoMa(maTH);
-    }
-
-    public List<ThuongHieu> timKiem(String tuKhoa) {
-        return dao.timKiem(tuKhoa);
-    }
-
+    /** Thêm mới thương hiệu (chỉ Quản lý). */
     public boolean themThuongHieu(ThuongHieu th) {
+        yeuCauQuanLy();
         kiemTraDuLieu(th);
         if (dao.timTheoMa(th.getMaThuongHieu()) != null) {
             throw new IllegalArgumentException("Mã thương hiệu đã tồn tại.");
         }
-        return dao.them(maNVDangNhap, th);
+        return dao.them(th);
     }
 
+    /** Cập nhật thông tin thương hiệu (chỉ Quản lý). */
     public boolean capNhatThuongHieu(ThuongHieu th) {
+        yeuCauQuanLy();
         kiemTraDuLieu(th);
-        return dao.capNhat(maNVDangNhap, th);
+        return dao.capNhat(th);
     }
 
+    /** Xóa thương hiệu nếu chưa có sản phẩm nào tham chiếu (chỉ Quản lý). */
     public boolean xoaThuongHieu(String maTH) {
+        yeuCauQuanLy();
         if (maTH == null || !maTH.matches("TH\\d{3}")) {
             throw new IllegalArgumentException("Mã thương hiệu phải có dạng TH001.");
         }
-        return dao.xoa(maNVDangNhap, maTH);
+        if (dao.dangCoSanPham(maTH)) {
+            throw new IllegalStateException("Không thể xóa thương hiệu đang có sản phẩm.");
+        }
+        return dao.xoa(maTH);
+    }
+
+    private void yeuCauQuanLy() {
+        if (maNVDangNhap == null || maNVDangNhap.isBlank()) {
+            throw new SecurityException("Chưa đăng nhập.");
+        }
+        if (!nhanVienDAO.laQuanLyHoatDong(maNVDangNhap)) {
+            throw new SecurityException("Chỉ Quản lý đang hoạt động mới được thực hiện thao tác này.");
+        }
     }
 
     private void kiemTraDuLieu(ThuongHieu th) {
-        if (th == null) throw new IllegalArgumentException("Thương hiệu không được null.");
+        if (th == null) {
+            throw new IllegalArgumentException("Thương hiệu không được null.");
+        }
         if (th.getMaThuongHieu() == null || !th.getMaThuongHieu().matches("TH\\d{3}")) {
             throw new IllegalArgumentException("Mã thương hiệu phải có dạng TH001.");
         }
