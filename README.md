@@ -11,12 +11,7 @@ Application_Dev_GreenHome-develop/
 ├── config/
 │   └── db.properties.example           # Mẫu cấu hình JDBC (sao chép thành db.properties cục bộ)
 ├── database/
-│   ├── SQLQuery27.sql                  # 1. Tạo CSDL QuanLyBanHang (17 bảng, ràng buộc, SEQUENCE)
-│   ├── SeedData.sql                    # 2. Dữ liệu khởi tạo chuẩn & 3 tài khoản demo
-│   ├── Migration_GiaiDoan1_VangLai_ThanhToan.sql  # 3. Chuẩn hóa VL00000000 & 3 cột thanh toán HoaDon
-│   ├── Migration_DiemSuDung_HoaDon.sql # 4. Thêm cột diemSuDung vào HoaDon
-│   ├── Migration_ToiUu_Database.sql    # 5. Tối ưu cấu hình DB (RCSI, chỉ mục)
-│   └── SeedData_Rich.sql               # 6. (Tùy chọn) Nạp dữ liệu phong phú đủ 17 bảng (~50 sản phẩm)
+│   └── QuanLyBanHang_GreenHome.sql     # File SQL hợp nhất duy nhất (CSDL, 17 bảng, ràng buộc, 10 index, 3 SEQUENCE & dữ liệu 50 SP)
 ├── lib/                                # 7 thư viện JAR (mssql-jdbc 13.2.0, jasperreports 6.21.3, ...)
 ├── resources/reports/
 │   ├── HoaDon.jrxml                    # Mẫu in hóa đơn bán hàng
@@ -40,25 +35,20 @@ Application_Dev_GreenHome-develop/
 
 ## 2. Thiết lập Cơ sở dữ liệu (SQL Server)
 
-Chạy lần lượt **5 script cốt lõi** (và tùy chọn bước 6 để có bộ dữ liệu demo phong phú đủ 17 bảng, 50 sản phẩm) trong thư mục `database/` trên SQL Server Management Studio (SSMS):
+Chỉ cần mở và chạy **1 file duy nhất** trong SQL Server Management Studio (SSMS) bằng phím **F5**:
 
-1. `database/SQLQuery27.sql`
-2. `database/SeedData.sql`
-3. `database/Migration_GiaiDoan1_VangLai_ThanhToan.sql`
-4. `database/Migration_DiemSuDung_HoaDon.sql`
-5. `database/Migration_ToiUu_Database.sql`
-6. `database/SeedData_Rich.sql` *(tùy chọn — idempotent, nạp đủ 50 sản phẩm, 14 thương hiệu, 10 nhân viên, 25 khách hàng, 12 khuyến mãi, 36 hóa đơn, 6 phiếu đổi trả và đồng bộ SEQUENCE)*
+- [`database/QuanLyBanHang_GreenHome.sql`](database/QuanLyBanHang_GreenHome.sql) *(100% idempotent — tự tạo CSDL `QuanLyBanHang`, bật `AUTO_CLOSE OFF` & `READ_COMMITTED_SNAPSHOT ON`, tạo đủ 17 bảng, 3 SEQUENCE, toàn bộ khóa ngoại/CHECK kể cả `VL00000000`, 10 chỉ mục hiệu năng và nạp sẵn 50 sản phẩm cùng dữ liệu liên kết đầy đủ 17 bảng).*
 
 Sau đó cấu hình kết nối cục bộ:
 - Sao chép `config/db.properties.example` thành `config/db.properties`.
 - Cập nhật `url`, `user`, `password` theo SQL Server trên máy của bạn (`config/db.properties` đã được chặn bởi `.gitignore`, không đẩy lên GitHub).
 
-### Tài khoản demo khởi tạo (từ `database/SeedData.sql`)
+### Tài khoản demo khởi tạo (trong `database/QuanLyBanHang_GreenHome.sql`)
 | Vai trò | Tên đăng nhập | Mật khẩu |
 | :--- | :--- | :--- |
-| Quản lý (`QUAN_LY`) | `quanly` | `Greenhome@123` |
+| Quản lý (`QUAN_LY`) | `quanly` / `quanly02` | `Greenhome@123` |
 | Nhân viên bán hàng (`NHAN_VIEN_BAN_HANG`) | `nv0001` | `Greenhome@123` |
-| Nhân viên bán hàng (`NHAN_VIEN_BAN_HANG`) | `nv0002` | `123456` |
+| Nhân viên bán hàng (`NHAN_VIEN_BAN_HANG`) | `nv0002` .. `nv0007` | `123456` |
 
 ---
 

@@ -45,7 +45,7 @@ public final class MatKhau {
     }
 
     /**
-     * Bam mat khau theo SHA-256 (dung cho du lieu khoi tao SeedData.sql).
+     * Bam mat khau theo SHA-256 (dung cho du lieu khoi tao trong database/QuanLyBanHang_GreenHome.sql).
      */
     public static String taoHashSha256(String matKhau) {
         if (matKhau == null || matKhau.length() < 6) {

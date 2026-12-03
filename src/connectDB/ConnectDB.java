@@ -233,7 +233,7 @@ public class ConnectDB {
     }
 
     /**
-     * Phat sinh ma tang dan tu SEQUENCE cua SQL Server theo dung SQLQuery27.sql.
+     * Phat sinh ma tang dan tu SEQUENCE cua SQL Server theo dung database/QuanLyBanHang_GreenHome.sql.
      * Ho tro 3 tien to: KH (Seq_GH_KH), DH (Seq_GH_DH), HD (Seq_GH_HD).
      */
     public String phatSinhMaSequence(Connection conn, String tienTo) throws SQLException {

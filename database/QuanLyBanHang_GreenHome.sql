@@ -1,15 +1,64 @@
--- =========================================================================
--- DU LIEU LAM GIAU DAY DU 17 BANG CHO CSDL QuanLyBanHang (GREEN HOME)
--- Quy mo: 7 Danh muc, 14 Thuong hieu, 3 Ca lam viec, 10 Nhan vien & Tai khoan,
---         36+ Phan cong ca, 25 Khach hang (gom VL00000000), 50 San pham,
---         18 Lich su san pham, 12 Khuyen mai (du 4 trang thai), 70 SanPhamKhuyenMai,
---         39 Don hang, 36 Hoa don (30 ngay gan nhat), 6 Phieu doi tra (du 3 trang thai).
+-- ============================================================================
+-- QUAN LY BAN HANG SIEU THI DIEN MAY GREEN HOME (UNIFIED ALL-IN-ONE SCRIPT)
+-- File SQL duy nhat gom day du:
+--   1. Tao CSDL QuanLyBanHang & cau hinh hieu nang (AUTO_CLOSE OFF, RCSI ON)
+--   2. 3 SEQUENCE phat sinh ma tu dong (Seq_GH_KH, Seq_GH_DH, Seq_GH_HD)
+--   3. 17 bang chuan 3NF + day du cot thanh toan & diemSuDung tren HoaDon
+--   4. Day du PK, UNIQUE, Filtered Index, FK, CHECK CONSTRAINT (gom VL00000000)
+--   5. 10 Nonclustered Index toi uu truy van Bao cao / Ban hang / Doi tra
+--   6. Du lieu khoi tao & lam giau day du 17 bang (50 san pham, 14 thuong hieu,
+--      10 nhan vien/tai khoan, 25 khach hang, 12 khuyen mai, 70 SP-KM,
+--      36 phan cong ca, 18 lich su SP, 39 don hang, 36 hoa don, 6 phieu doi tra)
+--   7. Tu dong dong bo 3 SEQUENCE len (MAX + 1) va cap nhat thong ke Optimizer
+--
+-- TAI KHOAN DEMO DANG NHAP:
+--   - Quan ly (QUAN_LY):            quanly   / Greenhome@123  (NV0001)
+--   - Quan ly (QUAN_LY):            quanly02 / Greenhome@123  (NV0004)
+--   - Nhan vien (NHAN_VIEN_BAN_HANG): nv0001 / Greenhome@123  (NV0002)
+--   - Nhan vien (NHAN_VIEN_BAN_HANG): nv0002 / 123456         (NV0003)
+--   - Nhan vien (NHAN_VIEN_BAN_HANG): nv0003..nv0007 / 123456 (NV0005..NV0009)
+--   - Tai khoan da khoa (test loc): nv0008   / 123456         (NV0010, nghi viec)
 --
 -- CACH CHAY:
---   Chay sau SQLQuery27.sql (va SeedData.sql / cac file Migration).
---   Script 100% IDEMPOTENT: chay 1 lan hay nhieu lan deu an toan, KHONG xoa hoa don cu.
---   Cuoi script tu dong dong bo lai Seq_GH_KH, Seq_GH_DH, Seq_GH_HD de tranh trung PK.
--- =========================================================================
+--   Mo file nay trong SQL Server Management Studio (SSMS) va bam Execute (F5).
+--   Script 100% IDEMPOTENT: chay tu DB trang hay chay lai tren DB dang co du lieu
+--   deu an toan, KHONG xoa du lieu hoa don hien co.
+-- ============================================================================
+
+USE [master];
+GO
+
+SET NOCOUNT ON;
+GO
+
+-- ============================================================================
+-- PHAN 1: TAO CO SO DU LIEU & TOI UU CAU HINH CHONG TREO / BLOCKING
+-- ============================================================================
+IF DB_ID(N'QuanLyBanHang') IS NULL
+BEGIN
+    CREATE DATABASE [QuanLyBanHang];
+END
+GO
+
+IF EXISTS (SELECT 1 FROM sys.databases WHERE name = N'QuanLyBanHang' AND is_auto_close_on = 1)
+    ALTER DATABASE [QuanLyBanHang] SET AUTO_CLOSE OFF WITH ROLLBACK IMMEDIATE;
+GO
+
+IF EXISTS (SELECT 1 FROM sys.databases WHERE name = N'QuanLyBanHang' AND is_auto_shrink_on = 1)
+    ALTER DATABASE [QuanLyBanHang] SET AUTO_SHRINK OFF WITH ROLLBACK IMMEDIATE;
+GO
+
+IF EXISTS (SELECT 1 FROM sys.databases WHERE name = N'QuanLyBanHang' AND is_read_committed_snapshot_on = 0)
+    ALTER DATABASE [QuanLyBanHang] SET READ_COMMITTED_SNAPSHOT ON WITH ROLLBACK IMMEDIATE;
+GO
+
+IF EXISTS (SELECT 1 FROM sys.databases WHERE name = N'QuanLyBanHang' AND recovery_model_desc <> N'SIMPLE')
+    ALTER DATABASE [QuanLyBanHang] SET RECOVERY SIMPLE WITH NO_WAIT;
+GO
+
+IF EXISTS (SELECT 1 FROM sys.databases WHERE name = N'QuanLyBanHang' AND user_access_desc <> N'MULTI_USER')
+    ALTER DATABASE [QuanLyBanHang] SET MULTI_USER WITH ROLLBACK IMMEDIATE;
+GO
 
 USE [QuanLyBanHang];
 GO
@@ -20,30 +69,577 @@ SET QUOTED_IDENTIFIER ON;
 SET ANSI_PADDING ON;
 GO
 
--- -------------------------------------------------------------------------
--- 0. Bao dam cac cot & rang buoc Migration (VL00000000, 4 cot HoaDon) da ton tai
--- -------------------------------------------------------------------------
-IF COL_LENGTH('dbo.HoaDon', 'tienKhachDua') IS NULL
-    ALTER TABLE dbo.HoaDon ADD tienKhachDua DECIMAL(18, 2) NULL;
-IF COL_LENGTH('dbo.HoaDon', 'tienThoi') IS NULL
-    ALTER TABLE dbo.HoaDon ADD tienThoi DECIMAL(18, 2) NULL;
-IF COL_LENGTH('dbo.HoaDon', 'soTienChuyenKhoan') IS NULL
-    ALTER TABLE dbo.HoaDon ADD soTienChuyenKhoan DECIMAL(18, 2) NULL;
-IF COL_LENGTH('dbo.HoaDon', 'diemSuDung') IS NULL
-    ALTER TABLE dbo.HoaDon ADD diemSuDung INT NULL;
+-- ============================================================================
+-- PHAN 2: 3 SEQUENCE PHAT SINH MA TU DONG (KH, DH, HD)
+-- ============================================================================
+IF OBJECT_ID(N'dbo.Seq_GH_KH', N'SO') IS NULL
+    CREATE SEQUENCE [dbo].[Seq_GH_KH] AS [bigint] START WITH 26 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 CACHE;
 GO
 
-IF OBJECT_ID('dbo.CK_GH_KH_MaChuan', 'C') IS NOT NULL
-    ALTER TABLE dbo.KhachHang DROP CONSTRAINT CK_GH_KH_MaChuan;
+IF OBJECT_ID(N'dbo.Seq_GH_DH', N'SO') IS NULL
+    CREATE SEQUENCE [dbo].[Seq_GH_DH] AS [bigint] START WITH 140 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 CACHE;
 GO
-ALTER TABLE dbo.KhachHang WITH CHECK ADD CONSTRAINT CK_GH_KH_MaChuan
+
+IF OBJECT_ID(N'dbo.Seq_GH_HD', N'SO') IS NULL
+    CREATE SEQUENCE [dbo].[Seq_GH_HD] AS [bigint] START WITH 137 INCREMENT BY 1 MINVALUE 1 MAXVALUE 99999999 CACHE;
+GO
+
+-- ============================================================================
+-- PHAN 3: TAO 17 BANG CSDL CHUAN 3NF (BAO GOM DAY DU COT MIGRATION)
+-- ============================================================================
+
+-- 3.1 DanhMuc
+IF OBJECT_ID(N'dbo.DanhMuc', N'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[DanhMuc](
+        [maDM]  [varchar](20) NOT NULL,
+        [tenDM] [nvarchar](100) NOT NULL,
+        CONSTRAINT [PK_DanhMuc] PRIMARY KEY CLUSTERED ([maDM] ASC),
+        CONSTRAINT [UQ_DanhMuc_tenDM] UNIQUE NONCLUSTERED ([tenDM] ASC)
+    );
+END
+GO
+
+-- 3.2 ThuongHieu
+IF OBJECT_ID(N'dbo.ThuongHieu', N'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[ThuongHieu](
+        [maTH]           [varchar](20) NOT NULL,
+        [tenTH]          [nvarchar](100) NOT NULL,
+        [moTaThuongHieu] [nvarchar](500) NULL,
+        CONSTRAINT [PK_ThuongHieu] PRIMARY KEY CLUSTERED ([maTH] ASC),
+        CONSTRAINT [UQ_ThuongHieu_tenTH] UNIQUE NONCLUSTERED ([tenTH] ASC)
+    );
+END
+GO
+
+-- 3.3 CaLamViec
+IF OBJECT_ID(N'dbo.CaLamViec', N'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[CaLamViec](
+        [maCa]       [varchar](20) NOT NULL,
+        [tenCa]      [nvarchar](100) NOT NULL,
+        [gioBatDau]  [time](7) NOT NULL,
+        [gioKetThuc] [time](7) NOT NULL,
+        CONSTRAINT [PK_CaLamViec] PRIMARY KEY CLUSTERED ([maCa] ASC),
+        CONSTRAINT [UQ_CaLamViec_tenCa] UNIQUE NONCLUSTERED ([tenCa] ASC)
+    );
+END
+GO
+
+-- 3.4 NhanVien
+IF OBJECT_ID(N'dbo.NhanVien', N'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[NhanVien](
+        [maNV]        [varchar](20) NOT NULL,
+        [hoTen]       [nvarchar](100) NOT NULL,
+        [sdtNV]       [varchar](15) NOT NULL,
+        [soCCCD]      [varchar](20) NOT NULL,
+        [ngaySinh]    [date] NOT NULL,
+        [ngayVaoLam]  [date] NOT NULL,
+        [diaChi]      [nvarchar](255) NULL,
+        [dangLamViec] [bit] NOT NULL CONSTRAINT [DF_NhanVien_dangLamViec] DEFAULT ((1)),
+        CONSTRAINT [PK_NhanVien] PRIMARY KEY CLUSTERED ([maNV] ASC),
+        CONSTRAINT [UQ_NhanVien_soCCCD] UNIQUE NONCLUSTERED ([soCCCD] ASC)
+    );
+END
+GO
+
+-- 3.5 TaiKhoan
+IF OBJECT_ID(N'dbo.TaiKhoan', N'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[TaiKhoan](
+        [maTK]         [varchar](20) NOT NULL,
+        [tenDangNhap]  [varchar](100) NOT NULL,
+        [matKhau]      [varchar](255) NOT NULL,
+        [vaiTro]       [varchar](30) NOT NULL,
+        [maNV]         [varchar](20) NOT NULL,
+        [dangHoatDong] [bit] NOT NULL CONSTRAINT [DF_TaiKhoan_dangHoatDong] DEFAULT ((1)),
+        CONSTRAINT [PK_TaiKhoan] PRIMARY KEY CLUSTERED ([maTK] ASC),
+        CONSTRAINT [UQ_TaiKhoan_tenDangNhap] UNIQUE NONCLUSTERED ([tenDangNhap] ASC),
+        CONSTRAINT [UQ_TaiKhoan_maNV] UNIQUE NONCLUSTERED ([maNV] ASC)
+    );
+END
+GO
+
+-- 3.6 PhanCongCa
+IF OBJECT_ID(N'dbo.PhanCongCa', N'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[PhanCongCa](
+        [maPhanCong] [varchar](20) NOT NULL,
+        [ngayLam]    [date] NOT NULL,
+        [maNV]       [varchar](20) NOT NULL,
+        [maCa]       [varchar](20) NOT NULL,
+        [trangThai]  [varchar](20) NOT NULL CONSTRAINT [DF_PhanCongCa_trangThai] DEFAULT ('DA_PHAN_CONG'),
+        CONSTRAINT [PK_PhanCongCa] PRIMARY KEY CLUSTERED ([maPhanCong] ASC)
+    );
+END
+GO
+
+-- 3.7 KhachHang
+IF OBJECT_ID(N'dbo.KhachHang', N'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[KhachHang](
+        [maKH]        [varchar](20) NOT NULL,
+        [tenKH]       [nvarchar](100) NOT NULL,
+        [sdtKH]       [varchar](15) NOT NULL,
+        [diaChi]      [nvarchar](255) NULL,
+        [diemTichLuy] [int] NOT NULL CONSTRAINT [DF_KhachHang_diemTichLuy] DEFAULT ((0)),
+        CONSTRAINT [PK_KhachHang] PRIMARY KEY CLUSTERED ([maKH] ASC),
+        CONSTRAINT [UQ_KhachHang_sdtKH] UNIQUE NONCLUSTERED ([sdtKH] ASC)
+    );
+END
+GO
+
+-- 3.8 SanPham
+IF OBJECT_ID(N'dbo.SanPham', N'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[SanPham](
+        [maSP]               [varchar](20) NOT NULL,
+        [tenSP]              [nvarchar](150) NOT NULL,
+        [maDM]               [varchar](20) NOT NULL,
+        [maTH]               [varchar](20) NOT NULL,
+        [thongSoKyThuat]     [nvarchar](max) NULL,
+        [giaNiemYet]         [decimal](18, 2) NOT NULL,
+        [model]              [nvarchar](100) NULL,
+        [donViTinh]          [nvarchar](30) NOT NULL,
+        [moTaSP]             [nvarchar](500) NULL,
+        [tinhTrang]          [varchar](30) NOT NULL,
+        [soLuongTon]         [int] NOT NULL CONSTRAINT [DF_SanPham_soLuongTon] DEFAULT ((0)),
+        [soLuongLoi]         [int] NOT NULL CONSTRAINT [DF_SanPham_soLuongLoi] DEFAULT ((0)),
+        [soLuongTonToiThieu] [int] NOT NULL CONSTRAINT [DF_SanPham_soLuongTonToiThieu] DEFAULT ((0)),
+        [hinhAnh]            [nvarchar](500) NULL,
+        CONSTRAINT [PK_SanPham] PRIMARY KEY CLUSTERED ([maSP] ASC)
+    );
+END
+GO
+
+-- 3.9 LichSuSanPham
+IF OBJECT_ID(N'dbo.LichSuSanPham', N'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[LichSuSanPham](
+        [maLichSu]  [bigint] IDENTITY(1,1) NOT NULL,
+        [maSP]      [varchar](20) NOT NULL,
+        [hanhDong]  [varchar](10) NOT NULL,
+        [maNV]      [varchar](20) NULL,
+        [thoiDiem]  [datetime2](0) NOT NULL CONSTRAINT [DF_LichSuSanPham_thoiDiem] DEFAULT (SYSDATETIME()),
+        [duLieuCu]  [nvarchar](max) NULL,
+        [duLieuMoi] [nvarchar](max) NULL,
+        CONSTRAINT [PK_LichSuSanPham] PRIMARY KEY CLUSTERED ([maLichSu] ASC)
+    );
+END
+GO
+
+-- 3.10 KhuyenMai
+IF OBJECT_ID(N'dbo.KhuyenMai', N'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[KhuyenMai](
+        [maKM]              [varchar](20) NOT NULL,
+        [tenKM]             [nvarchar](150) NOT NULL,
+        [phanTramGiam]      [decimal](5, 2) NOT NULL CONSTRAINT [DF_KhuyenMai_phanTramGiam] DEFAULT ((0)),
+        [ngayBatDau]        [datetime2](7) NOT NULL,
+        [ngayKetThuc]       [datetime2](7) NOT NULL,
+        [moTaKM]            [nvarchar](500) NULL,
+        [loaiGiam]          [varchar](20) NOT NULL,
+        [soTienGiam]        [decimal](18, 2) NOT NULL CONSTRAINT [DF_KhuyenMai_soTienGiam] DEFAULT ((0)),
+        [canNhapMa]         [bit] NOT NULL CONSTRAINT [DF_KhuyenMai_canNhapMa] DEFAULT ((0)),
+        [maCode]            [varchar](30) NULL,
+        [giaTriDonToiThieu] [decimal](18, 2) NOT NULL CONSTRAINT [DF_KhuyenMai_giaTriDonToiThieu] DEFAULT ((0)),
+        [chiKhachThanhVien] [bit] NOT NULL CONSTRAINT [DF_KhuyenMai_chiKhachThanhVien] DEFAULT ((0)),
+        CONSTRAINT [PK_KhuyenMai] PRIMARY KEY CLUSTERED ([maKM] ASC)
+    );
+END
+GO
+
+-- 3.11 SanPhamKhuyenMai
+IF OBJECT_ID(N'dbo.SanPhamKhuyenMai', N'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[SanPhamKhuyenMai](
+        [maSP] [varchar](20) NOT NULL,
+        [maKM] [varchar](20) NOT NULL,
+        CONSTRAINT [PK_SanPhamKhuyenMai] PRIMARY KEY CLUSTERED ([maSP] ASC, [maKM] ASC)
+    );
+END
+GO
+
+-- 3.12 DonHang
+IF OBJECT_ID(N'dbo.DonHang', N'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[DonHang](
+        [maDH]        [varchar](20) NOT NULL,
+        [ngayDat]     [datetime2](7) NOT NULL,
+        [trangThaiDH] [varchar](30) NOT NULL,
+        [ghiChu]      [nvarchar](500) NULL,
+        [maKH]        [varchar](20) NOT NULL,
+        [maNV]        [varchar](20) NOT NULL,
+        CONSTRAINT [PK_DonHang] PRIMARY KEY CLUSTERED ([maDH] ASC),
+        CONSTRAINT [UQ_DonHang_maDH_maKH] UNIQUE NONCLUSTERED ([maDH] ASC, [maKH] ASC)
+    );
+END
+GO
+
+-- 3.13 ChiTietDonHang
+IF OBJECT_ID(N'dbo.ChiTietDonHang', N'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[ChiTietDonHang](
+        [idChiTietDH] [int] IDENTITY(1,1) NOT NULL,
+        [maDH]        [varchar](20) NOT NULL,
+        [maSP]        [varchar](20) NOT NULL,
+        [soLuong]     [int] NOT NULL,
+        [donGia]      [decimal](18, 2) NOT NULL,
+        [serialIMEI]  [varchar](100) NULL,
+        CONSTRAINT [PK_ChiTietDonHang] PRIMARY KEY CLUSTERED ([idChiTietDH] ASC),
+        CONSTRAINT [UQ_CTDH_maDH_maSP] UNIQUE NONCLUSTERED ([maDH] ASC, [maSP] ASC)
+    );
+END
+GO
+
+-- 3.14 HoaDon (gom san 4 cot thanh toan thuc te & diemSuDung)
+IF OBJECT_ID(N'dbo.HoaDon', N'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[HoaDon](
+        [maHD]                [varchar](20) NOT NULL,
+        [ngayLap]             [datetime2](7) NOT NULL,
+        [phuongThucThanhToan] [varchar](30) NOT NULL,
+        [maKH]                [varchar](20) NOT NULL,
+        [maNV]                [varchar](20) NOT NULL,
+        [maDH]                [varchar](20) NULL,
+        [tienKhachDua]        [decimal](18, 2) NULL,
+        [tienThoi]            [decimal](18, 2) NULL,
+        [soTienChuyenKhoan]   [decimal](18, 2) NULL,
+        [diemSuDung]          [int] NULL,
+        CONSTRAINT [PK_HoaDon] PRIMARY KEY CLUSTERED ([maHD] ASC)
+    );
+END
+GO
+
+-- Bao dam 4 cot bo sung tren HoaDon neu chay tren DB cu chua migration
+IF COL_LENGTH(N'dbo.HoaDon', N'tienKhachDua') IS NULL
+    ALTER TABLE [dbo].[HoaDon] ADD [tienKhachDua] DECIMAL(18, 2) NULL;
+IF COL_LENGTH(N'dbo.HoaDon', N'tienThoi') IS NULL
+    ALTER TABLE [dbo].[HoaDon] ADD [tienThoi] DECIMAL(18, 2) NULL;
+IF COL_LENGTH(N'dbo.HoaDon', N'soTienChuyenKhoan') IS NULL
+    ALTER TABLE [dbo].[HoaDon] ADD [soTienChuyenKhoan] DECIMAL(18, 2) NULL;
+IF COL_LENGTH(N'dbo.HoaDon', N'diemSuDung') IS NULL
+    ALTER TABLE [dbo].[HoaDon] ADD [diemSuDung] INT NULL;
+GO
+
+-- 3.15 ChiTietHoaDon
+IF OBJECT_ID(N'dbo.ChiTietHoaDon', N'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[ChiTietHoaDon](
+        [idChiTietHD] [int] IDENTITY(1,1) NOT NULL,
+        [maHD]        [varchar](20) NOT NULL,
+        [maSP]        [varchar](20) NOT NULL,
+        [maKM]        [varchar](20) NULL,
+        [soLuong]     [int] NOT NULL,
+        [donGia]      [decimal](18, 2) NOT NULL,
+        [serialIMEI]  [varchar](100) NULL,
+        [soTienGiam]  [decimal](18, 2) NOT NULL CONSTRAINT [DF_CTHD_soTienGiam] DEFAULT ((0)),
+        CONSTRAINT [PK_ChiTietHoaDon] PRIMARY KEY CLUSTERED ([idChiTietHD] ASC),
+        CONSTRAINT [UQ_CTHD_Id_maHD_maSP] UNIQUE NONCLUSTERED ([idChiTietHD] ASC, [maHD] ASC, [maSP] ASC),
+        CONSTRAINT [UQ_CTHD_maHD_maSP] UNIQUE NONCLUSTERED ([maHD] ASC, [maSP] ASC)
+    );
+END
+GO
+
+-- 3.16 PhieuDoiTra
+IF OBJECT_ID(N'dbo.PhieuDoiTra', N'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[PhieuDoiTra](
+        [maPhieuDoiTra]  [varchar](20) NOT NULL,
+        [ngayLap]        [datetime2](7) NOT NULL,
+        [trangThaiDuyet] [varchar](20) NOT NULL,
+        [maHD]           [varchar](20) NOT NULL,
+        [maNV]           [varchar](20) NOT NULL,
+        [tenLienHe]      [nvarchar](100) NULL,
+        [sdtLienHe]      [varchar](15) NULL,
+        [hienTrang]      [nvarchar](500) NULL,
+        [phuKien]        [nvarchar](255) NULL,
+        [maNVDuyet]      [varchar](20) NULL,
+        CONSTRAINT [PK_PhieuDoiTra] PRIMARY KEY CLUSTERED ([maPhieuDoiTra] ASC),
+        CONSTRAINT [UQ_PhieuDoiTra_Phieu_HD] UNIQUE NONCLUSTERED ([maPhieuDoiTra] ASC, [maHD] ASC)
+    );
+END
+GO
+
+-- 3.17 ChiTietPhieuDoiTra
+IF OBJECT_ID(N'dbo.ChiTietPhieuDoiTra', N'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[ChiTietPhieuDoiTra](
+        [idChiTietDoiTra]    [int] IDENTITY(1,1) NOT NULL,
+        [maPhieuDoiTra]      [varchar](20) NOT NULL,
+        [maHD]               [varchar](20) NOT NULL,
+        [idChiTietHD]        [int] NOT NULL,
+        [maSP]               [varchar](20) NOT NULL,
+        [soLuong]            [int] NOT NULL,
+        [donGia]             [decimal](18, 2) NOT NULL,
+        [serialIMEI]         [varchar](100) NULL,
+        [lyDo]               [nvarchar](500) NULL,
+        [tinhTrangKhiDoiTra] [varchar](30) NOT NULL,
+        [hinhThucXuLy]       [varchar](30) NOT NULL,
+        CONSTRAINT [PK_ChiTietPhieuDoiTra] PRIMARY KEY CLUSTERED ([idChiTietDoiTra] ASC),
+        CONSTRAINT [UQ_CTPDT_Phieu_CTHD] UNIQUE NONCLUSTERED ([maPhieuDoiTra] ASC, [idChiTietHD] ASC)
+    );
+END
+GO
+
+-- ============================================================================
+-- PHAN 4: FILTERED UNIQUE INDEXES, FOREIGN KEYS & CHECK CONSTRAINTS
+-- ============================================================================
+
+-- 4.1 Filtered Unique Indexes
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_HoaDon_maDH' AND object_id = OBJECT_ID(N'dbo.HoaDon'))
+    CREATE UNIQUE NONCLUSTERED INDEX [UX_HoaDon_maDH] ON [dbo].[HoaDon] ([maDH] ASC) WHERE ([maDH] IS NOT NULL);
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_PC_CaHieuLuc' AND object_id = OBJECT_ID(N'dbo.PhanCongCa'))
+    CREATE UNIQUE NONCLUSTERED INDEX [UX_PC_CaHieuLuc] ON [dbo].[PhanCongCa] ([ngayLam] ASC, [maNV] ASC, [maCa] ASC) WHERE ([trangThai] = 'DA_PHAN_CONG');
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_KhuyenMai_maCode' AND object_id = OBJECT_ID(N'dbo.KhuyenMai'))
+    CREATE UNIQUE NONCLUSTERED INDEX [UX_KhuyenMai_maCode] ON [dbo].[KhuyenMai] ([maCode] ASC) WHERE ([maCode] IS NOT NULL);
+GO
+
+-- 4.2 Foreign Keys (chi tao neu chua co FK tuong ung)
+IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE parent_object_id = OBJECT_ID(N'dbo.ChiTietDonHang') AND referenced_object_id = OBJECT_ID(N'dbo.DonHang'))
+    ALTER TABLE [dbo].[ChiTietDonHang] WITH CHECK ADD CONSTRAINT [FK_CTDH_DonHang] FOREIGN KEY([maDH]) REFERENCES [dbo].[DonHang]([maDH]);
+IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE parent_object_id = OBJECT_ID(N'dbo.ChiTietDonHang') AND referenced_object_id = OBJECT_ID(N'dbo.SanPham'))
+    ALTER TABLE [dbo].[ChiTietDonHang] WITH CHECK ADD CONSTRAINT [FK_CTDH_SanPham] FOREIGN KEY([maSP]) REFERENCES [dbo].[SanPham]([maSP]);
+
+IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE parent_object_id = OBJECT_ID(N'dbo.ChiTietHoaDon') AND referenced_object_id = OBJECT_ID(N'dbo.HoaDon'))
+    ALTER TABLE [dbo].[ChiTietHoaDon] WITH CHECK ADD CONSTRAINT [FK_CTHD_HoaDon] FOREIGN KEY([maHD]) REFERENCES [dbo].[HoaDon]([maHD]);
+IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE parent_object_id = OBJECT_ID(N'dbo.ChiTietHoaDon') AND referenced_object_id = OBJECT_ID(N'dbo.SanPham'))
+    ALTER TABLE [dbo].[ChiTietHoaDon] WITH CHECK ADD CONSTRAINT [FK_CTHD_SanPham] FOREIGN KEY([maSP]) REFERENCES [dbo].[SanPham]([maSP]);
+IF OBJECT_ID(N'dbo.FK_CTHD_SanPhamKhuyenMai', N'F') IS NULL
+    ALTER TABLE [dbo].[ChiTietHoaDon] WITH CHECK ADD CONSTRAINT [FK_CTHD_SanPhamKhuyenMai] FOREIGN KEY([maSP], [maKM]) REFERENCES [dbo].[SanPhamKhuyenMai]([maSP], [maKM]);
+
+IF OBJECT_ID(N'dbo.FK_CTPDT_ChiTietHoaDon', N'F') IS NULL
+    ALTER TABLE [dbo].[ChiTietPhieuDoiTra] WITH CHECK ADD CONSTRAINT [FK_CTPDT_ChiTietHoaDon] FOREIGN KEY([idChiTietHD], [maHD], [maSP]) REFERENCES [dbo].[ChiTietHoaDon]([idChiTietHD], [maHD], [maSP]);
+IF OBJECT_ID(N'dbo.FK_CTPDT_Phieu_HD', N'F') IS NULL
+    ALTER TABLE [dbo].[ChiTietPhieuDoiTra] WITH CHECK ADD CONSTRAINT [FK_CTPDT_Phieu_HD] FOREIGN KEY([maPhieuDoiTra], [maHD]) REFERENCES [dbo].[PhieuDoiTra]([maPhieuDoiTra], [maHD]);
+
+IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE parent_object_id = OBJECT_ID(N'dbo.DonHang') AND referenced_object_id = OBJECT_ID(N'dbo.KhachHang'))
+    ALTER TABLE [dbo].[DonHang] WITH CHECK ADD CONSTRAINT [FK_DonHang_KhachHang] FOREIGN KEY([maKH]) REFERENCES [dbo].[KhachHang]([maKH]);
+IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE parent_object_id = OBJECT_ID(N'dbo.DonHang') AND referenced_object_id = OBJECT_ID(N'dbo.NhanVien'))
+    ALTER TABLE [dbo].[DonHang] WITH CHECK ADD CONSTRAINT [FK_DonHang_NhanVien] FOREIGN KEY([maNV]) REFERENCES [dbo].[NhanVien]([maNV]);
+
+IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE parent_object_id = OBJECT_ID(N'dbo.HoaDon') AND referenced_object_id = OBJECT_ID(N'dbo.KhachHang'))
+    ALTER TABLE [dbo].[HoaDon] WITH CHECK ADD CONSTRAINT [FK_HoaDon_KhachHang] FOREIGN KEY([maKH]) REFERENCES [dbo].[KhachHang]([maKH]);
+IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE parent_object_id = OBJECT_ID(N'dbo.HoaDon') AND referenced_object_id = OBJECT_ID(N'dbo.NhanVien'))
+    ALTER TABLE [dbo].[HoaDon] WITH CHECK ADD CONSTRAINT [FK_HoaDon_NhanVien] FOREIGN KEY([maNV]) REFERENCES [dbo].[NhanVien]([maNV]);
+IF OBJECT_ID(N'dbo.FK_HoaDon_DonHangKhachHang', N'F') IS NULL
+    ALTER TABLE [dbo].[HoaDon] WITH CHECK ADD CONSTRAINT [FK_HoaDon_DonHangKhachHang] FOREIGN KEY([maDH], [maKH]) REFERENCES [dbo].[DonHang]([maDH], [maKH]);
+
+IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE parent_object_id = OBJECT_ID(N'dbo.PhanCongCa') AND referenced_object_id = OBJECT_ID(N'dbo.CaLamViec'))
+    ALTER TABLE [dbo].[PhanCongCa] WITH CHECK ADD CONSTRAINT [FK_PhanCongCa_CaLamViec] FOREIGN KEY([maCa]) REFERENCES [dbo].[CaLamViec]([maCa]);
+IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE parent_object_id = OBJECT_ID(N'dbo.PhanCongCa') AND referenced_object_id = OBJECT_ID(N'dbo.NhanVien'))
+    ALTER TABLE [dbo].[PhanCongCa] WITH CHECK ADD CONSTRAINT [FK_PhanCongCa_NhanVien] FOREIGN KEY([maNV]) REFERENCES [dbo].[NhanVien]([maNV]);
+
+IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE parent_object_id = OBJECT_ID(N'dbo.PhieuDoiTra') AND referenced_object_id = OBJECT_ID(N'dbo.HoaDon'))
+    ALTER TABLE [dbo].[PhieuDoiTra] WITH CHECK ADD CONSTRAINT [FK_PhieuDoiTra_HoaDon] FOREIGN KEY([maHD]) REFERENCES [dbo].[HoaDon]([maHD]);
+IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE parent_object_id = OBJECT_ID(N'dbo.PhieuDoiTra') AND referenced_object_id = OBJECT_ID(N'dbo.NhanVien') AND name <> N'FK_PhieuDoiTra_NguoiDuyet')
+    ALTER TABLE [dbo].[PhieuDoiTra] WITH CHECK ADD CONSTRAINT [FK_PhieuDoiTra_NhanVien] FOREIGN KEY([maNV]) REFERENCES [dbo].[NhanVien]([maNV]);
+IF OBJECT_ID(N'dbo.FK_PhieuDoiTra_NguoiDuyet', N'F') IS NULL
+    ALTER TABLE [dbo].[PhieuDoiTra] WITH CHECK ADD CONSTRAINT [FK_PhieuDoiTra_NguoiDuyet] FOREIGN KEY([maNVDuyet]) REFERENCES [dbo].[NhanVien]([maNV]);
+
+IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE parent_object_id = OBJECT_ID(N'dbo.SanPham') AND referenced_object_id = OBJECT_ID(N'dbo.DanhMuc'))
+    ALTER TABLE [dbo].[SanPham] WITH CHECK ADD CONSTRAINT [FK_SanPham_DanhMuc] FOREIGN KEY([maDM]) REFERENCES [dbo].[DanhMuc]([maDM]);
+IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE parent_object_id = OBJECT_ID(N'dbo.SanPham') AND referenced_object_id = OBJECT_ID(N'dbo.ThuongHieu'))
+    ALTER TABLE [dbo].[SanPham] WITH CHECK ADD CONSTRAINT [FK_SanPham_ThuongHieu] FOREIGN KEY([maTH]) REFERENCES [dbo].[ThuongHieu]([maTH]);
+
+IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE parent_object_id = OBJECT_ID(N'dbo.SanPhamKhuyenMai') AND referenced_object_id = OBJECT_ID(N'dbo.KhuyenMai'))
+    ALTER TABLE [dbo].[SanPhamKhuyenMai] WITH CHECK ADD CONSTRAINT [FK_SPKM_KhuyenMai] FOREIGN KEY([maKM]) REFERENCES [dbo].[KhuyenMai]([maKM]);
+IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE parent_object_id = OBJECT_ID(N'dbo.SanPhamKhuyenMai') AND referenced_object_id = OBJECT_ID(N'dbo.SanPham'))
+    ALTER TABLE [dbo].[SanPhamKhuyenMai] WITH CHECK ADD CONSTRAINT [FK_SPKM_SanPham] FOREIGN KEY([maSP]) REFERENCES [dbo].[SanPham]([maSP]);
+
+IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE parent_object_id = OBJECT_ID(N'dbo.TaiKhoan') AND referenced_object_id = OBJECT_ID(N'dbo.NhanVien'))
+    ALTER TABLE [dbo].[TaiKhoan] WITH CHECK ADD CONSTRAINT [FK_TaiKhoan_NhanVien] FOREIGN KEY([maNV]) REFERENCES [dbo].[NhanVien]([maNV]);
+GO
+
+-- 4.3 Check Constraints (bao dam khop 100% nghiep vu & ho tro VL00000000)
+IF OBJECT_ID(N'dbo.CK_Ca_ThoiGian', N'C') IS NULL
+    ALTER TABLE [dbo].[CaLamViec] WITH CHECK ADD CONSTRAINT [CK_Ca_ThoiGian] CHECK (
+        ([maCa]='CA001' AND [gioBatDau]='08:00:00' AND [gioKetThuc]='14:00:00')
+        OR ([maCa]='CA002' AND [gioBatDau]='14:00:00' AND [gioKetThuc]='18:00:00')
+        OR ([maCa]='CA003' AND [gioBatDau]='18:00:00' AND [gioKetThuc]='22:00:00')
+    );
+
+IF OBJECT_ID(N'dbo.CK_DM_Dung7Nhom', N'C') IS NULL
+    ALTER TABLE [dbo].[DanhMuc] WITH CHECK ADD CONSTRAINT [CK_DM_Dung7Nhom] CHECK (
+        ([maDM]='DM001' AND [tenDM]=N'Điện thoại')
+        OR ([maDM]='DM002' AND [tenDM]=N'Laptop')
+        OR ([maDM]='DM003' AND [tenDM]=N'Tivi')
+        OR ([maDM]='DM004' AND [tenDM]=N'Tủ lạnh')
+        OR ([maDM]='DM005' AND [tenDM]=N'Máy giặt')
+        OR ([maDM]='DM006' AND [tenDM]=N'Máy lạnh')
+        OR ([maDM]='DM007' AND [tenDM]=N'Phụ kiện điện tử')
+    );
+
+IF OBJECT_ID(N'dbo.CK_TH_Ma', N'C') IS NULL
+    ALTER TABLE [dbo].[ThuongHieu] WITH CHECK ADD CONSTRAINT [CK_TH_Ma] CHECK ([maTH] LIKE 'TH[0-9][0-9][0-9]' AND LEN([maTH]) = 5);
+IF OBJECT_ID(N'dbo.CK_TH_Ten', N'C') IS NULL
+    ALTER TABLE [dbo].[ThuongHieu] WITH CHECK ADD CONSTRAINT [CK_TH_Ten] CHECK (LEN(LTRIM(RTRIM([tenTH]))) >= 2 AND LEN(LTRIM(RTRIM([tenTH]))) <= 50);
+
+IF OBJECT_ID(N'dbo.CK_GH_NV_MaChuan', N'C') IS NULL
+    ALTER TABLE [dbo].[NhanVien] WITH CHECK ADD CONSTRAINT [CK_GH_NV_MaChuan] CHECK (DATALENGTH([maNV]) = 6 AND [maNV] LIKE 'NV[0-9][0-9][0-9][0-9]');
+IF OBJECT_ID(N'dbo.CK_NV_CCCD', N'C') IS NULL
+    ALTER TABLE [dbo].[NhanVien] WITH CHECK ADD CONSTRAINT [CK_NV_CCCD] CHECK (LEN([soCCCD]) = 12 AND NOT [soCCCD] LIKE '%[^0-9]%');
+IF OBJECT_ID(N'dbo.CK_NV_HoTen', N'C') IS NULL
+    ALTER TABLE [dbo].[NhanVien] WITH CHECK ADD CONSTRAINT [CK_NV_HoTen] CHECK (LEN(LTRIM(RTRIM([hoTen]))) >= 2 AND LEN(LTRIM(RTRIM([hoTen]))) <= 50);
+IF OBJECT_ID(N'dbo.CK_NV_SDT', N'C') IS NULL
+    ALTER TABLE [dbo].[NhanVien] WITH CHECK ADD CONSTRAINT [CK_NV_SDT] CHECK (LEN([sdtNV]) = 10 AND [sdtNV] LIKE '0[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]');
+
+IF OBJECT_ID(N'dbo.CK_GH_TK_MaChuan', N'C') IS NULL
+    ALTER TABLE [dbo].[TaiKhoan] WITH CHECK ADD CONSTRAINT [CK_GH_TK_MaChuan] CHECK (DATALENGTH([maTK]) = 6 AND [maTK] LIKE 'TK[0-9][0-9][0-9][0-9]');
+IF OBJECT_ID(N'dbo.CK_TK_TenDangNhap', N'C') IS NULL
+    ALTER TABLE [dbo].[TaiKhoan] WITH CHECK ADD CONSTRAINT [CK_TK_TenDangNhap] CHECK (LEN(LTRIM(RTRIM([tenDangNhap]))) > 0);
+IF OBJECT_ID(N'dbo.CK_TK_VaiTro', N'C') IS NULL
+    ALTER TABLE [dbo].[TaiKhoan] WITH CHECK ADD CONSTRAINT [CK_TK_VaiTro] CHECK ([vaiTro] IN ('NHAN_VIEN_BAN_HANG', 'QUAN_LY'));
+
+IF OBJECT_ID(N'dbo.CK_PC_TrangThai', N'C') IS NULL
+    ALTER TABLE [dbo].[PhanCongCa] WITH CHECK ADD CONSTRAINT [CK_PC_TrangThai] CHECK ([trangThai] IN ('DA_HUY', 'DA_PHAN_CONG'));
+GO
+
+-- Cap nhat CK_GH_KH_MaChuan de luon cho phep VL00000000
+IF OBJECT_ID(N'dbo.CK_GH_KH_MaChuan', N'C') IS NOT NULL
+    ALTER TABLE [dbo].[KhachHang] DROP CONSTRAINT [CK_GH_KH_MaChuan];
+GO
+ALTER TABLE [dbo].[KhachHang] WITH CHECK ADD CONSTRAINT [CK_GH_KH_MaChuan]
 CHECK (
     [maKH] = 'VL00000000'
     OR (DATALENGTH([maKH]) = 10 AND [maKH] LIKE 'KH[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]')
 );
 GO
-ALTER TABLE dbo.KhachHang CHECK CONSTRAINT CK_GH_KH_MaChuan;
+IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE parent_object_id = OBJECT_ID(N'dbo.KhachHang') AND definition LIKE '%diemTichLuy%')
+    ALTER TABLE [dbo].[KhachHang] WITH CHECK ADD CONSTRAINT [CK_KH_DiemKhongAm] CHECK ([diemTichLuy] >= 0);
+
+IF OBJECT_ID(N'dbo.CK_SP_DonVi', N'C') IS NULL
+    ALTER TABLE [dbo].[SanPham] WITH CHECK ADD CONSTRAINT [CK_SP_DonVi] CHECK (LEN(LTRIM(RTRIM([donViTinh]))) > 0);
+IF OBJECT_ID(N'dbo.CK_SP_HangLoi', N'C') IS NULL
+    ALTER TABLE [dbo].[SanPham] WITH CHECK ADD CONSTRAINT [CK_SP_HangLoi] CHECK ([soLuongLoi] <= [soLuongTon]);
+IF OBJECT_ID(N'dbo.CK_SP_Ten', N'C') IS NULL
+    ALTER TABLE [dbo].[SanPham] WITH CHECK ADD CONSTRAINT [CK_SP_Ten] CHECK (LEN(LTRIM(RTRIM([tenSP]))) >= 2 AND LEN(LTRIM(RTRIM([tenSP]))) <= 100);
+IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE parent_object_id = OBJECT_ID(N'dbo.SanPham') AND definition LIKE '%giaNiemYet%')
+    ALTER TABLE [dbo].[SanPham] WITH CHECK ADD CONSTRAINT [CK_SP_GiaDuong] CHECK ([giaNiemYet] > 0);
+IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE parent_object_id = OBJECT_ID(N'dbo.SanPham') AND definition LIKE '%tinhTrang%')
+    ALTER TABLE [dbo].[SanPham] WITH CHECK ADD CONSTRAINT [CK_SP_TinhTrang] CHECK ([tinhTrang] IN ('HET_HANG', 'NGUNG_KINH_DOANH', 'DANG_KINH_DOANH'));
+IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE parent_object_id = OBJECT_ID(N'dbo.SanPham') AND definition LIKE '%soLuongTonToiThieu%')
+    ALTER TABLE [dbo].[SanPham] WITH CHECK ADD CONSTRAINT [CK_SP_SoLuongKhongAm] CHECK ([soLuongTon] >= 0 AND [soLuongLoi] >= 0 AND [soLuongTonToiThieu] >= 0);
+
+IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE parent_object_id = OBJECT_ID(N'dbo.LichSuSanPham') AND definition LIKE '%hanhDong%')
+    ALTER TABLE [dbo].[LichSuSanPham] WITH CHECK ADD CONSTRAINT [CK_LSSP_HanhDong] CHECK ([hanhDong] IN ('THEM', 'SUA', 'XOA'));
+
+IF OBJECT_ID(N'dbo.CK_GH_KM_MaChuan', N'C') IS NULL
+    ALTER TABLE [dbo].[KhuyenMai] WITH CHECK ADD CONSTRAINT [CK_GH_KM_MaChuan] CHECK (DATALENGTH([maKM]) = 10 AND [maKM] LIKE 'KM[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]');
+IF OBJECT_ID(N'dbo.CK_KM_GiaTriDonToiThieu', N'C') IS NULL
+    ALTER TABLE [dbo].[KhuyenMai] WITH CHECK ADD CONSTRAINT [CK_KM_GiaTriDonToiThieu] CHECK ([giaTriDonToiThieu] >= 0);
+IF OBJECT_ID(N'dbo.CK_KM_MaRieng', N'C') IS NULL
+    ALTER TABLE [dbo].[KhuyenMai] WITH CHECK ADD CONSTRAINT [CK_KM_MaRieng] CHECK (([canNhapMa] = 0 AND [maCode] IS NULL) OR ([canNhapMa] = 1 AND LEN(LTRIM(RTRIM(ISNULL([maCode], '')))) >= 3));
+IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE parent_object_id = OBJECT_ID(N'dbo.KhuyenMai') AND definition LIKE '%loaiGiam%')
+    ALTER TABLE [dbo].[KhuyenMai] WITH CHECK ADD CONSTRAINT [CK_KM_HopLe] CHECK ([ngayBatDau] <= [ngayKetThuc] AND [loaiGiam] IN ('SO_TIEN', 'PHAN_TRAM') AND [phanTramGiam] >= 0 AND [phanTramGiam] <= 100 AND [soTienGiam] >= 0);
+
+IF OBJECT_ID(N'dbo.CK_GH_DH_MaChuan', N'C') IS NULL
+    ALTER TABLE [dbo].[DonHang] WITH CHECK ADD CONSTRAINT [CK_GH_DH_MaChuan] CHECK (DATALENGTH([maDH]) = 10 AND [maDH] LIKE 'DH[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]');
+IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE parent_object_id = OBJECT_ID(N'dbo.DonHang') AND definition LIKE '%trangThaiDH%')
+    ALTER TABLE [dbo].[DonHang] WITH CHECK ADD CONSTRAINT [CK_DH_TrangThai] CHECK ([trangThaiDH] IN ('DA_HUY', 'HOAN_THANH', 'DANG_GIAO', 'DANG_XU_LY', 'DA_XAC_NHAN', 'CHO_XAC_NHAN'));
+
+IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE parent_object_id = OBJECT_ID(N'dbo.ChiTietDonHang') AND definition LIKE '%donGia%')
+    ALTER TABLE [dbo].[ChiTietDonHang] WITH CHECK ADD CONSTRAINT [CK_CTDH_GiaVaSL] CHECK ([donGia] >= 0 AND [soLuong] > 0);
+
+IF OBJECT_ID(N'dbo.CK_GH_HD_MaChuan', N'C') IS NULL
+    ALTER TABLE [dbo].[HoaDon] WITH CHECK ADD CONSTRAINT [CK_GH_HD_MaChuan] CHECK (DATALENGTH([maHD]) = 10 AND [maHD] LIKE 'HD[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]');
+IF OBJECT_ID(N'dbo.CK_HoaDon_PhuongThucThanhToan', N'C') IS NULL
+    ALTER TABLE [dbo].[HoaDon] WITH CHECK ADD CONSTRAINT [CK_HoaDon_PhuongThucThanhToan] CHECK ([phuongThucThanhToan] IN ('CHUYEN_KHOAN', 'TIEN_MAT'));
+
+IF OBJECT_ID(N'dbo.CK_CTHD_GiamToiDa', N'C') IS NULL
+    ALTER TABLE [dbo].[ChiTietHoaDon] WITH CHECK ADD CONSTRAINT [CK_CTHD_GiamToiDa] CHECK ([soTienGiam] <= [soLuong] * [donGia]);
+IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE parent_object_id = OBJECT_ID(N'dbo.ChiTietHoaDon') AND definition LIKE '%donGia%')
+    ALTER TABLE [dbo].[ChiTietHoaDon] WITH CHECK ADD CONSTRAINT [CK_CTHD_GiaVaSL] CHECK ([donGia] >= 0 AND [soLuong] > 0 AND [soTienGiam] >= 0);
+
+IF OBJECT_ID(N'dbo.CK_GH_DT_MaChuan', N'C') IS NULL
+    ALTER TABLE [dbo].[PhieuDoiTra] WITH CHECK ADD CONSTRAINT [CK_GH_DT_MaChuan] CHECK (DATALENGTH([maPhieuDoiTra]) = 10 AND [maPhieuDoiTra] LIKE 'DT[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]');
+IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE parent_object_id = OBJECT_ID(N'dbo.PhieuDoiTra') AND definition LIKE '%trangThaiDuyet%')
+    ALTER TABLE [dbo].[PhieuDoiTra] WITH CHECK ADD CONSTRAINT [CK_PDT_TrangThai] CHECK ([trangThaiDuyet] IN ('TU_CHOI', 'DA_DUYET', 'CHO_DUYET'));
+
+IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE parent_object_id = OBJECT_ID(N'dbo.ChiTietPhieuDoiTra') AND definition LIKE '%hinhThucXuLy%')
+    ALTER TABLE [dbo].[ChiTietPhieuDoiTra] WITH CHECK ADD CONSTRAINT [CK_CTPDT_HopLe] CHECK (
+        [donGia] >= 0 AND [soLuong] > 0
+        AND [hinhThucXuLy] IN ('BAO_HANH', 'DOI_SAN_PHAM', 'HOAN_TIEN')
+        AND [tinhTrangKhiDoiTra] IN ('HU_HONG', 'LOI_KY_THUAT', 'CON_NGUYEN_VEN')
+    );
 GO
+
+-- ============================================================================
+-- PHAN 5: 10 NONCLUSTERED INDEX TOI UU HIEU NANG TRUY VAN
+-- ============================================================================
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_GH_HoaDon_NgayLap' AND object_id = OBJECT_ID(N'dbo.HoaDon'))
+    CREATE NONCLUSTERED INDEX [IX_GH_HoaDon_NgayLap] ON [dbo].[HoaDon] ([ngayLap] DESC) INCLUDE ([maKH], [maNV], [phuongThucThanhToan]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_GH_HoaDon_MaKH' AND object_id = OBJECT_ID(N'dbo.HoaDon'))
+    CREATE NONCLUSTERED INDEX [IX_GH_HoaDon_MaKH] ON [dbo].[HoaDon] ([maKH], [ngayLap] DESC);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_GH_CTHD_MaHD' AND object_id = OBJECT_ID(N'dbo.ChiTietHoaDon'))
+    CREATE NONCLUSTERED INDEX [IX_GH_CTHD_MaHD] ON [dbo].[ChiTietHoaDon] ([maHD]) INCLUDE ([maSP], [soLuong], [donGia], [soTienGiam]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_GH_PhieuDoiTra_TrangThai' AND object_id = OBJECT_ID(N'dbo.PhieuDoiTra'))
+    CREATE NONCLUSTERED INDEX [IX_GH_PhieuDoiTra_TrangThai] ON [dbo].[PhieuDoiTra] ([trangThaiDuyet], [ngayLap] DESC) INCLUDE ([maHD], [maNV]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_GH_PhieuDoiTra_MaHD' AND object_id = OBJECT_ID(N'dbo.PhieuDoiTra'))
+    CREATE NONCLUSTERED INDEX [IX_GH_PhieuDoiTra_MaHD] ON [dbo].[PhieuDoiTra] ([maHD]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_GH_CTPDT_MaPhieu' AND object_id = OBJECT_ID(N'dbo.ChiTietPhieuDoiTra'))
+    CREATE NONCLUSTERED INDEX [IX_GH_CTPDT_MaPhieu] ON [dbo].[ChiTietPhieuDoiTra] ([maPhieuDoiTra]) INCLUDE ([idChiTietHD], [soLuong], [donGia], [hinhThucXuLy]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_GH_SanPham_TinhTrang' AND object_id = OBJECT_ID(N'dbo.SanPham'))
+    CREATE NONCLUSTERED INDEX [IX_GH_SanPham_TinhTrang] ON [dbo].[SanPham] ([tinhTrang], [tenSP]) INCLUDE ([maDM], [maTH], [giaNiemYet], [soLuongTon], [soLuongLoi]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_GH_SPKM_MaSP' AND object_id = OBJECT_ID(N'dbo.SanPhamKhuyenMai'))
+    CREATE NONCLUSTERED INDEX [IX_GH_SPKM_MaSP] ON [dbo].[SanPhamKhuyenMai] ([maSP], [maKM]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_GH_PhanCongCa_NgayLam' AND object_id = OBJECT_ID(N'dbo.PhanCongCa'))
+    CREATE NONCLUSTERED INDEX [IX_GH_PhanCongCa_NgayLam] ON [dbo].[PhanCongCa] ([trangThai], [ngayLam]) INCLUDE ([maNV], [maCa]);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_GH_KhuyenMai_ThoiGian' AND object_id = OBJECT_ID(N'dbo.KhuyenMai'))
+    CREATE NONCLUSTERED INDEX [IX_GH_KhuyenMai_ThoiGian] ON [dbo].[KhuyenMai] ([ngayBatDau], [ngayKetThuc]);
+GO
+
+-- ============================================================================
+-- PHAN 6: CHUAN HOA KHACH VANG LAI CU (NEU CO) SANG MA CO DINH VL00000000
+-- ============================================================================
+BEGIN TRY
+    BEGIN TRANSACTION;
+    DECLARE @maVLCu VARCHAR(20) = NULL;
+    SELECT TOP 1 @maVLCu = maKH FROM dbo.KhachHang WHERE sdtKH = '0000000000' AND maKH <> 'VL00000000';
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.KhachHang WHERE maKH = 'VL00000000')
+    BEGIN
+        IF @maVLCu IS NOT NULL
+            UPDATE dbo.KhachHang SET sdtKH = '0000000099' WHERE maKH = @maVLCu;
+        INSERT INTO dbo.KhachHang (maKH, tenKH, sdtKH, diaChi, diemTichLuy)
+        VALUES ('VL00000000', N'Khách vãng lai', '0000000000', N'', 0);
+    END
+    ELSE
+    BEGIN
+        IF @maVLCu IS NOT NULL
+            UPDATE dbo.KhachHang SET sdtKH = '0000000099' WHERE maKH = @maVLCu;
+        UPDATE dbo.KhachHang SET tenKH = N'Khách vãng lai', sdtKH = '0000000000', diemTichLuy = 0 WHERE maKH = 'VL00000000';
+    END
+
+    IF @maVLCu IS NOT NULL
+    BEGIN
+        IF OBJECT_ID('dbo.FK_HoaDon_DonHangKhachHang', 'F') IS NOT NULL
+            ALTER TABLE dbo.HoaDon NOCHECK CONSTRAINT FK_HoaDon_DonHangKhachHang;
+        UPDATE dbo.DonHang SET maKH = 'VL00000000' WHERE maKH = @maVLCu;
+        UPDATE dbo.HoaDon SET maKH = 'VL00000000' WHERE maKH = @maVLCu;
+        IF OBJECT_ID('dbo.FK_HoaDon_DonHangKhachHang', 'F') IS NOT NULL
+            ALTER TABLE dbo.HoaDon WITH CHECK CHECK CONSTRAINT FK_HoaDon_DonHangKhachHang;
+        IF NOT EXISTS (SELECT 1 FROM dbo.HoaDon WHERE maKH = @maVLCu)
+           AND NOT EXISTS (SELECT 1 FROM dbo.DonHang WHERE maKH = @maVLCu)
+            DELETE FROM dbo.KhachHang WHERE maKH = @maVLCu;
+    END
+    COMMIT TRANSACTION;
+END TRY
+BEGIN CATCH
+    IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+    THROW;
+END CATCH
+GO
+
+-- ============================================================================
+-- PHAN 7: NAP DU LIEU DAY DU 17 BANG (50 SAN PHAM & CAC PHAN LIEN QUAN)
+-- ============================================================================
 
 -- 1. DanhMuc (7 nhom co dinh)
 IF NOT EXISTS (SELECT 1 FROM dbo.DanhMuc WHERE maDM = 'DM001') INSERT INTO dbo.DanhMuc (maDM, tenDM) VALUES ('DM001', N'Điện thoại');
@@ -762,5 +1358,11 @@ BEGIN
 END
 GO
 
-PRINT N'Nap du lieu lam giau Green Home (17 bang, 50 san pham) thanh cong!';
+-- ============================================================================
+-- PHAN 8: CAP NHAT THONG KE QUERY OPTIMIZER & HOAN TAT
+-- ============================================================================
+EXEC sp_updatestats;
+GO
+
+PRINT N'Khoi tao va nap du lieu hop nhat QuanLyBanHang (17 bang, 50 san pham) thanh cong!';
 GO
