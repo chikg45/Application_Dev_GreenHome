@@ -1,30 +1,85 @@
 package dao;
 
-import database.DatabaseConnection;
+import connectDB.ConnectDB;
 import entity.NhanVien;
-import util.MatKhau;
-import java.sql.*;
+import entity.TaiKhoan;
+import enums.VaiTro;
+import exception.LoiDuLieu;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 
-/** Dang nhap qua TaiKhoan va NhanVien cua schema QuanLyBanHang. */
-public final class DangNhapDAO {
-    public NhanVien dangNhap(String username, char[] password) throws SQLException {
-        if (username == null || username.isBlank() || password == null || password.length == 0) {
-            throw new IllegalArgumentException("Vui lòng nhập tài khoản và mật khẩu.");
+/**
+ * Lớp truy cập dữ liệu phục vụ xác thực đăng nhập qua dbo.TaiKhoan và dbo.NhanVien.
+ */
+public class DangNhapDAO {
+
+    /** Kiểm tra nhanh khả năng mở kết nối tới SQL Server (timeout 3 giây). */
+    public boolean kiemTraKetNoi() {
+        return ConnectDB.getInstance().kiemTraKetNoi(3);
+    }
+
+    /** Đóng kết nối dùng chung khi người dùng đăng xuất. */
+    public void dongKetNoi() {
+        ConnectDB.getInstance().dongKetNoi();
+    }
+
+    private static final String SELECT_TAI_KHOAN =
+            "SELECT nv.maNV, nv.hoTen, nv.dangLamViec, "
+            + "tk.maTK, tk.tenDangNhap, tk.matKhau, tk.vaiTro, tk.dangHoatDong "
+            + "FROM dbo.TaiKhoan tk "
+            + "JOIN dbo.NhanVien nv ON nv.maNV = tk.maNV ";
+
+    private final TaiKhoanDAO taiKhoanDAO = new TaiKhoanDAO();
+
+    /** Tìm thông tin nhân viên kèm tài khoản theo tên đăng nhập. */
+    public NhanVien timTheoTenDangNhap(String tenDangNhap) {
+        return timMotNhanVien(SELECT_TAI_KHOAN + "WHERE tk.tenDangNhap = ?", tenDangNhap);
+    }
+
+    /** Tìm thông tin nhân viên kèm tài khoản theo mã nhân viên. */
+    public NhanVien timTheoMaNV(String maNV) {
+        return timMotNhanVien(SELECT_TAI_KHOAN + "WHERE nv.maNV = ?", maNV);
+    }
+
+    /** Cập nhật mật khẩu đã băm cho tài khoản của nhân viên đang đăng nhập. */
+    public boolean capNhatMatKhau(String maNV, String matKhauHash) {
+        try {
+            Connection conn = ConnectDB.getInstance().getConnection();
+            return taiKhoanDAO.capNhatMatKhauTrongGiaoDich(conn, maNV, matKhauHash);
+        } catch (SQLException ex) {
+            throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(ex), ex);
         }
-        String sql = "SELECT maNV,matKhau FROM dbo.TaiKhoan "
-                + "WHERE tenDangNhap=? AND dangHoatDong=1 "
-                + "AND EXISTS (SELECT 1 FROM dbo.NhanVien n WHERE n.maNV=TaiKhoan.maNV AND n.dangLamViec=1)";
-        try (Connection c = DatabaseConnection.getConnection();
-             PreparedStatement p = c.prepareStatement(sql)) {
-            p.setString(1, username.trim());
-            String maNV;
-            try (ResultSet r = p.executeQuery()) {
-                if (!r.next() || !MatKhau.khop(password, r.getString("matKhau"))) {
-                    throw new IllegalArgumentException("Tên đăng nhập hoặc mật khẩu không đúng hoặc tài khoản đã khóa.");
+    }
+
+    private NhanVien timMotNhanVien(String sql, String giaTri) {
+        try {
+            Connection conn = ConnectDB.getInstance().getConnection();
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setString(1, giaTri);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) {
+                        return null;
+                    }
+                    NhanVien nv = new NhanVien();
+                    nv.setMaNV(rs.getString("maNV"));
+                    nv.setHoTen(rs.getString("hoTen"));
+                    nv.setDangLamViec(rs.getBoolean("dangLamViec"));
+
+                    TaiKhoan tk = new TaiKhoan();
+                    tk.setMaTK(rs.getString("maTK"));
+                    tk.setTenDangNhap(rs.getString("tenDangNhap"));
+                    tk.setMatKhau(rs.getString("matKhau"));
+                    tk.setVaiTro(VaiTro.tuCSDL(rs.getString("vaiTro")));
+                    tk.setDangHoatDong(rs.getBoolean("dangHoatDong"));
+                    tk.setNhanVien(nv);
+                    nv.setTaiKhoan(tk);
+                    return nv;
                 }
-                maNV = r.getString("maNV");
             }
-            return new BanHangDAO().nhanVien(c, maNV);
+        } catch (SQLException ex) {
+            throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(ex), ex);
         }
     }
 }

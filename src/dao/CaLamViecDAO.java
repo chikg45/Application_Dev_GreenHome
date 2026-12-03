@@ -1,27 +1,64 @@
 package dao;
 
-import connectDB.Jdbc;
-import connectDB.NguonKetNoi;
-import database.DatabaseConnection;
+import connectDB.ConnectDB;
 import entity.CaLamViec;
-import java.sql.*;
-import java.util.*;
+import exception.LoiDuLieu;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
 
-/** Ca sang / chieu / toi lay tu CSDL, khong hard-code thoi gian trong DAO. */
+/**
+ * Lớp truy cập dữ liệu cho bảng dbo.CaLamViec.
+ */
 public class CaLamViecDAO {
-    private final NguonKetNoi nguon;
-    public CaLamViecDAO() { this(DatabaseConnection::getConnection); }
-    public CaLamViecDAO(NguonKetNoi nguon) { this.nguon = Objects.requireNonNull(nguon); }
+
+    /** Lấy toàn bộ danh sách ca làm việc sắp xếp theo giờ bắt đầu. */
     public List<CaLamViec> layTatCa() {
-        return Jdbc.doc(nguon, c -> {
-            List<CaLamViec> result = new ArrayList<>();
-            try (PreparedStatement ps = c.prepareStatement(
-                    "SELECT maCa,tenCa,gioBatDau,gioKetThuc FROM dbo.CaLamViec ORDER BY gioBatDau");
-                 ResultSet r = ps.executeQuery()) {
-                while (r.next()) result.add(new CaLamViec(r.getString(1),r.getString(2),
-                        r.getTime(3).toLocalTime(),r.getTime(4).toLocalTime()));
+        List<CaLamViec> danhSach = new ArrayList<>();
+        String sql = "SELECT maCa, tenCa, gioBatDau, gioKetThuc FROM dbo.CaLamViec ORDER BY gioBatDau";
+
+        try {
+            Connection conn = ConnectDB.getInstance().getConnection();
+            try (PreparedStatement ps = conn.prepareStatement(sql);
+                 ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    danhSach.add(docCaLamViec(rs));
+                }
             }
-            return result;
-        });
+            return danhSach;
+        } catch (SQLException ex) {
+            throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(ex), ex);
+        }
+    }
+
+    /** Tìm ca làm việc theo mã ca. */
+    public CaLamViec timTheoMa(String maCa) {
+        String sql = "SELECT maCa, tenCa, gioBatDau, gioKetThuc FROM dbo.CaLamViec WHERE maCa = ?";
+
+        try {
+            Connection conn = ConnectDB.getInstance().getConnection();
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setString(1, maCa);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        return docCaLamViec(rs);
+                    }
+                    return null;
+                }
+            }
+        } catch (SQLException ex) {
+            throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(ex), ex);
+        }
+    }
+
+    private CaLamViec docCaLamViec(ResultSet rs) throws SQLException {
+        return new CaLamViec(
+                rs.getString("maCa"),
+                rs.getString("tenCa"),
+                rs.getTime("gioBatDau").toLocalTime(),
+                rs.getTime("gioKetThuc").toLocalTime());
     }
 }
