@@ -1,35 +1,36 @@
 package entity;
 
-import java.util.ArrayList;
-import java.util.List;
 import enums.DanhMucSP;
 import enums.TinhTrangSP;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
 
-/** Bang 4.3: SanPham. Luu thong tin va quan ly trang thai noi tai cua san pham. */
+/**
+ * Thực thể Sản phẩm (Bảng dbo.SanPham), lưu thông tin và quản lý tồn kho, tình trạng kinh doanh.
+ */
 public class SanPham {
     private String maSP;
     private String tenSP;
     private DanhMucSP danhMuc;
     private ThuongHieu thuongHieu;
     private String thongSoKyThuat;
-    private double giaNiemYet;  // Gia da bao gom VAT.
+    private double giaNiemYet;
     private String model;
     private String donViTinh;
     private String moTaSP;
     private TinhTrangSP tinhTrang;
     private int soLuongTon;
     private int soLuongLoi;
-    private String hinhAnh;
-
-    // Thuoc tinh bo sung cua SQL nhom truong, khong thuoc Bang 4.3.
     private int soLuongTonToiThieu;
-    // Quan he voi khuyen mai giu tu code Entity cu.
+    private String hinhAnh;
     private final List<KhuyenMai> khuyenMais = new ArrayList<>();
 
+    /** Khởi tạo sản phẩm rỗng. */
     public SanPham() {
     }
 
-    // Giu thu tu tham so cua constructor cu; thay DanhMuc bang DanhMucSP enum.
+    /** Khởi tạo sản phẩm đầy đủ thông tin (mặc định số lượng lỗi = 0). */
     public SanPham(String maSP, String tenSP, DanhMucSP danhMuc,
                    ThuongHieu thuongHieu, String thongSoKyThuat,
                    double giaNiemYet, String model, String donViTinh,
@@ -51,38 +52,38 @@ public class SanPham {
         setThuongHieu(thuongHieu);
     }
 
-    // Dung khi lay day du soLuongLoi tu JDBC.
+    /** Khởi tạo sản phẩm đầy đủ thông tin kèm số lượng lỗi từ CSDL. */
     public SanPham(String maSP, String tenSP, DanhMucSP danhMuc,
                    ThuongHieu thuongHieu, String thongSoKyThuat,
                    double giaNiemYet, String model, String donViTinh,
                    String moTaSP, TinhTrangSP tinhTrang, int soLuongTon,
                    int soLuongLoi, int soLuongTonToiThieu, String hinhAnh) {
         this(maSP, tenSP, danhMuc, thuongHieu, thongSoKyThuat,
-             giaNiemYet, model, donViTinh, moTaSP, tinhTrang,
-             soLuongTon, soLuongTonToiThieu, hinhAnh);
+                giaNiemYet, model, donViTinh, moTaSP, tinhTrang,
+                soLuongTon, soLuongTonToiThieu, hinhAnh);
         setSoLuongLoi(soLuongLoi);
     }
 
-    /** Ban sao tach biet, khong tu them vao danh sach san pham cua ThuongHieu. */
-    public SanPham(SanPham other) {
-        if (other == null) {
+    /** Sao chép thông tin sản phẩm thành bản sao độc lập. */
+    public SanPham(SanPham goc) {
+        if (goc == null) {
             throw new IllegalArgumentException("Sản phẩm sao chép không được null.");
         }
-        this.maSP = other.maSP;
-        this.tenSP = other.tenSP;
-        this.danhMuc = other.danhMuc;
-        this.thuongHieu = other.thuongHieu;
-        this.thongSoKyThuat = other.thongSoKyThuat;
-        this.giaNiemYet = other.giaNiemYet;
-        this.model = other.model;
-        this.donViTinh = other.donViTinh;
-        this.moTaSP = other.moTaSP;
-        this.tinhTrang = other.tinhTrang;
-        this.soLuongTon = other.soLuongTon;
-        this.soLuongLoi = other.soLuongLoi;
-        this.soLuongTonToiThieu = other.soLuongTonToiThieu;
-        this.hinhAnh = other.hinhAnh;
-        this.khuyenMais.addAll(other.khuyenMais);
+        this.maSP = goc.maSP;
+        this.tenSP = goc.tenSP;
+        this.danhMuc = goc.danhMuc;
+        this.thuongHieu = goc.thuongHieu;
+        this.thongSoKyThuat = goc.thongSoKyThuat;
+        this.giaNiemYet = goc.giaNiemYet;
+        this.model = goc.model;
+        this.donViTinh = goc.donViTinh;
+        this.moTaSP = goc.moTaSP;
+        this.tinhTrang = goc.tinhTrang;
+        this.soLuongTon = goc.soLuongTon;
+        this.soLuongLoi = goc.soLuongLoi;
+        this.soLuongTonToiThieu = goc.soLuongTonToiThieu;
+        this.hinhAnh = goc.hinhAnh;
+        this.khuyenMais.addAll(goc.khuyenMais);
     }
 
     public String getMaSP() {
@@ -218,36 +219,6 @@ public class SanPham {
         this.soLuongLoi = soLuongLoi;
     }
 
-    /** So co the ban = soLuongTon - soLuongLoi, theo Bang 4.3. */
-    public int getSoLuongCoTheBan() {
-        return soLuongTon - soLuongLoi;
-    }
-
-    /** Kiem tra ton co the ban, khong thay the kiem tra giao dich trong BUS/DAO. */
-    public boolean kiemTraCoTheBan(int soLuongCan) {
-        return soLuongCan > 0 && tinhTrang == TinhTrangSP.DangBan
-                && getSoLuongCoTheBan() >= soLuongCan;
-    }
-
-
-    /** Khong tu dong mo ban neu quan ly da chuyen sang NgungBan. */
-    public void capNhatTinhTrang() {
-        if (tinhTrang == TinhTrangSP.NgungBan) {
-            return;
-        }
-        tinhTrang = (getSoLuongCoTheBan() == 0)
-                ? TinhTrangSP.HetHang : TinhTrangSP.DangBan;
-    }
-
-    public void capNhatSoLuongLoi(int delta) {
-        long slMoi = (long) soLuongLoi + delta;
-        if (slMoi < 0 || slMoi > soLuongTon) {
-            throw new IllegalArgumentException("Cập nhật số lượng lỗi không hợp lệ.");
-        }
-        setSoLuongLoi((int) slMoi);
-        capNhatTinhTrang();
-    }
-
     public int getSoLuongTonToiThieu() {
         return soLuongTonToiThieu;
     }
@@ -267,7 +238,66 @@ public class SanPham {
         this.hinhAnh = hinhAnh;
     }
 
-    // Quan he giua san pham va cac chuong trinh khuyen mai.
+    /** Tính số lượng sẵn sàng bán (tồn kho trừ hàng lỗi). */
+    public int getSoLuongCoTheBan() {
+        return soLuongTon - soLuongLoi;
+    }
+
+    /** Kiểm tra sản phẩm còn bán được ít nhất 1 đơn vị hay không. */
+    public boolean kiemTraCoTheBan() {
+        return tinhTrang == TinhTrangSP.DangBan && getSoLuongCoTheBan() > 0;
+    }
+
+    /** Kiểm tra sản phẩm đủ số lượng cần bán hay không. */
+    public boolean kiemTraDuSoLuongBan(int soLuongCan) {
+        return soLuongCan > 0 && tinhTrang == TinhTrangSP.DangBan && getSoLuongCoTheBan() >= soLuongCan;
+    }
+
+    /** Kiểm tra tồn kho đủ bán cho số lượng yêu cầu. */
+    public boolean kiemTraCoTheBan(int soLuongCan) {
+        return kiemTraDuSoLuongBan(soLuongCan);
+    }
+
+    /** Tự động cập nhật Đang bán / Hết hàng theo tồn sẵn bán (giữ nguyên nếu Ngừng bán). */
+    public void capNhatTinhTrang() {
+        if (tinhTrang == TinhTrangSP.NgungBan) {
+            return;
+        }
+        tinhTrang = (getSoLuongCoTheBan() == 0) ? TinhTrangSP.HetHang : TinhTrangSP.DangBan;
+    }
+
+    /** Điều chỉnh số lượng tồn kho theo delta và đồng bộ tình trạng. */
+    public void capNhatSoLuong(int delta) {
+        long slMoi = (long) soLuongTon + delta;
+        if (slMoi < 0 || slMoi > Integer.MAX_VALUE || slMoi < soLuongLoi) {
+            throw new IllegalArgumentException("Cập nhật số lượng tồn không hợp lệ.");
+        }
+        setSoLuongTon((int) slMoi);
+        capNhatTinhTrang();
+    }
+
+    /** Điều chỉnh số lượng hàng lỗi theo delta và đồng bộ tình trạng. */
+    public void capNhatSoLuongLoi(int delta) {
+        long slMoi = (long) soLuongLoi + delta;
+        if (slMoi < 0 || slMoi > soLuongTon) {
+            throw new IllegalArgumentException("Cập nhật số lượng lỗi không hợp lệ.");
+        }
+        setSoLuongLoi((int) slMoi);
+        capNhatTinhTrang();
+    }
+
+    /** Trả về ngưỡng cảnh báo tồn tối thiểu (mặc định 5 nếu chưa cài đặt). */
+    public int layNguongCanhBao() {
+        return soLuongTonToiThieu > 0 ? soLuongTonToiThieu : 5;
+    }
+
+    /** Kiểm tra sản phẩm đang bán có sắp chạm ngưỡng hết hàng hay không. */
+    public boolean dangSapHetHang() {
+        return tinhTrang == TinhTrangSP.DangBan
+                && getSoLuongCoTheBan() > 0
+                && getSoLuongCoTheBan() <= layNguongCanhBao();
+    }
+
     public void themKhuyenMai(KhuyenMai khuyenMai) {
         if (khuyenMai == null) {
             throw new IllegalArgumentException("Khuyến mãi không được null.");
@@ -285,21 +315,21 @@ public class SanPham {
         return new ArrayList<>(khuyenMais);
     }
 
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof SanPham other)) return false;
+        return Objects.equals(maSP, other.maSP);
+    }
 
-    public void capNhatSoLuong(int thayDoi) {
-        long slMoi = (long) soLuongTon + thayDoi;
-        if (slMoi < 0 || slMoi > Integer.MAX_VALUE || slMoi < soLuongLoi) {
-            throw new IllegalArgumentException("Cập nhật số lượng tồn không hợp lệ.");
-        }
-        setSoLuongTon((int) slMoi);
-        capNhatTinhTrang();
+    @Override
+    public int hashCode() {
+        return Objects.hash(maSP);
     }
 
     @Override
     public String toString() {
-        return "SanPham{" + "maSP='" + maSP + '\''
-                + ", tenSP='" + tenSP + '\''
-                + ", giaNiemYet=" + giaNiemYet
-                + ", tinhTrang=" + tinhTrang + '}';
+        return "SanPham{maSP='" + maSP + "', tenSP='" + tenSP
+                + "', giaNiemYet=" + giaNiemYet + ", tinhTrang=" + tinhTrang + "}";
     }
 }

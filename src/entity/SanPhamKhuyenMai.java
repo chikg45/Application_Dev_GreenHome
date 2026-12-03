@@ -1,36 +1,41 @@
 package entity;
 
-public class SanPhamKhuyenMai {
+import java.util.Objects;
 
+/**
+ * Thực thể liên kết Sản phẩm và Khuyến mãi (Bảng dbo.SanPhamKhuyenMai).
+ */
+public class SanPhamKhuyenMai {
     private SanPham sanPham;
     private KhuyenMai khuyenMai;
 
-    // Constructor không tham số
+    /** Khởi tạo liên kết rỗng. */
     public SanPhamKhuyenMai() {
     }
 
-    // Constructor đầy đủ
-    public SanPhamKhuyenMai(
-            SanPham sanPham,
-            KhuyenMai khuyenMai) {
-
+    /** Khởi tạo liên kết đầy đủ sản phẩm và khuyến mãi. */
+    public SanPhamKhuyenMai(SanPham sanPham, KhuyenMai khuyenMai) {
         setSanPham(sanPham);
         setKhuyenMai(khuyenMai);
     }
 
-    // Getter và Setter
+    /** Sao chép liên kết sản phẩm - khuyến mãi. */
+    public SanPhamKhuyenMai(SanPhamKhuyenMai goc) {
+        if (goc == null) {
+            throw new IllegalArgumentException("Liên kết sản phẩm khuyến mãi không được null.");
+        }
+        this.sanPham = goc.sanPham;
+        this.khuyenMai = goc.khuyenMai;
+    }
+
     public SanPham getSanPham() {
         return sanPham;
     }
 
     public void setSanPham(SanPham sanPham) {
-
         if (sanPham == null) {
-            throw new IllegalArgumentException(
-                "San pham khong duoc null"
-            );
+            throw new IllegalArgumentException("Sản phẩm không được null.");
         }
-
         this.sanPham = sanPham;
     }
 
@@ -39,35 +44,35 @@ public class SanPhamKhuyenMai {
     }
 
     public void setKhuyenMai(KhuyenMai khuyenMai) {
-
         if (khuyenMai == null) {
-            throw new IllegalArgumentException(
-                "Khuyen mai khong duoc null"
-            );
+            throw new IllegalArgumentException("Khuyến mãi không được null.");
         }
-
         this.khuyenMai = khuyenMai;
     }
 
-    // Lấy mã sản phẩm
     public String getMaSP() {
-        return sanPham == null
-                ? null
-                : sanPham.getMaSP();
+        return sanPham == null ? null : sanPham.getMaSP();
     }
 
-    // Lấy mã khuyến mãi
     public String getMaKM() {
-        return khuyenMai == null
-                ? null
-                : khuyenMai.getMaKM();
+        return khuyenMai == null ? null : khuyenMai.getMaKM();
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof SanPhamKhuyenMai other)) return false;
+        return Objects.equals(getMaSP(), other.getMaSP())
+                && Objects.equals(getMaKM(), other.getMaKM());
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(getMaSP(), getMaKM());
     }
 
     @Override
     public String toString() {
-        return "SanPhamKhuyenMai{" +
-                "maSP='" + getMaSP() + '\'' +
-                ", maKM='" + getMaKM() + '\'' +
-                '}';
+        return "SanPhamKhuyenMai{maSP='" + getMaSP() + "', maKM='" + getMaKM() + "'}";
     }
 }

@@ -2,35 +2,23 @@ package entity;
 
 import java.util.Objects;
 
+/**
+ * Thực thể Chi tiết đơn hàng (Bảng dbo.ChiTietDonHang).
+ */
 public class ChiTietDonHang {
-
-    // ==================== THUỘC TÍNH ====================
-
     private int soLuong;
     private double donGia;
     private String serialIMEI;
-
-    // Quan hệ với SanPham (1)
     private SanPham sanPham;
-
-    // Quan hệ Composition với DonHang (1)
     private DonHang donHang;
 
-
-    // ==================== CONSTRUCTOR ====================
-
-    // Constructor không tham số
+    /** Khởi tạo chi tiết đơn hàng rỗng. */
     public ChiTietDonHang() {
     }
 
-    // Constructor đầy đủ
-    public ChiTietDonHang(
-            int soLuong,
-            double donGia,
-            String serialIMEI,
-            SanPham sanPham,
-            DonHang donHang) {
-
+    /** Khởi tạo chi tiết đơn hàng đầy đủ thông tin. */
+    public ChiTietDonHang(int soLuong, double donGia, String serialIMEI,
+                          SanPham sanPham, DonHang donHang) {
         setSoLuong(soLuong);
         setDonGia(donGia);
         setSerialIMEI(serialIMEI);
@@ -38,21 +26,26 @@ public class ChiTietDonHang {
         setDonHang(donHang);
     }
 
-
-    // ==================== GETTER / SETTER ====================
+    /** Sao chép chi tiết đơn hàng. */
+    public ChiTietDonHang(ChiTietDonHang goc) {
+        if (goc == null) {
+            throw new IllegalArgumentException("Chi tiết đơn hàng sao chép không được null.");
+        }
+        this.soLuong = goc.soLuong;
+        this.donGia = goc.donGia;
+        this.serialIMEI = goc.serialIMEI;
+        this.sanPham = goc.sanPham;
+        this.donHang = goc.donHang;
+    }
 
     public int getSoLuong() {
         return soLuong;
     }
 
     public void setSoLuong(int soLuong) {
-
         if (soLuong <= 0) {
-            throw new IllegalArgumentException(
-                "Số lượng phải lớn hơn 0"
-            );
+            throw new IllegalArgumentException("Số lượng phải lớn hơn 0.");
         }
-
         this.soLuong = soLuong;
     }
 
@@ -61,13 +54,9 @@ public class ChiTietDonHang {
     }
 
     public void setDonGia(double donGia) {
-
         if (!Double.isFinite(donGia) || donGia <= 0) {
-            throw new IllegalArgumentException(
-                "Đơn giá phải lớn hơn 0 và hữu hạn"
-            );
+            throw new IllegalArgumentException("Đơn giá phải lớn hơn 0 và hữu hạn.");
         }
-
         this.donGia = donGia;
     }
 
@@ -79,32 +68,22 @@ public class ChiTietDonHang {
         this.serialIMEI = serialIMEI;
     }
 
-
-    // ==================== QUAN HỆ VỚI SANPHAM ====================
-
     public SanPham getSanPham() {
         return sanPham;
     }
 
     public void setSanPham(SanPham sanPham) {
-
-        this.sanPham = Objects.requireNonNull(
-            sanPham,
-            "Sản phẩm không được null"
-        );
+        this.sanPham = Objects.requireNonNull(sanPham, "Sản phẩm không được null.");
     }
-
-
-    // ==================== QUAN HỆ VỚI DONHANG ====================
 
     public DonHang getDonHang() {
         return donHang;
     }
 
     public void setDonHang(DonHang donHang) {
-        Objects.requireNonNull(donHang, "DonHang khong duoc null");
+        Objects.requireNonNull(donHang, "Đơn hàng không được null.");
         if (this.donHang != null && this.donHang != donHang) {
-            throw new IllegalStateException("Chi tiet da thuoc DonHang khac");
+            throw new IllegalStateException("Chi tiết đã thuộc đơn hàng khác.");
         }
         this.donHang = donHang;
         if (!donHang.getDanhSachChiTietDonHang().contains(this)) {
@@ -112,55 +91,25 @@ public class ChiTietDonHang {
         }
     }
 
-    // Chi duoc goi tu DonHang khi xoa chi tiet khoi danh sach
     void ganDonHangNoiBo(DonHang donHang) {
         this.donHang = donHang;
     }
 
-
-    // ==================== PHƯƠNG THỨC NGHIỆP VỤ ====================
-
-    /**
-     * Cập nhật số lượng sản phẩm đặt hàng.
-     *
-     * @param slMoi Số lượng mới
-     */
+    /** Cập nhật số lượng sản phẩm đặt hàng. */
     public void capNhatSoLuong(int slMoi) {
-
-        if (slMoi <= 0) {
-            throw new IllegalArgumentException(
-                "Số lượng mới phải lớn hơn 0"
-            );
-        }
-
-        this.soLuong = slMoi;
+        setSoLuong(slMoi);
     }
 
-
-
-    /** Thanh tien don hang = so luong * don gia tai thoi diem dat. */
+    /** Tính thành tiền chi tiết đơn hàng (số lượng * đơn giá). */
     public double getThanhTienDonHang() {
         return soLuong * donGia;
     }
 
-    // ==================== TOSTRING ====================
-
     @Override
     public String toString() {
-        return "ChiTietDonHang{" +
-                "maDH='" + (
-                    donHang != null
-                        ? donHang.getMaDH()
-                        : null
-                ) + '\'' +
-                ", maSP='" + (
-                    sanPham != null
-                        ? sanPham.getMaSP()
-                        : null
-                ) + '\'' +
-                ", soLuong=" + soLuong +
-                ", donGia=" + donGia +
-                ", serialIMEI='" + serialIMEI + '\'' +
-                '}';
+        return "ChiTietDonHang{maDH='" + (donHang != null ? donHang.getMaDH() : null)
+                + "', maSP='" + (sanPham != null ? sanPham.getMaSP() : null)
+                + "', soLuong=" + soLuong + ", donGia=" + donGia
+                + ", serialIMEI='" + serialIMEI + "'}";
     }
 }
