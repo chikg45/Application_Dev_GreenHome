@@ -26,8 +26,6 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
 import javax.swing.border.EmptyBorder;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import ui.theme.UiTheme;
@@ -109,8 +107,12 @@ public class NhanVienPanel extends JPanel implements HoTroPhimTat {
         JPanel pnlTrang = new JPanel(new BorderLayout(0, 16));
         pnlTrang.setBorder(new EmptyBorder(24, 28, 24, 28));
         pnlTrang.setBackground(UiTheme.BG_APP);
+        pnlTrang.add(taoPhanDauTrang(), BorderLayout.NORTH);
+        pnlTrang.add(taoKhungDanhSach(), BorderLayout.CENTER);
         add(pnlTrang, BorderLayout.CENTER);
+    }
 
+    private JPanel taoPhanDauTrang() {
         JPanel pnlTren = new JPanel(new BorderLayout(0, 16));
         pnlTren.setOpaque(false);
 
@@ -143,8 +145,10 @@ public class NhanVienPanel extends JPanel implements HoTroPhimTat {
         pnlThongKe.add(UiTheme.taoTheKpi("Tài khoản hoạt động", lblTaiKhoan, "Được phép đăng nhập", UiTheme.BRAND_EMERALD));
         pnlThongKe.add(UiTheme.taoTheKpi("Đã nghỉ / Khóa", lblNgung, "Nhân viên nghỉ hoặc bị khóa", UiTheme.WARN_AMBER));
         pnlTren.add(pnlThongKe, BorderLayout.CENTER);
-        pnlTrang.add(pnlTren, BorderLayout.NORTH);
+        return pnlTren;
+    }
 
+    private JPanel taoKhungDanhSach() {
         UiTheme.RoundedPanel pnlDanhSach = new UiTheme.RoundedPanel(UiTheme.BG_SURFACE, UiTheme.BORDER, 12);
         pnlDanhSach.setLayout(new BorderLayout(0, 12));
         pnlDanhSach.setBorder(new EmptyBorder(16, 16, 12, 16));
@@ -172,15 +176,11 @@ public class NhanVienPanel extends JPanel implements HoTroPhimTat {
         pnlDuoi.setOpaque(false);
         pnlDuoi.add(lblSoDong);
         pnlDanhSach.add(pnlDuoi, BorderLayout.SOUTH);
-        pnlTrang.add(pnlDanhSach, BorderLayout.CENTER);
 
-        txtTimKiem.getDocument().addDocumentListener(new DocumentListener() {
-            @Override public void insertUpdate(DocumentEvent e) { locVaHienThi(); }
-            @Override public void removeUpdate(DocumentEvent e) { locVaHienThi(); }
-            @Override public void changedUpdate(DocumentEvent e) { locVaHienThi(); }
-        });
+        UiTheme.khiThayDoiText(txtTimKiem, this::locVaHienThi);
         cmbVaiTro.addActionListener(e -> locVaHienThi());
         cmbTrangThai.addActionListener(e -> locVaHienThi());
+        return pnlDanhSach;
     }
 
     private void cauHinhBang() {

@@ -81,6 +81,19 @@ public class PnlKhachHangKhuyenMai extends JPanel {
         pnl.setLayout(new BoxLayout(pnl, BoxLayout.Y_AXIS));
         pnl.setBorder(new EmptyBorder(20, 22, 20, 22));
 
+        themKhuVucKhachHang(pnl);
+        pnl.add(Box.createVerticalStrut(22));
+        javax.swing.JSeparator sep = UiTheme.taoDuongKe();
+        sep.setAlignmentX(Component.LEFT_ALIGNMENT);
+        sep.setMaximumSize(new Dimension(Integer.MAX_VALUE, 1));
+        pnl.add(sep);
+        pnl.add(Box.createVerticalStrut(18));
+        themKhuVucKhuyenMaiVaDiem(pnl);
+        pnl.add(Box.createVerticalGlue());
+        return pnl;
+    }
+
+    private void themKhuVucKhachHang(JPanel pnl) {
         pnl.add(UiTheme.taoNhanTrai("1. Thông tin khách hàng (bỏ trống để chọn Khách vãng lai)",
                 16, Font.BOLD, UiTheme.TEXT_PRIMARY));
         pnl.add(Box.createVerticalStrut(10));
@@ -121,13 +134,9 @@ public class PnlKhachHangKhuyenMai extends JPanel {
         pnlHienKH.setMaximumSize(new Dimension(Integer.MAX_VALUE, 50));
         pnlHienKH.add(lblKhachDangChon, BorderLayout.CENTER);
         pnl.add(pnlHienKH);
-        pnl.add(Box.createVerticalStrut(22));
+    }
 
-        javax.swing.JSeparator sep = UiTheme.taoDuongKe();
-        sep.setAlignmentX(Component.LEFT_ALIGNMENT);
-        sep.setMaximumSize(new Dimension(Integer.MAX_VALUE, 1));
-        pnl.add(sep);
-        pnl.add(Box.createVerticalStrut(18));
+    private void themKhuVucKhuyenMaiVaDiem(JPanel pnl) {
         pnl.add(UiTheme.taoNhanTrai("2. Mã khuyến mãi & Điểm tích lũy", 16, Font.BOLD, UiTheme.TEXT_PRIMARY));
         pnl.add(Box.createVerticalStrut(10));
 
@@ -153,8 +162,6 @@ public class PnlKhachHangKhuyenMai extends JPanel {
             tinhLaiTomTat();
         });
         pnl.add(chkDungDiem);
-        pnl.add(Box.createVerticalGlue());
-        return pnl;
     }
 
     private JPanel taoTheTomTatDon() {

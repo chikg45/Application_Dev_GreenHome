@@ -98,7 +98,21 @@ public class LichLamViecPanel extends JPanel implements HoTroPhimTat {
     private void taoGiaoDien() {
         JPanel pnlDau = new JPanel(new BorderLayout(0, 12));
         pnlDau.setOpaque(false);
+        pnlDau.add(taoPhanTieuDe(), BorderLayout.NORTH);
+        pnlDau.add(taoThanhDieuHuongTuan(), BorderLayout.SOUTH);
+        add(pnlDau, BorderLayout.NORTH);
 
+        UiTheme.RoundedPanel pnlKhungLich = new UiTheme.RoundedPanel(UiTheme.BG_SURFACE, UiTheme.BORDER, 12);
+        pnlKhungLich.setLayout(new BorderLayout());
+        pnlKhungLich.setBorder(new EmptyBorder(14, 14, 14, 14));
+        pnlLuoiLich.setBackground(UiTheme.BG_SURFACE);
+        JScrollPane scr = UiTheme.bocScrollPane(pnlLuoiLich);
+        scr.getVerticalScrollBar().setUnitIncrement(16);
+        pnlKhungLich.add(scr, BorderLayout.CENTER);
+        add(pnlKhungLich, BorderLayout.CENTER);
+    }
+
+    private JPanel taoPhanTieuDe() {
         JPanel pnlTieuDe = new JPanel(new BorderLayout());
         pnlTieuDe.setOpaque(false);
         JPanel pnlChu = new JPanel();
@@ -125,8 +139,10 @@ public class LichLamViecPanel extends JPanel implements HoTroPhimTat {
         btnLamMoi.addActionListener(e -> lamMoiTuCSDL());
         pnlNut.add(btnLamMoi);
         pnlTieuDe.add(pnlNut, BorderLayout.EAST);
-        pnlDau.add(pnlTieuDe, BorderLayout.NORTH);
+        return pnlTieuDe;
+    }
 
+    private JPanel taoThanhDieuHuongTuan() {
         UiTheme.RoundedPanel pnlTuan = new UiTheme.RoundedPanel(UiTheme.BG_SURFACE, UiTheme.BORDER, 10);
         pnlTuan.setLayout(new BorderLayout(12, 0));
         pnlTuan.setBorder(new EmptyBorder(8, 12, 8, 14));
@@ -148,18 +164,7 @@ public class LichLamViecPanel extends JPanel implements HoTroPhimTat {
         pnlDieuHuongTuan.add(lblKhoangTuan);
         pnlTuan.add(pnlDieuHuongTuan, BorderLayout.WEST);
         pnlTuan.add(lblTongCaTuan, BorderLayout.EAST);
-        pnlDau.add(pnlTuan, BorderLayout.SOUTH);
-
-        add(pnlDau, BorderLayout.NORTH);
-
-        UiTheme.RoundedPanel pnlKhungLich = new UiTheme.RoundedPanel(UiTheme.BG_SURFACE, UiTheme.BORDER, 12);
-        pnlKhungLich.setLayout(new BorderLayout());
-        pnlKhungLich.setBorder(new EmptyBorder(14, 14, 14, 14));
-        pnlLuoiLich.setBackground(UiTheme.BG_SURFACE);
-        JScrollPane scr = UiTheme.bocScrollPane(pnlLuoiLich);
-        scr.getVerticalScrollBar().setUnitIncrement(16);
-        pnlKhungLich.add(scr, BorderLayout.CENTER);
-        add(pnlKhungLich, BorderLayout.CENTER);
+        return pnlTuan;
     }
 
     /** Tai lai lich lam viec tuan hien tai tu SQL Server va ve lai luoi Calendar Grid. */

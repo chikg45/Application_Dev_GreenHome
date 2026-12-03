@@ -128,7 +128,7 @@ public class KhachHangDAO {
                 conn.commit();
                 return kh;
             } catch (SQLException | RuntimeException ex) {
-                conn.rollback();
+                ConnectDB.rollbackAnToan(conn);
                 if (ex instanceof SQLException sqlEx) {
                     throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(sqlEx), sqlEx);
                 }
@@ -161,7 +161,7 @@ public class KhachHangDAO {
                 conn.commit();
                 return soDong == 1;
             } catch (SQLException | RuntimeException ex) {
-                conn.rollback();
+                ConnectDB.rollbackAnToan(conn);
                 if (ex instanceof SQLException sqlEx) {
                     throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(sqlEx), sqlEx);
                 }

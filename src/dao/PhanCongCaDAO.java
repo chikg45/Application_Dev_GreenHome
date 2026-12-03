@@ -90,7 +90,7 @@ public class PhanCongCaDAO {
                 conn.commit();
                 return maMoi;
             } catch (SQLException | RuntimeException ex) {
-                conn.rollback();
+                ConnectDB.rollbackAnToan(conn);
                 if (ex instanceof SQLException sqlEx) {
                     throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(sqlEx), sqlEx);
                 }

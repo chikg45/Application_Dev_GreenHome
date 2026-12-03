@@ -83,6 +83,11 @@ public class DoiTraPanel extends JPanel implements HoTroPhimTat {
     }
 
     private void taoGiaoDien() {
+        add(taoPhanDauTrang(), BorderLayout.NORTH);
+        add(taoKhungBang(), BorderLayout.CENTER);
+    }
+
+    private JPanel taoPhanDauTrang() {
         JPanel pnlDau = new JPanel(new BorderLayout(0, 12));
         pnlDau.setOpaque(false);
 
@@ -140,8 +145,10 @@ public class DoiTraPanel extends JPanel implements HoTroPhimTat {
         pnlGiuaDau.add(Box.createVerticalStrut(10));
         pnlGiuaDau.add(pnlKpi);
         pnlDau.add(pnlGiuaDau, BorderLayout.CENTER);
-        add(pnlDau, BorderLayout.NORTH);
+        return pnlDau;
+    }
 
+    private JPanel taoKhungBang() {
         UiTheme.RoundedPanel pnlBang = new UiTheme.RoundedPanel(UiTheme.BG_SURFACE, UiTheme.BORDER, 12);
         pnlBang.setLayout(new BorderLayout(0, 12));
         pnlBang.setBorder(new EmptyBorder(14, 16, 14, 16));
@@ -160,7 +167,7 @@ public class DoiTraPanel extends JPanel implements HoTroPhimTat {
 
         cauHinhBang();
         pnlBang.add(UiTheme.bocScrollPane(tblPhieu), BorderLayout.CENTER);
-        add(pnlBang, BorderLayout.CENTER);
+        return pnlBang;
     }
 
     private JPanel taoBuocCard(String tieuDe, String moTa) {

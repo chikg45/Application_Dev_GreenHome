@@ -22,8 +22,6 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableModel;
 import ui.theme.UiTheme;
 import util.HoTroPhimTat;
@@ -78,6 +76,11 @@ public class KhachHangPanel extends JPanel implements HoTroPhimTat {
     }
 
     private void taoGiaoDien() {
+        add(taoPhanDauTrang(), BorderLayout.NORTH);
+        add(taoKhungBang(), BorderLayout.CENTER);
+    }
+
+    private JPanel taoPhanDauTrang() {
         JPanel pnlDau = new JPanel(new BorderLayout(0, 14));
         pnlDau.setOpaque(false);
 
@@ -101,18 +104,7 @@ public class KhachHangPanel extends JPanel implements HoTroPhimTat {
 
         btnThem.addActionListener(e -> moHopThoaiKhach(null));
         btnXem.addActionListener(e -> moLichSuKhach());
-        btnSua.addActionListener(e -> {
-            KhachHangThongKeDTO chon = layDongDangChon();
-            if (chon == null) {
-                UiTheme.hienThiThongBao(this, "Vui lòng chọn một khách hàng trên bảng để sửa.");
-                return;
-            }
-            if (chon.getKhachHang().laKhachVangLai()) {
-                UiTheme.hienThiCanhBao(this, "Không được sửa hoặc xóa hồ sơ Khách vãng lai.");
-                return;
-            }
-            moHopThoaiKhach(chon.getKhachHang());
-        });
+        btnSua.addActionListener(e -> suaKhachDangChon());
         btnLamMoi.addActionListener(e -> lamMoiTuCSDL());
 
         pnlNut.add(btnThem);
@@ -129,8 +121,23 @@ public class KhachHangPanel extends JPanel implements HoTroPhimTat {
         pnlKpi.add(UiTheme.taoTheKpi("Khách có điểm tích lũy", lblKhachCoDiem, "Số dư điểm > 0", UiTheme.BRAND_EMERALD));
         pnlKpi.add(UiTheme.taoTheKpi("Tổng chi tiêu thành viên", lblTongChiTieu, "Tổng doanh số tích lũy", UiTheme.ACCENT_BLUE));
         pnlDau.add(pnlKpi, BorderLayout.CENTER);
-        add(pnlDau, BorderLayout.NORTH);
+        return pnlDau;
+    }
 
+    private void suaKhachDangChon() {
+        KhachHangThongKeDTO chon = layDongDangChon();
+        if (chon == null) {
+            UiTheme.hienThiThongBao(this, "Vui lòng chọn một khách hàng trên bảng để sửa.");
+            return;
+        }
+        if (chon.getKhachHang().laKhachVangLai()) {
+            UiTheme.hienThiCanhBao(this, "Không được sửa hoặc xóa hồ sơ Khách vãng lai.");
+            return;
+        }
+        moHopThoaiKhach(chon.getKhachHang());
+    }
+
+    private JPanel taoKhungBang() {
         UiTheme.RoundedPanel pnlBang = new UiTheme.RoundedPanel(UiTheme.BG_SURFACE, UiTheme.BORDER, 12);
         pnlBang.setLayout(new BorderLayout(0, 12));
         pnlBang.setBorder(new EmptyBorder(16, 16, 16, 16));
@@ -145,18 +152,14 @@ public class KhachHangPanel extends JPanel implements HoTroPhimTat {
                 tblKhachHang.setRowSelectionInterval(0, 0);
             }
         });
-        txtTimKiem.getDocument().addDocumentListener(new DocumentListener() {
-            @Override public void insertUpdate(DocumentEvent e) { locBang(); }
-            @Override public void removeUpdate(DocumentEvent e) { locBang(); }
-            @Override public void changedUpdate(DocumentEvent e) { locBang(); }
-        });
+        UiTheme.khiThayDoiText(txtTimKiem, this::locBang);
         pnlTim.add(UiTheme.taoNhan("Tìm kiếm:", 13, Font.BOLD, UiTheme.TEXT_MUTED), BorderLayout.WEST);
         pnlTim.add(txtTimKiem, BorderLayout.CENTER);
         pnlBang.add(pnlTim, BorderLayout.NORTH);
 
         UiTheme.dinhDangBang(tblKhachHang);
         pnlBang.add(UiTheme.bocScrollPane(tblKhachHang), BorderLayout.CENTER);
-        add(pnlBang, BorderLayout.CENTER);
+        return pnlBang;
     }
 
     /** Tai lai danh sach khach hang tu SQL Server qua KhachHangBUS. */
