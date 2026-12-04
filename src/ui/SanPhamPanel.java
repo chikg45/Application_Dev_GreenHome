@@ -21,11 +21,15 @@ import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
+import javax.swing.JMenu;
+import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.border.EmptyBorder;
+import javax.swing.border.LineBorder;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import ui.theme.UiTheme;
@@ -63,8 +67,7 @@ public class SanPhamPanel extends JPanel implements HoTroPhimTat {
     private final JButton btnXoa = UiTheme.taoNutNguyHiem("Xóa");
     private final JButton btnDoiTrangThai = UiTheme.taoNutPhu("Ngừng / Mở bán");
     private final JButton btnLamMoi = UiTheme.taoNutPhu("Làm mới");
-    private final JButton btnTaiMauExcel = UiTheme.taoNutPhu("Tải mẫu Excel");
-    private final JButton btnNhapExcel = UiTheme.taoNutChinh("Nhập Excel");
+    private final JButton btnExcelMenu = UiTheme.taoNutPhu("Nhập Excel ▾");
 
     private final DefaultTableModel mdlSanPham = UiTheme.taoModelBang(
             "Mã SP", "Tên sản phẩm", "Danh mục", "Thương hiệu", "Giá niêm yết",
@@ -87,8 +90,7 @@ public class SanPhamPanel extends JPanel implements HoTroPhimTat {
             btnSua.setVisible(false);
             btnXoa.setVisible(false);
             btnDoiTrangThai.setVisible(false);
-            btnTaiMauExcel.setVisible(false);
-            btnNhapExcel.setVisible(false);
+            btnExcelMenu.setVisible(false);
         }
         taiDuLieu();
     }
@@ -141,11 +143,9 @@ public class SanPhamPanel extends JPanel implements HoTroPhimTat {
         btnThem.setToolTipText("Thêm sản phẩm mới (Ctrl + N)");
         btnLamMoi.setToolTipText("Làm mới dữ liệu (F5)");
         btnXoa.setToolTipText("Xóa sản phẩm đang chọn (Delete)");
-        btnTaiMauExcel.setToolTipText("Tải file Excel .xlsx mẫu để nhập sản phẩm mới");
-        btnNhapExcel.setToolTipText("Nhập hàng loạt sản phẩm mới từ file .xlsx");
+        btnExcelMenu.setToolTipText("Nhập sản phẩm mới, cộng thêm tồn kho hoặc tải file Excel mẫu (.xlsx)");
         pnlNutTren.add(btnLamMoi);
-        pnlNutTren.add(btnTaiMauExcel);
-        pnlNutTren.add(btnNhapExcel);
+        pnlNutTren.add(btnExcelMenu);
         pnlNutTren.add(btnThem);
         pnlDau.add(pnlNutTren, BorderLayout.EAST);
 
@@ -265,12 +265,49 @@ public class SanPhamPanel extends JPanel implements HoTroPhimTat {
         });
         btnXoa.addActionListener(e -> xoaSanPham());
         btnDoiTrangThai.addActionListener(e -> doiTrangThaiSanPham());
-        btnTaiMauExcel.addActionListener(e -> {
-            if (duocPhepQuanLy()) SanPhamFormDialog.taiMauExcel(this, sanPhamBUS);
+        btnExcelMenu.addActionListener(e -> {
+            if (duocPhepQuanLy()) moMenuExcel();
         });
-        btnNhapExcel.addActionListener(e -> {
-            if (duocPhepQuanLy()) SanPhamFormDialog.nhapExcel(this, sanPhamBUS, this::taiDuLieu);
-        });
+    }
+
+    private void moMenuExcel() {
+        JPopupMenu popup = new JPopupMenu();
+        popup.setBackground(UiTheme.BG_SURFACE);
+        popup.setBorder(new LineBorder(UiTheme.BORDER_INPUT, 1, true));
+
+        JMenuItem miNhapMoi = taoMucMenu("Nhập sản phẩm mới (.xlsx)");
+        miNhapMoi.addActionListener(e -> SanPhamFormDialog.nhapExcel(this, sanPhamBUS, this::taiDuLieu));
+
+        JMenuItem miCongTon = taoMucMenu("Cộng thêm tồn kho (.xlsx)");
+        miCongTon.addActionListener(e -> SanPhamFormDialog.congTonExcel(this, sanPhamBUS, this::taiDuLieu));
+
+        JMenu mnuTaiMau = new JMenu("Tải file Excel mẫu");
+        dinhDangMucMenu(mnuTaiMau);
+        JMenuItem miMauNhapMoi = taoMucMenu("Mẫu nhập sản phẩm mới (.xlsx)");
+        miMauNhapMoi.addActionListener(e -> SanPhamFormDialog.taiMauExcel(this, sanPhamBUS));
+        JMenuItem miMauCongTon = taoMucMenu("Mẫu cộng thêm tồn kho (.xlsx)");
+        miMauCongTon.addActionListener(e -> SanPhamFormDialog.taiMauExcelCongTon(this, sanPhamBUS));
+        mnuTaiMau.add(miMauNhapMoi);
+        mnuTaiMau.add(miMauCongTon);
+
+        popup.add(miNhapMoi);
+        popup.add(miCongTon);
+        popup.addSeparator();
+        popup.add(mnuTaiMau);
+        popup.show(btnExcelMenu, 0, btnExcelMenu.getHeight() + 4);
+    }
+
+    private static JMenuItem taoMucMenu(String tieuDe) {
+        JMenuItem item = new JMenuItem(tieuDe);
+        dinhDangMucMenu(item);
+        return item;
+    }
+
+    private static void dinhDangMucMenu(JMenuItem item) {
+        item.setFont(UiTheme.font(13, Font.PLAIN));
+        item.setBackground(UiTheme.BG_SURFACE);
+        item.setForeground(UiTheme.TEXT_PRIMARY);
+        item.setBorder(new EmptyBorder(7, 14, 7, 14));
     }
 
     public void taiDuLieu() {

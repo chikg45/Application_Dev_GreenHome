@@ -172,6 +172,63 @@ public class SanPhamBUS {
         return sanPhamDAO.themHangLoat(danhSach);
     }
 
+    /** Đọc và kiểm tra trước file Excel cộng thêm tồn kho (chưa ghi CSDL). */
+    public List<SanPham> docExcelCongTon(Path file) {
+        List<ExcelXlsx.Dong> rows = ExcelXlsx.doc(file, "maSP", "soLuongNhap");
+        Map<String, SanPham> hienCo = new HashMap<>();
+        for (SanPham p : sanPhamDAO.layTatCa()) {
+            hienCo.put(p.getMaSP().toUpperCase(Locale.ROOT), p);
+        }
+
+        List<SanPham> result = new ArrayList<>();
+        Set<String> trongFile = new HashSet<>();
+        for (ExcelXlsx.Dong row : rows) {
+            try {
+                String ma = row.batBuoc("maSP").toUpperCase(Locale.ROOT);
+                SanPham spGoc = hienCo.get(ma);
+                if (spGoc == null) {
+                    throw new IllegalArgumentException("Mã sản phẩm " + ma + " chưa tồn tại trong SQL Server.");
+                }
+                if (!trongFile.add(ma)) {
+                    throw new IllegalArgumentException("Mã sản phẩm " + ma + " bị lặp trong Excel.");
+                }
+                row.batBuoc("soLuongNhap");
+                int soLuongNhap = ExcelXlsx.soNguyen(row, "soLuongNhap", 0);
+                if (soLuongNhap <= 0) {
+                    throw new IllegalArgumentException("'soLuongNhap' phải là số nguyên lớn hơn 0.");
+                }
+
+                SanPham banCapNhat = new SanPham(spGoc);
+                banCapNhat.capNhatSoLuong(soLuongNhap);
+                kiemTraDuLieu(banCapNhat);
+                result.add(banCapNhat);
+            } catch (RuntimeException ex) {
+                if (ex.getMessage() != null && ex.getMessage().startsWith("Dòng ")) {
+                    throw ex;
+                }
+                throw new IllegalArgumentException("Dòng " + row.soDong() + ": " + ex.getMessage(), ex);
+            }
+        }
+        return result;
+    }
+
+    /** Cộng thêm tồn kho hàng loạt từ danh sách đã đọc (1 transaction). */
+    public int congTonExcel(List<SanPham> danhSach) {
+        yeuCauQuanLy();
+        if (danhSach == null || danhSach.isEmpty()) {
+            throw new IllegalArgumentException("Không có sản phẩm để cập nhật tồn kho.");
+        }
+        Set<String> ma = new HashSet<>();
+        for (SanPham p : danhSach) {
+            kiemTraDuLieu(p);
+            if (!ma.add(p.getMaSP().toUpperCase(Locale.ROOT))) {
+                throw new IllegalArgumentException("Trùng mã sản phẩm trong file: " + p.getMaSP());
+            }
+            p.capNhatTinhTrang();
+        }
+        return sanPhamDAO.congTonHangLoat(danhSach);
+    }
+
     /** Xuất file Excel mẫu để nhập hàng loạt sản phẩm mới (.xlsx). */
     public void xuatExcelMauNhapMoi(Path file) {
         List<ThuongHieu> dsTH = thuongHieuDAO.layTatCa();
@@ -190,6 +247,28 @@ public class SanPhamBUS {
                         maTH2, "12490000", "20", "0", "5", "Cái", "RT38CB",
                         "Dung tích 380L, Digital Inverter", "Tủ lạnh tiết kiệm điện Green Home")
         );
+        ExcelXlsx.ghi(file, cot, dongMau);
+    }
+
+    /** Xuất file Excel mẫu để cộng thêm tồn kho hàng loạt (.xlsx). */
+    public void xuatExcelMauCongTon(Path file) {
+        List<SanPham> dsSP = sanPhamDAO.layTatCa();
+        List<String> cot = List.of("maSP", "tenSP", "tonHienTai", "soLuongNhap", "ghiChu");
+        List<List<String>> dongMau = new ArrayList<>();
+        int gioiHan = Math.min(dsSP.size(), 3);
+        for (int i = 0; i < gioiHan; i++) {
+            SanPham sp = dsSP.get(i);
+            dongMau.add(List.of(
+                    sp.getMaSP(),
+                    sp.getTenSP(),
+                    String.valueOf(sp.getSoLuongTon()),
+                    "10",
+                    "Nhập bổ sung lô hàng mới"));
+        }
+        if (dongMau.isEmpty()) {
+            dongMau.add(List.of("SP0001", "Sản phẩm mẫu 1", "5", "10", "Nhập bổ sung lô hàng mới"));
+            dongMau.add(List.of("SP0002", "Sản phẩm mẫu 2", "0", "15", "Nhập bổ sung lô hàng mới"));
+        }
         ExcelXlsx.ghi(file, cot, dongMau);
     }
 

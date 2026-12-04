@@ -265,6 +265,43 @@ public final class SanPhamFormDialog {
         }
     }
 
+    /** Chon file Excel va cong them ton kho hang loat vao CSDL. */
+    public static void congTonExcel(Component parent, SanPhamBUS sanPhamBUS, Runnable khiThanhCong) {
+        Path tep = chonFileExcel(parent);
+        if (tep == null) {
+            return;
+        }
+        try {
+            List<SanPham> ds = sanPhamBUS.docExcelCongTon(tep);
+            StringBuilder xemTruoc = new StringBuilder();
+            xemTruoc.append("File: ").append(tep.getFileName()).append("\n");
+            xemTruoc.append(ds.size()).append(" sản phẩm hợp lệ để cộng thêm tồn kho.\n\n");
+            int gioiHan = Math.min(ds.size(), 8);
+            for (int i = 0; i < gioiHan; i++) {
+                SanPham sp = ds.get(i);
+                xemTruoc.append(sp.getMaSP()).append(" - ").append(sp.getTenSP())
+                        .append(" | tồn sau nhập: ").append(sp.getSoLuongTon())
+                        .append(" (").append(sp.getTinhTrang()).append(")\n");
+            }
+            if (ds.size() > 8) {
+                xemTruoc.append("... và ").append(ds.size() - 8).append(" sản phẩm khác.\n");
+            }
+            xemTruoc.append("\nXác nhận cộng tồn kho cho tất cả vào CSDL?");
+            int xacNhan = JOptionPane.showConfirmDialog(parent, xemTruoc.toString(),
+                    "Xác nhận cộng tồn kho từ Excel", JOptionPane.YES_NO_OPTION);
+            if (xacNhan != JOptionPane.YES_OPTION) {
+                return;
+            }
+            int soDaCapNhat = sanPhamBUS.congTonExcel(ds);
+            UiTheme.hienThiThongBao(parent, "Đã cộng tồn kho cho " + soDaCapNhat + " sản phẩm trong SQL Server.");
+            if (khiThanhCong != null) {
+                khiThanhCong.run();
+            }
+        } catch (RuntimeException ex) {
+            UiTheme.hienThiLoi(parent, ex);
+        }
+    }
+
     /** Chon noi luu va xuat file Excel mau nhap san pham moi (.xlsx). */
     public static void taiMauExcel(Component parent, SanPhamBUS sanPhamBUS) {
         JFileChooser chooser = new JFileChooser();
@@ -281,6 +318,27 @@ public final class SanPhamFormDialog {
         try {
             sanPhamBUS.xuatExcelMauNhapMoi(tep);
             UiTheme.hienThiThongBao(parent, "Đã xuất file Excel mẫu thành công tại:\n" + tep.toAbsolutePath());
+        } catch (RuntimeException ex) {
+            UiTheme.hienThiLoi(parent, ex);
+        }
+    }
+
+    /** Chon noi luu va xuat file Excel mau cong them ton kho (.xlsx). */
+    public static void taiMauExcelCongTon(Component parent, SanPhamBUS sanPhamBUS) {
+        JFileChooser chooser = new JFileChooser();
+        chooser.setDialogTitle("Lưu file Excel mẫu cộng tồn kho (.xlsx)");
+        chooser.setSelectedFile(new java.io.File("Mau_Cong_Ton_SanPham_GreenHome.xlsx"));
+        chooser.setFileFilter(new FileNameExtensionFilter("Excel (*.xlsx)", "xlsx"));
+        if (chooser.showSaveDialog(parent) != JFileChooser.APPROVE_OPTION) {
+            return;
+        }
+        Path tep = chooser.getSelectedFile().toPath();
+        if (!tep.getFileName().toString().toLowerCase().endsWith(".xlsx")) {
+            tep = tep.resolveSibling(tep.getFileName() + ".xlsx");
+        }
+        try {
+            sanPhamBUS.xuatExcelMauCongTon(tep);
+            UiTheme.hienThiThongBao(parent, "Đã xuất file Excel mẫu cộng tồn thành công tại:\n" + tep.toAbsolutePath());
         } catch (RuntimeException ex) {
             UiTheme.hienThiLoi(parent, ex);
         }
