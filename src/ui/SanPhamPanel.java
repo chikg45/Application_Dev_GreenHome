@@ -35,6 +35,7 @@ import javax.swing.table.DefaultTableModel;
 import ui.theme.UiTheme;
 import util.HoTroPhimTat;
 import util.PhienDangNhap;
+import util.QuanLyHoanTac;
 
 /**
  * Giao dien quan ly san pham va thuong hieu (UC002 - Studio Light Mode).
@@ -100,6 +101,21 @@ public class SanPhamPanel extends JPanel implements HoTroPhimTat {
     @Override public void phimLamMoi() { taiDuLieu(); }
     @Override public void phimXoa() { if (laQuanLy && laySanPhamDangChon() != null) xoaSanPham(); }
 
+    @Override
+    public void phimHoanTac() {
+        if (!laQuanLy || !QuanLyHoanTac.getInstance().coTheHoanTac()) {
+            return;
+        }
+        try {
+            String moTa = QuanLyHoanTac.getInstance().hoanTac();
+            if (moTa != null) {
+                UiTheme.hienThiThongBao(this, "Đã hoàn tác: " + moTa);
+            }
+        } catch (RuntimeException ex) {
+            UiTheme.hienThiLoi(this, ex);
+        }
+    }
+
     private void taoGiaoDien() {
         add(taoPhanDauTrang(), BorderLayout.NORTH);
 
@@ -142,7 +158,9 @@ public class SanPhamPanel extends JPanel implements HoTroPhimTat {
         pnlNutTren.setOpaque(false);
         btnThem.setToolTipText("Thêm sản phẩm mới (Ctrl + N)");
         btnLamMoi.setToolTipText("Làm mới dữ liệu (F5)");
-        btnXoa.setToolTipText("Xóa sản phẩm đang chọn (Delete)");
+        btnSua.setToolTipText("Sửa thông tin sản phẩm đang chọn (Hoàn tác bằng Ctrl + Z)");
+        btnXoa.setToolTipText("Xóa sản phẩm đang chọn (Delete) · Hoàn tác bằng Ctrl + Z");
+        btnDoiTrangThai.setToolTipText("Ngừng bán hoặc mở bán lại sản phẩm (Hoàn tác bằng Ctrl + Z)");
         btnExcelMenu.setToolTipText("Nhập sản phẩm mới, cộng thêm tồn kho hoặc tải file Excel mẫu (.xlsx)");
         pnlNutTren.add(btnLamMoi);
         pnlNutTren.add(btnExcelMenu);
@@ -404,7 +422,19 @@ public class SanPhamPanel extends JPanel implements HoTroPhimTat {
     }
 
     private void moFormSanPham(SanPham spCu) {
-        if (duocPhepQuanLy()) SanPhamFormDialog.moForm(this, sanPhamBUS, spCu, dsThuongHieu, this::taiDuLieu);
+        if (!duocPhepQuanLy()) return;
+        SanPham banSaoTruocSua = (spCu != null) ? new SanPham(spCu) : null;
+        SanPhamFormDialog.moForm(this, sanPhamBUS, spCu, dsThuongHieu, () -> {
+            if (banSaoTruocSua != null) {
+                QuanLyHoanTac.getInstance().ghiNhan(
+                        "Sửa sản phẩm " + banSaoTruocSua.getMaSP() + " (" + banSaoTruocSua.getTenSP() + ")",
+                        () -> {
+                            sanPhamBUS.capNhatSanPham(new SanPham(banSaoTruocSua));
+                            taiDuLieu();
+                        });
+            }
+            taiDuLieu();
+        });
     }
 
     private void xoaSanPham() {
@@ -414,9 +444,17 @@ public class SanPhamPanel extends JPanel implements HoTroPhimTat {
                 "Xóa sản phẩm " + sp.getMaSP() + "?\nSản phẩm đã phát sinh hóa đơn/đơn hàng sẽ không thể xóa.",
                 "Xác nhận xóa", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
         if (xacNhan != JOptionPane.YES_OPTION) return;
+        SanPham banSaoDaXoa = new SanPham(sp);
         try {
             if (sanPhamBUS.xoaSanPham(sp.getMaSP())) {
-                UiTheme.hienThiThongBao(this, "Đã xóa sản phẩm " + sp.getMaSP() + ".");
+                QuanLyHoanTac.getInstance().ghiNhan(
+                        "Xóa sản phẩm " + banSaoDaXoa.getMaSP() + " (" + banSaoDaXoa.getTenSP() + ")",
+                        () -> {
+                            sanPhamBUS.themSanPham(new SanPham(banSaoDaXoa));
+                            taiDuLieu();
+                        });
+                UiTheme.hienThiThongBao(this,
+                        "Đã xóa sản phẩm " + banSaoDaXoa.getMaSP() + " (Nhấn Ctrl + Z để hoàn tác).");
                 taiDuLieu();
             }
         } catch (RuntimeException ex) {
@@ -433,9 +471,17 @@ public class SanPhamPanel extends JPanel implements HoTroPhimTat {
                 "Đổi trạng thái " + sp.getMaSP() + " thành " + trangThaiMoi + "?",
                 "Xác nhận", JOptionPane.YES_NO_OPTION);
         if (xacNhan != JOptionPane.YES_OPTION) return;
+        SanPham banSaoTruocDoi = new SanPham(sp);
         try {
             if (sanPhamBUS.doiTinhTrang(sp.getMaSP(), trangThaiMoi)) {
-                UiTheme.hienThiThongBao(this, "Đã cập nhật trạng thái sản phẩm.");
+                QuanLyHoanTac.getInstance().ghiNhan(
+                        "Đổi trạng thái " + banSaoTruocDoi.getMaSP() + " (" + banSaoTruocDoi.getTinhTrang() + " → " + trangThaiMoi + ")",
+                        () -> {
+                            sanPhamBUS.capNhatSanPham(new SanPham(banSaoTruocDoi));
+                            taiDuLieu();
+                        });
+                UiTheme.hienThiThongBao(this,
+                        "Đã cập nhật trạng thái sản phẩm (Nhấn Ctrl + Z để hoàn tác).");
                 taiDuLieu();
             }
         } catch (RuntimeException ex) {
