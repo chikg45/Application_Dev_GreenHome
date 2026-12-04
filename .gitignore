@@ -1,29 +1,27 @@
 # Build output & bytecode
 bin/
 out/
-build/
 target/
 *.class
 
-# Secrets / local database credentials (always commit db.properties.example only)
+# Local database credentials (copy config/db.properties.example -> config/db.properties)
 config/db.properties
 
-# IDE metadata
+# IDE / local workspace settings (keep portable .project and .classpath for Eclipse)
 .settings/
-.classpath
-.project
+.metadata/
 .idea/
 *.iml
 .vscode/
 
-# Archive & temporary files (do NOT commit .zip / .rar onto GitHub)
+# Archives & logs
 *.zip
 *.rar
 *.7z
 *.log
-*.tmp
+hs_err_pid*.log
 
-# OS generated files
+# OS junk
 .DS_Store
 Thumbs.db
 desktop.ini

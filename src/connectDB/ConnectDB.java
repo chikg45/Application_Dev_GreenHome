@@ -93,6 +93,10 @@ public class ConnectDB {
                 if (Files.exists(theoBin)) {
                     return theoBin;
                 }
+                Path canhJar = thuMucDuAn.resolve("db.properties");
+                if (Files.exists(canhJar)) {
+                    return canhJar;
+                }
             }
         } catch (Exception ignored) {
             // Bỏ qua nếu không xác định được đường dẫn tương đối từ thư mục chạy

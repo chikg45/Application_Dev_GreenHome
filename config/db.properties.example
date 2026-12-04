@@ -1,6 +1,6 @@
-# Sao chép file này thành config/db.properties (file cục bộ được .gitignore bỏ qua)
-# và điền thông tin tài khoản SQL Server trên máy của bạn.
+# Sao chep file nay thanh config/db.properties (khong commit file db.properties len GitHub)
+# Dien tai khoan SQL Server cuc bo cua may ban truoc khi chay ung dung.
 
 url=jdbc:sqlserver://127.0.0.1:1433;databaseName=QuanLyBanHang;encrypt=false;trustServerCertificate=true;loginTimeout=20;socketTimeout=30000
 user=sa
-password=YOUR_SQL_SERVER_PASSWORD
+password=CHANGE_ME

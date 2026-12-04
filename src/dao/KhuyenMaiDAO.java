@@ -26,6 +26,11 @@ public class KhuyenMaiDAO {
             "maKM, tenKM, moTaKM, loaiGiam, phanTramGiam, soTienGiam, ngayBatDau, ngayKetThuc, "
             + "canNhapMa, maCode, giaTriDonToiThieu, chiKhachThanhVien";
 
+    private static final String SQL_MAX_SO_KM =
+            "SELECT ISNULL(MAX(CASE WHEN LEN(maKM) BETWEEN 5 AND 10 "
+            + "AND maKM LIKE 'KM%' AND SUBSTRING(maKM, 3, 8) NOT LIKE '%[^0-9]%' "
+            + "THEN TRY_CONVERT(BIGINT, SUBSTRING(maKM, 3, 8)) ELSE 0 END), 0) FROM dbo.KhuyenMai";
+
     /** Lấy toàn bộ danh sách khuyến mãi. */
     public List<KhuyenMai> layTatCa() {
         List<KhuyenMai> ketQua = new ArrayList<>();
@@ -91,10 +96,7 @@ public class KhuyenMaiDAO {
             conn.setAutoCommit(false);
             try {
                 long tiepTheo;
-                String sqlMax = "SELECT ISNULL(MAX(CASE WHEN LEN(maKM) BETWEEN 5 AND 10 "
-                        + "AND maKM LIKE 'KM%' AND SUBSTRING(maKM, 3, 8) NOT LIKE '%[^0-9]%' "
-                        + "THEN TRY_CONVERT(BIGINT, SUBSTRING(maKM, 3, 8)) ELSE 0 END), 0) "
-                        + "FROM dbo.KhuyenMai WITH (TABLOCKX, HOLDLOCK)";
+                String sqlMax = SQL_MAX_SO_KM + " WITH (TABLOCKX, HOLDLOCK)";
                 try (PreparedStatement ps = conn.prepareStatement(sqlMax);
                      ResultSet rs = ps.executeQuery()) {
                     rs.next();
@@ -122,7 +124,7 @@ public class KhuyenMaiDAO {
                 conn.commit();
                 return km;
             } catch (SQLException | RuntimeException ex) {
-                conn.rollback();
+                ConnectDB.rollbackAnToan(conn);
                 if (ex instanceof SQLException sqlEx) {
                     throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(sqlEx), sqlEx);
                 }
@@ -137,12 +139,9 @@ public class KhuyenMaiDAO {
 
     /** Xem trước mã khuyến mãi tiếp theo sẽ được sinh. */
     public String xemTruocMaTiepTheo() {
-        String sql = "SELECT ISNULL(MAX(CASE WHEN LEN(maKM) BETWEEN 5 AND 10 "
-                + "AND maKM LIKE 'KM%' AND SUBSTRING(maKM, 3, 8) NOT LIKE '%[^0-9]%' "
-                + "THEN TRY_CONVERT(BIGINT, SUBSTRING(maKM, 3, 8)) ELSE 0 END), 0) FROM dbo.KhuyenMai";
         try {
             Connection conn = ConnectDB.getInstance().getConnection();
-            try (PreparedStatement ps = conn.prepareStatement(sql);
+            try (PreparedStatement ps = conn.prepareStatement(SQL_MAX_SO_KM);
                  ResultSet rs = ps.executeQuery()) {
                 rs.next();
                 long tiepTheo = rs.getLong(1) + 1;
@@ -175,7 +174,7 @@ public class KhuyenMaiDAO {
                 conn.commit();
                 return soDong == 1;
             } catch (SQLException | RuntimeException ex) {
-                conn.rollback();
+                ConnectDB.rollbackAnToan(conn);
                 if (ex instanceof SQLException sqlEx) {
                     throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(sqlEx), sqlEx);
                 }
@@ -206,7 +205,7 @@ public class KhuyenMaiDAO {
                 conn.commit();
                 return soDong == 1;
             } catch (SQLException | RuntimeException ex) {
-                conn.rollback();
+                ConnectDB.rollbackAnToan(conn);
                 if (ex instanceof SQLException sqlEx) {
                     throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(sqlEx), sqlEx);
                 }

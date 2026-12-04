@@ -126,7 +126,7 @@ public class SanPhamDAO {
                 conn.commit();
                 return danhSach.size();
             } catch (SQLException | RuntimeException ex) {
-                conn.rollback();
+                ConnectDB.rollbackAnToan(conn);
                 if (ex instanceof SQLException sqlEx) {
                     throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(sqlEx), sqlEx);
                 }
@@ -148,19 +148,7 @@ public class SanPhamDAO {
         try {
             Connection conn = ConnectDB.getInstance().getConnection();
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
-                ps.setNString(1, sp.getTenSP());
-                ps.setString(2, maDanhMuc(sp.getDanhMuc()));
-                ps.setString(3, sp.getThuongHieu().getMaThuongHieu());
-                ps.setNString(4, sp.getThongSoKyThuat());
-                ps.setBigDecimal(5, BigDecimal.valueOf(sp.getGiaNiemYet()));
-                ps.setNString(6, sp.getModel());
-                ps.setNString(7, sp.getDonViTinh());
-                ps.setNString(8, sp.getMoTaSP());
-                ps.setString(9, sp.getTinhTrang().getGiaTriCSDL());
-                ps.setInt(10, sp.getSoLuongTon());
-                ps.setInt(11, sp.getSoLuongLoi());
-                ps.setInt(12, sp.getSoLuongTonToiThieu());
-                ps.setNString(13, sp.getHinhAnh());
+                ganThongTinSanPham(ps, sp, 1);
                 ps.setString(14, sp.getMaSP());
                 return ps.executeUpdate() == 1;
             }
@@ -187,7 +175,7 @@ public class SanPhamDAO {
                 conn.commit();
                 return soDong == 1;
             } catch (SQLException | RuntimeException ex) {
-                conn.rollback();
+                ConnectDB.rollbackAnToan(conn);
                 if (ex instanceof SQLException sqlEx) {
                     throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(sqlEx), sqlEx);
                 }
@@ -238,18 +226,22 @@ public class SanPhamDAO {
 
     private void ganThamSoSanPham(PreparedStatement ps, SanPham sp) throws SQLException {
         ps.setString(1, sp.getMaSP());
-        ps.setNString(2, sp.getTenSP());
-        ps.setString(3, maDanhMuc(sp.getDanhMuc()));
-        ps.setString(4, sp.getThuongHieu().getMaThuongHieu());
-        ps.setNString(5, sp.getThongSoKyThuat());
-        ps.setBigDecimal(6, BigDecimal.valueOf(sp.getGiaNiemYet()));
-        ps.setNString(7, sp.getModel());
-        ps.setNString(8, sp.getDonViTinh());
-        ps.setNString(9, sp.getMoTaSP());
-        ps.setString(10, sp.getTinhTrang().getGiaTriCSDL());
-        ps.setInt(11, sp.getSoLuongTon());
-        ps.setInt(12, sp.getSoLuongLoi());
-        ps.setInt(13, sp.getSoLuongTonToiThieu());
-        ps.setNString(14, sp.getHinhAnh());
+        ganThongTinSanPham(ps, sp, 2);
+    }
+
+    private void ganThongTinSanPham(PreparedStatement ps, SanPham sp, int batDau) throws SQLException {
+        ps.setNString(batDau, sp.getTenSP());
+        ps.setString(batDau + 1, maDanhMuc(sp.getDanhMuc()));
+        ps.setString(batDau + 2, sp.getThuongHieu().getMaThuongHieu());
+        ps.setNString(batDau + 3, sp.getThongSoKyThuat());
+        ps.setBigDecimal(batDau + 4, BigDecimal.valueOf(sp.getGiaNiemYet()));
+        ps.setNString(batDau + 5, sp.getModel());
+        ps.setNString(batDau + 6, sp.getDonViTinh());
+        ps.setNString(batDau + 7, sp.getMoTaSP());
+        ps.setString(batDau + 8, sp.getTinhTrang().getGiaTriCSDL());
+        ps.setInt(batDau + 9, sp.getSoLuongTon());
+        ps.setInt(batDau + 10, sp.getSoLuongLoi());
+        ps.setInt(batDau + 11, sp.getSoLuongTonToiThieu());
+        ps.setNString(batDau + 12, sp.getHinhAnh());
     }
 }

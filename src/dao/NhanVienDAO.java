@@ -113,7 +113,7 @@ public class NhanVienDAO {
                 conn.commit();
                 return ketQua;
             } catch (SQLException | RuntimeException ex) {
-                conn.rollback();
+                ConnectDB.rollbackAnToan(conn);
                 if (ex instanceof SQLException sqlEx) {
                     throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(sqlEx), sqlEx);
                 }
@@ -144,12 +144,12 @@ public class NhanVienDAO {
                     ps.setBoolean(7, nv.isDangLamViec());
                     ps.setString(8, nv.getMaNV());
                     if (ps.executeUpdate() != 1) {
-                        conn.rollback();
+                        ConnectDB.rollbackAnToan(conn);
                         return false;
                     }
                 }
                 if (!taiKhoanDAO.capNhatTrongGiaoDich(conn, nv.getTaiKhoan(), nv.getMaNV())) {
-                    conn.rollback();
+                    ConnectDB.rollbackAnToan(conn);
                     return false;
                 }
                 if (!nv.isDangLamViec() || !nv.getTaiKhoan().isDangHoatDong()) {
@@ -158,7 +158,7 @@ public class NhanVienDAO {
                 conn.commit();
                 return true;
             } catch (SQLException | RuntimeException ex) {
-                conn.rollback();
+                ConnectDB.rollbackAnToan(conn);
                 if (ex instanceof SQLException sqlEx) {
                     throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(sqlEx), sqlEx);
                 }
@@ -179,7 +179,7 @@ public class NhanVienDAO {
             try {
                 boolean thanhCong = taiKhoanDAO.doiTrangThaiTrongGiaoDich(conn, maNV, mo);
                 if (!thanhCong) {
-                    conn.rollback();
+                    ConnectDB.rollbackAnToan(conn);
                     return false;
                 }
                 if (!mo) {
@@ -188,7 +188,7 @@ public class NhanVienDAO {
                 conn.commit();
                 return true;
             } catch (SQLException | RuntimeException ex) {
-                conn.rollback();
+                ConnectDB.rollbackAnToan(conn);
                 if (ex instanceof SQLException sqlEx) {
                     throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(sqlEx), sqlEx);
                 }
