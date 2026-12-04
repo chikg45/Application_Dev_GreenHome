@@ -43,19 +43,31 @@ import enums.VaiTro;
 import net.sf.jasperreports.engine.JasperPrint;
 import net.sf.jasperreports.engine.JasperPrintManager;
 import report.InBaoCaoJasper;
+import util.DichVuQuetMaDienThoai;
 import util.ExcelXlsx;
+import util.MaQRGhepNoi;
 import util.MatKhau;
 
 import java.awt.Image;
+import java.awt.image.BufferedImage;
 import java.math.BigDecimal;
+import java.net.InetAddress;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Bộ kiểm thử tự động (Automated Test Runner) cho dự án Green Home.
@@ -942,6 +954,155 @@ public class GreenHomeTestRunner {
                 SecurityException.class, () -> {
                     new NhanVienBUS(null).datLaiMatKhau("NV0002");
                 });
+
+        kiemTra("T60 Normal + Boundary + Abnormal - Quét mã bằng điện thoại (BanHangBUS, MaQRGhepNoi, HTTP LAN Server)", () -> {
+            ThuongHieu th = new ThuongHieu("TH001", "Apple");
+            SanPham sp1 = new SanPham("SP0001", "iPhone 15 128GB", DanhMucSP.DIEN_THOAI, th,
+                    "", 18_990_000, "A3090", "Cái", "", TinhTrangSP.DangBan, 10, 0, 2, "");
+            Map<String, String> temTam = new HashMap<>();
+
+            // 1. Khớp maSP, model và tem ngoài qua BanHangBUS
+            xacNhanBang(sp1, BanHangBUS.timSanPhamTheoMaQuet(List.of(sp1), "sp0001", temTam), "Khớp theo maSP không phân biệt hoa thường");
+            xacNhanBang(sp1, BanHangBUS.timSanPhamTheoMaQuet(List.of(sp1), "A3090", temTam), "Khớp theo model sản phẩm");
+            xacNhanBang(null, BanHangBUS.timSanPhamTheoMaQuet(List.of(sp1), "8934588012228", temTam), "Tem chưa gắn trả null");
+            temTam.put("8934588012228", "SP0001");
+            xacNhanBang(sp1, BanHangBUS.timSanPhamTheoMaQuet(List.of(sp1), "8934588012228", temTam), "Tem đã gắn tạm khớp đúng SP0001");
+
+            // 2. Sinh ảnh QR ghép nối thuần Java
+            BufferedImage qr = MaQRGhepNoi.ve("http://192.168.1.20:54321/0123456789abcdef/", 6);
+            xacNhanBang(246, qr.getWidth(), "Ảnh QR Version 4 (33 + 8 lề) * 6 = 246px");
+            xacNhanBang(246, qr.getHeight(), "Ảnh QR phải là hình vuông");
+            boolean chanQuaDai = false;
+            try {
+                MaQRGhepNoi.ve("http://192.168.1.20:54321/" + "a".repeat(60), 6);
+            } catch (IllegalArgumentException ex) {
+                chanQuaDai = true;
+            }
+            xacNhanDung(chanQuaDai, "URI > 78 byte phải ném IllegalArgumentException");
+
+            // 3. Kiểm thử HTTP LAN server thực tế trên 127.0.0.1
+            AtomicInteger demThem = new AtomicInteger(0);
+            AtomicBoolean daGoiKetThuc = new AtomicBoolean(false);
+            Map<String, String> mapPhien = new HashMap<>();
+            try (DichVuQuetMaDienThoai dv = new DichVuQuetMaDienThoai(
+                    InetAddress.getLoopbackAddress(),
+                    (maQuet, ganVoi) -> {
+                        SanPham sp = BanHangBUS.timSanPhamTheoMaQuet(List.of(sp1), maQuet, mapPhien);
+                        if (sp == null) {
+                            if (ganVoi == null || ganVoi.isBlank()) {
+                                return "UNKNOWN\nSP0001\tiPhone%2015\tA3090\n";
+                            }
+                            mapPhien.put(maQuet.toUpperCase(Locale.ROOT), ganVoi);
+                            sp = sp1;
+                        }
+                        int sl = demThem.incrementAndGet();
+                        return sp.getMaSP() + " · SL: " + sl;
+                    },
+                    s -> { },
+                    () -> daGoiKetThuc.set(true),
+                    Runnable::run)) {
+
+                URI goc = dv.getDiaChi();
+                String origin = "http://" + goc.getAuthority();
+                HttpClient client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build();
+
+                // GET 3 tài nguyên giao diện web & redirect khi thiếu dấu /
+                for (String tep : new String[]{"", "scan.js", "decoder.js"}) {
+                    HttpResponse<String> r = client.send(
+                            HttpRequest.newBuilder(goc.resolve(tep)).GET().build(),
+                            HttpResponse.BodyHandlers.ofString());
+                    xacNhanBang(200, r.statusCode(), "GET /" + tep + " phải trả 200 OK");
+                    xacNhanDung(!r.body().isBlank(), "Nội dung tệp " + tep + " không được rỗng");
+                }
+                String khongGach = goc.toASCIIString().substring(0, goc.toASCIIString().length() - 1);
+                HttpResponse<String> rRedir = client.send(
+                        HttpRequest.newBuilder(URI.create(khongGach)).GET().build(),
+                        HttpResponse.BodyHandlers.ofString());
+                xacNhanBang(302, rRedir.statusCode(), "URL thiếu dấu / cuối phải tự chuyển hướng 302");
+
+                String dev1 = "0123456789abcdef0123456789abcdef";
+                String dev2 = "fedcba9876543210fedcba9876543210";
+
+                // Chặn sai Origin (403)
+                HttpResponse<String> rSaiOrigin = client.send(
+                        HttpRequest.newBuilder(goc.resolve("pair"))
+                                .header("Origin", "http://evil.local")
+                                .POST(HttpRequest.BodyPublishers.ofString("device=" + dev1)).build(),
+                        HttpResponse.BodyHandlers.ofString());
+                xacNhanBang(403, rSaiOrigin.statusCode(), "POST sai Origin phải bị chặn 403");
+
+                // Ghép nối thiết bị 1 thành công (200) & chặn thiết bị 2 (409)
+                HttpResponse<String> rPair1 = client.send(
+                        HttpRequest.newBuilder(goc.resolve("pair"))
+                                .header("Origin", origin)
+                                .POST(HttpRequest.BodyPublishers.ofString("device=" + dev1)).build(),
+                        HttpResponse.BodyHandlers.ofString());
+                xacNhanBang(200, rPair1.statusCode(), "Thiết bị 1 ghép nối thành công");
+
+                HttpResponse<String> rPair2 = client.send(
+                        HttpRequest.newBuilder(goc.resolve("pair"))
+                                .header("Origin", origin)
+                                .POST(HttpRequest.BodyPublishers.ofString("device=" + dev2)).build(),
+                        HttpResponse.BodyHandlers.ofString());
+                xacNhanBang(409, rPair2.statusCode(), "Thiết bị thứ 2 phải bị từ chối 409");
+
+                // Quét mã model + gửi trùng cùng ID (idempotent: chỉ cộng 1 lần!)
+                String id1 = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+                String bodyScan = "device=" + dev1 + "&id=" + id1 + "&code=A3090&sku=";
+                HttpResponse<String> rScan1 = client.send(
+                        HttpRequest.newBuilder(goc.resolve("scan"))
+                                .header("Origin", origin)
+                                .POST(HttpRequest.BodyPublishers.ofString(bodyScan)).build(),
+                        HttpResponse.BodyHandlers.ofString());
+                xacNhanBang(200, rScan1.statusCode(), "Quét model A3090 trả 200");
+                xacNhanBang("SP0001 · SL: 1", rScan1.body(), "Cộng đúng SL 1");
+
+                HttpResponse<String> rReplay = client.send(
+                        HttpRequest.newBuilder(goc.resolve("scan"))
+                                .header("Origin", origin)
+                                .POST(HttpRequest.BodyPublishers.ofString(bodyScan)).build(),
+                        HttpResponse.BodyHandlers.ofString());
+                xacNhanBang(200, rReplay.statusCode(), "Gửi lại cùng lượt quét vẫn trả 200");
+                xacNhanBang("SP0001 · SL: 1", rReplay.body(), "Idempotent: không cộng trùng thành SL 2");
+                xacNhanBang(1, demThem.get(), "Số lượt xử lý thực tế phải giữ nguyên là 1");
+
+                // Luồng tem ngoài UNKNOWN -> bind -> quét lại lần 2 tự cộng
+                String id2 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+                HttpResponse<String> rUnknown = client.send(
+                        HttpRequest.newBuilder(goc.resolve("scan"))
+                                .header("Origin", origin)
+                                .POST(HttpRequest.BodyPublishers.ofString("device=" + dev1 + "&id=" + id2 + "&code=8934588012228&sku=")).build(),
+                        HttpResponse.BodyHandlers.ofString());
+                xacNhanDung(rUnknown.body().startsWith("UNKNOWN\n"), "Tem ngoài chưa gắn phải trả danh sách UNKNOWN");
+
+                String id3 = "cccccccccccccccccccccccccccccccc";
+                HttpResponse<String> rBind = client.send(
+                        HttpRequest.newBuilder(goc.resolve("bind"))
+                                .header("Origin", origin)
+                                .POST(HttpRequest.BodyPublishers.ofString("device=" + dev1 + "&id=" + id3 + "&code=8934588012228&sku=SP0001")).build(),
+                        HttpResponse.BodyHandlers.ofString());
+                xacNhanBang("SP0001 · SL: 2", rBind.body(), "Gắn tem thành công và cộng SL lên 2");
+
+                String id4 = "dddddddddddddddddddddddddddddddd";
+                HttpResponse<String> rScanBound = client.send(
+                        HttpRequest.newBuilder(goc.resolve("scan"))
+                                .header("Origin", origin)
+                                .POST(HttpRequest.BodyPublishers.ofString("device=" + dev1 + "&id=" + id4 + "&code=8934588012228&sku=")).build(),
+                        HttpResponse.BodyHandlers.ofString());
+                xacNhanBang("SP0001 · SL: 3", rScanBound.body(), "Quét lại tem đã gắn tự động cộng SL lên 3");
+
+                // Kết thúc phiên
+                HttpResponse<String> rFinish = client.send(
+                        HttpRequest.newBuilder(goc.resolve("finish"))
+                                .header("Origin", origin)
+                                .POST(HttpRequest.BodyPublishers.ofString("device=" + dev1)).build(),
+                        HttpResponse.BodyHandlers.ofString());
+                xacNhanBang(200, rFinish.statusCode(), "POST finish trả 200 OK");
+                xacNhanDung(daGoiKetThuc.get(), "Callback kết thúc phiên đã được kích hoạt");
+            } catch (Exception ex) {
+                throw new RuntimeException(ex);
+            }
+        });
     }
 
     /** Các hàm khẳng định kết quả kiểm thử (Assert helpers). */

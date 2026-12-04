@@ -141,6 +141,43 @@ public class BanHangBUS {
     }
 
     /**
+     * Đối chiếu chuỗi mã quét (từ máy quét mã vạch hoặc điện thoại) với danh sách sản phẩm theo thứ tự:
+     * 1) Khớp chính xác mã sản phẩm (maSP)
+     * 2) Khớp chính xác mã model sản phẩm (model)
+     * 3) Khớp tem nhà sản xuất đã gắn tạm trong phiên bán hàng (banDoTem)
+     */
+    public static SanPham timSanPhamTheoMaQuet(List<SanPham> danhSach,
+                                               String maQuet,
+                                               Map<String, String> banDoTem) {
+        if (danhSach == null || maQuet == null || maQuet.isBlank()) {
+            return null;
+        }
+        String maChuan = maQuet.trim();
+        for (SanPham sp : danhSach) {
+            if (sp.getMaSP() != null && sp.getMaSP().equalsIgnoreCase(maChuan)) {
+                return sp;
+            }
+        }
+        for (SanPham sp : danhSach) {
+            if (sp.getModel() != null && !sp.getModel().isBlank()
+                    && sp.getModel().trim().equalsIgnoreCase(maChuan)) {
+                return sp;
+            }
+        }
+        if (banDoTem != null) {
+            String maSPLienKet = banDoTem.get(maChuan.toUpperCase(Locale.ROOT));
+            if (maSPLienKet != null) {
+                for (SanPham sp : danhSach) {
+                    if (maSPLienKet.equalsIgnoreCase(sp.getMaSP())) {
+                        return sp;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
      * Kiểm tra số lượng nhập trực tiếp trên bảng giỏ hàng:
      * phải là số nguyên từ 1 đến số lượng có thể bán của sản phẩm.
      */

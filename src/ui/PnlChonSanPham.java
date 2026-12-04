@@ -16,9 +16,14 @@ import java.awt.GridLayout;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.math.BigDecimal;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
@@ -43,6 +48,7 @@ public class PnlChonSanPham extends JPanel {
     private final List<SanPham> dsTatCaSanPham;
     private final Runnable khiTiepTuc;
     private final List<SanPham> dsSanPhamHienThi = new ArrayList<>();
+    private final Map<String, String> banDoTemPhien = new HashMap<>();
 
     private final JTextField txtQuetMa = new JTextField();
     private final JComboBox<Object> cmbDanhMuc = new JComboBox<>();
@@ -100,10 +106,18 @@ public class PnlChonSanPham extends JPanel {
         pnlLoc.add(UiTheme.taoNhan("Quét mã vạch (Enter thêm ngay) hoặc tìm sản phẩm",
                 14, Font.BOLD, UiTheme.TEXT_PRIMARY), BorderLayout.NORTH);
         UiTheme.dinhDangInput(txtQuetMa);
-        txtQuetMa.setToolTipText("Quét mã SP + Enter để thêm ngay vào giỏ, hoặc gõ tên để lọc (Ctrl + F)");
+        txtQuetMa.setToolTipText("Quét mã SP / Model + Enter để thêm ngay vào giỏ, hoặc gõ tên để lọc (Ctrl + F)");
         UiTheme.khiThayDoiText(txtQuetMa, this::locSanPham);
         txtQuetMa.addActionListener(e -> xuLyQuetMaVach());
-        pnlLoc.add(txtQuetMa, BorderLayout.CENTER);
+
+        JPanel pnlOQuet = new JPanel(new BorderLayout(8, 0));
+        pnlOQuet.setOpaque(false);
+        pnlOQuet.add(txtQuetMa, BorderLayout.CENTER);
+        JButton btnQuetDienThoai = UiTheme.taoNutXanhLa("Quét ĐT / Camera");
+        btnQuetDienThoai.setToolTipText("Quét mã vạch / mã QR bằng điện thoại qua Wi-Fi hoặc Webcam máy tính");
+        btnQuetDienThoai.addActionListener(e -> moQuetBangDienThoai());
+        pnlOQuet.add(btnQuetDienThoai, BorderLayout.EAST);
+        pnlLoc.add(pnlOQuet, BorderLayout.CENTER);
 
         JPanel pnlCombo = new JPanel(new GridLayout(1, 2, 8, 0));
         pnlCombo.setOpaque(false);
@@ -303,7 +317,8 @@ public class PnlChonSanPham extends JPanel {
                 continue;
             }
             boolean khopTK = tuKhoa.isEmpty() || sp.getMaSP().toLowerCase().contains(tuKhoa)
-                    || sp.getTenSP().toLowerCase().contains(tuKhoa);
+                    || sp.getTenSP().toLowerCase().contains(tuKhoa)
+                    || (sp.getModel() != null && sp.getModel().toLowerCase().contains(tuKhoa));
             boolean khopDM = !(dmChon instanceof DanhMucSP) || sp.getDanhMuc() == dmChon;
             boolean khopTT = "Tất cả tình trạng".equals(ttChon)
                     || ("Đang bán".equals(ttChon) && sp.getTinhTrang() == TinhTrangSP.DangBan)
@@ -324,7 +339,7 @@ public class PnlChonSanPham extends JPanel {
         if (maQuet.isEmpty()) {
             return;
         }
-        SanPham spKhop = timSanPhamTheoMa(maQuet);
+        SanPham spKhop = BanHangBUS.timSanPhamTheoMaQuet(dsTatCaSanPham, maQuet, banDoTemPhien);
         if (spKhop == null && dsSanPhamHienThi.size() == 1) {
             spKhop = dsSanPhamHienThi.get(0);
         }
@@ -337,6 +352,52 @@ public class PnlChonSanPham extends JPanel {
             txtQuetMa.setText("");
             duaConTroVeOQuetMa();
         }
+    }
+
+    private void moQuetBangDienThoai() {
+        ketThucSuaO();
+        QuetMaDienThoaiDialog.mo(this, this::xuLyMaTuDienThoai);
+        duaConTroVeOQuetMa();
+    }
+
+    private String xuLyMaTuDienThoai(String maQuet, String ganVoiMaSP) {
+        String maChuan = maQuet == null ? "" : maQuet.trim();
+        SanPham sp = BanHangBUS.timSanPhamTheoMaQuet(dsTatCaSanPham, maChuan, banDoTemPhien);
+        boolean canLuuTemTam = false;
+        if (sp == null) {
+            if (ganVoiMaSP == null || ganVoiMaSP.isBlank()) {
+                StringBuilder ds = new StringBuilder("UNKNOWN\n");
+                for (SanPham item : dsTatCaSanPham) {
+                    if (item.kiemTraCoTheBan()) {
+                        ds.append(maHoaUrl(item.getMaSP())).append('\t')
+                                .append(maHoaUrl(item.getTenSP())).append('\t')
+                                .append(maHoaUrl(item.getModel() == null ? "" : item.getModel()))
+                                .append('\n');
+                    }
+                }
+                return ds.toString();
+            }
+            sp = timSanPhamTheoMa(ganVoiMaSP.trim());
+            if (sp == null) {
+                throw new IllegalArgumentException("Không tìm thấy sản phẩm mã " + ganVoiMaSP + ".");
+            }
+            canLuuTemTam = true;
+        }
+        if (sp.getTinhTrang() == TinhTrangSP.NgungBan) {
+            throw new IllegalArgumentException(sp.getTenSP() + " đã ngừng bán.");
+        }
+        int slMoi = gioHang.laySoLuong(sp.getMaSP()) + 1;
+        BanHangBUS.kiemTraSoLuongNhap(sp, String.valueOf(slMoi));
+        if (canLuuTemTam) {
+            banDoTemPhien.put(maChuan.toUpperCase(Locale.ROOT), sp.getMaSP());
+        }
+        gioHang.datSoLuong(sp.getMaSP(), slMoi);
+        capNhatBangGioHang();
+        return sp.getMaSP() + " · " + sp.getTenSP() + " · SL trong giỏ: " + slMoi;
+    }
+
+    private static String maHoaUrl(String chuoi) {
+        return URLEncoder.encode(chuoi, StandardCharsets.UTF_8).replace("+", "%20");
     }
 
     private boolean themMotSanPham(SanPham sp) {
