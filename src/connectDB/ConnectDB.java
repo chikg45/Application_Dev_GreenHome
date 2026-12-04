@@ -49,10 +49,9 @@ public class ConnectDB {
     private void taiCauHinh() {
         Properties prop = new Properties();
         prop.setProperty("url",
-                "jdbc:sqlserver://127.0.0.1:1433;databaseName=QuanLyBanHang;"
-                + "encrypt=false;trustServerCertificate=true;loginTimeout=20;socketTimeout=30000");
+        		"jdbc:sqlserver://localhost:1433;databaseName=QuanLyBanHang;encrypt=true;trustServerCertificate=true;loginTimeout=5;socketTimeout=15000");
         prop.setProperty("user", "sa");
-        prop.setProperty("password", "");
+        prop.setProperty("password", "sapassword");
 
         Path duongDan = timFileCauHinh();
         if (duongDan != null) {
