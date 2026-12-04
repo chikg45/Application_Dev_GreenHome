@@ -10,9 +10,12 @@ import enums.TinhTrangKhiDoiTra;
 import entity.KhachHang;
 import java.awt.BorderLayout;
 import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Window;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.math.BigDecimal;
@@ -26,6 +29,7 @@ import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -49,6 +53,8 @@ import util.PhienDangNhap;
 public final class DoiTraDialog {
 
     private static final DateTimeFormatter NGAY_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final String GOI_Y_TIM_HD =
+            "Tìm theo: Mã HĐ, SĐT, Tên khách hàng, Tên/Mã SP, Serial/IMEI hoặc Ngày mua (dd/MM/yyyy)...";
 
     private DoiTraDialog() {
     }
@@ -60,7 +66,7 @@ public final class DoiTraDialog {
             Window owner = SwingUtilities.getWindowAncestor(parent);
             JDialog dlg = new JDialog(owner, "Bước 1 / 3 — Chọn hóa đơn gốc (trong hạn 7 ngày)",
                     JDialog.ModalityType.APPLICATION_MODAL);
-            dlg.setSize(820, 520);
+            dlg.setSize(860, 520);
             dlg.setLocationRelativeTo(parent);
 
             JPanel pnl = new JPanel(new BorderLayout(0, 12));
@@ -77,7 +83,7 @@ public final class DoiTraDialog {
             List<HoaDonDoiTraDTO> dsHienThi = new ArrayList<>();
 
             Runnable locHD = () -> locDanhSachHoaDon(
-                    dsHDGoc, txtTim.getText(), chkChiConHan.isSelected(), mdlHD, dsHienThi);
+                    dsHDGoc, layTuKhoaTimHD(txtTim), chkChiConHan.isSelected(), mdlHD, dsHienThi);
             UiTheme.khiThayDoiText(txtTim, locHD);
             chkChiConHan.addActionListener(e -> locHD.run());
             locHD.run();
@@ -100,14 +106,39 @@ public final class DoiTraDialog {
 
         JPanel pnlLoc = new JPanel(new BorderLayout(10, 0));
         pnlLoc.setOpaque(false);
+        pnlLoc.setAlignmentX(Component.LEFT_ALIGNMENT);
         UiTheme.dinhDangInput(txtTim);
-        txtTim.setToolTipText("Tìm theo Mã hóa đơn, chính xác SĐT 10 số, hoặc tên khách hàng");
+        txtTim.setToolTipText(GOI_Y_TIM_HD);
+        txtTim.setText(GOI_Y_TIM_HD);
+        txtTim.setForeground(UiTheme.TEXT_SUBTLE);
+        txtTim.addFocusListener(new FocusAdapter() {
+            @Override
+            public void focusGained(FocusEvent e) {
+                if (GOI_Y_TIM_HD.equals(txtTim.getText())) {
+                    txtTim.setText("");
+                    txtTim.setForeground(UiTheme.TEXT_PRIMARY);
+                }
+            }
+
+            @Override
+            public void focusLost(FocusEvent e) {
+                if (txtTim.getText().trim().isEmpty()) {
+                    txtTim.setText(GOI_Y_TIM_HD);
+                    txtTim.setForeground(UiTheme.TEXT_SUBTLE);
+                }
+            }
+        });
         UiTheme.dinhDangCheckBox(chkChiConHan);
-        pnlLoc.add(UiTheme.taoNhan("Tìm HĐ / SĐT:", 13, Font.BOLD, UiTheme.TEXT_MUTED), BorderLayout.WEST);
+        pnlLoc.add(UiTheme.taoNhan("Tìm kiếm:", 13, Font.BOLD, UiTheme.TEXT_MUTED), BorderLayout.WEST);
         pnlLoc.add(txtTim, BorderLayout.CENTER);
         pnlLoc.add(chkChiConHan, BorderLayout.EAST);
         pnlDau.add(pnlLoc);
         return pnlDau;
+    }
+
+    private static String layTuKhoaTimHD(JTextField txtTim) {
+        String text = txtTim.getText();
+        return GOI_Y_TIM_HD.equals(text) ? "" : text;
     }
 
     private static JTable taoBangHoaDonDoiTra(DefaultTableModel mdlHD) {
@@ -150,19 +181,35 @@ public final class DoiTraDialog {
             if (chiConHan && !conHan) {
                 continue;
             }
+            String ngayMuaStr = hd.getNgayMua().format(NGAY_FMT);
+            boolean khopDongSP = hd.getDanhSachDong().stream().anyMatch(d ->
+                    d.getMaSP().toLowerCase().contains(key)
+                    || d.getTenSP().toLowerCase().contains(key)
+                    || d.getSerialIMEI().toLowerCase().contains(key));
+
             boolean khop = key.isEmpty() || (sdtExact
                     ? key.equals(hd.getSoDienThoai())
                     : (hd.getMaHD().toLowerCase().contains(key)
                             || hd.getTenKhachHang().toLowerCase().contains(key)
-                            || hd.getSoDienThoai().toLowerCase().contains(key)));
+                            || hd.getSoDienThoai().toLowerCase().contains(key)
+                            || ngayMuaStr.contains(key)
+                            || khopDongSP));
             if (khop) {
                 dsHienThi.add(hd);
-                String han = conHan
-                        ? "Còn hạn (" + (7 - soNgay) + "/7 ngày còn lại)"
-                        : "Quá hạn (" + soNgay + " ngày)";
+                int tongConTra = hd.getDanhSachDong().stream()
+                        .mapToInt(DongHoaDonDoiTraDTO::getSoLuongConLai)
+                        .sum();
+                String han;
+                if (!conHan) {
+                    han = "Quá hạn (" + soNgay + " ngày)";
+                } else if (tongConTra <= 0) {
+                    han = "Đã đổi/trả hết (0 SP còn lại)";
+                } else {
+                    han = "Còn hạn (" + (7 - soNgay) + "/7 ngày còn lại)";
+                }
                 mdlHD.addRow(new Object[]{
                     hd.getMaHD(), hd.getTenKhachHang(), hd.getSoDienThoai(),
-                    hd.getNgayMua().format(NGAY_FMT), han
+                    ngayMuaStr, han
                 });
             }
         }
@@ -187,6 +234,13 @@ public final class DoiTraDialog {
                 UiTheme.hienThiCanhBao(dlg, "Hóa đơn " + hdChon.getMaHD() + " đã quá hạn đổi/trả 7 ngày (DT-01).");
                 return;
             }
+            int tongConTra = hdChon.getDanhSachDong().stream()
+                    .mapToInt(DongHoaDonDoiTraDTO::getSoLuongConLai)
+                    .sum();
+            if (tongConTra <= 0) {
+                UiTheme.hienThiCanhBao(dlg, "Hóa đơn " + hdChon.getMaHD() + " đã đổi/trả hết toàn bộ sản phẩm (DT-02).");
+                return;
+            }
             dlg.dispose();
             moLapPhieu(parent, doiTraBUS, hdChon, khiThanhCong);
         };
@@ -209,7 +263,8 @@ public final class DoiTraDialog {
         dlg.setSize(680, 680);
         dlg.setLocationRelativeTo(parent);
 
-        FormLapPhieu f = new FormLapPhieu(hd);
+        JButton btnGui = UiTheme.taoNutChinh("Gửi Quản lý duyệt (Bước 3)");
+        FormLapPhieu f = new FormLapPhieu(hd, btnGui);
         JPanel pnl = new JPanel();
         pnl.setLayout(new BoxLayout(pnl, BoxLayout.Y_AXIS));
         pnl.setBackground(UiTheme.BG_SURFACE);
@@ -237,19 +292,21 @@ public final class DoiTraDialog {
         themTruong(pnl, "Hiện trạng sản phẩm kiểm tra thực tế *", f.txtHienTrang);
         themTruong(pnl, "Phụ kiện đi kèm *", f.txtPhuKien);
         pnl.add(Box.createVerticalStrut(8));
-        pnl.add(taoThanhNutLapPhieu(parent, dlg, doiTraBUS, hd, f, khiThanhCong));
+        pnl.add(taoThanhNutLapPhieu(parent, dlg, doiTraBUS, hd, f, btnGui, khiThanhCong));
 
         dlg.setContentPane(UiTheme.bocScrollPane(pnl));
         dlg.setVisible(true);
     }
 
     private static JPanel taoThanhNutLapPhieu(Component parent, JDialog dlg, DoiTraBUS doiTraBUS,
-                                              HoaDonDoiTraDTO hd, FormLapPhieu f, Runnable khiThanhCong) {
+                                              HoaDonDoiTraDTO hd, FormLapPhieu f,
+                                              JButton btnGui, Runnable khiThanhCong) {
         JPanel pnlNut = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         pnlNut.setOpaque(false);
+        pnlNut.setAlignmentX(Component.LEFT_ALIGNMENT);
+        pnlNut.setMaximumSize(new Dimension(Integer.MAX_VALUE, 42));
         JButton btnQuayLai = UiTheme.taoNutPhu("← Chọn lại HĐ");
         JButton btnHuy = UiTheme.taoNutPhu("Đóng");
-        JButton btnGui = UiTheme.taoNutChinh("Gửi Quản lý duyệt (Bước 3)");
         btnQuayLai.addActionListener(e -> {
             dlg.dispose();
             moChonHoaDon(parent, doiTraBUS, khiThanhCong);
@@ -271,6 +328,9 @@ public final class DoiTraDialog {
                 throw new IllegalArgumentException("Sản phẩm này đã dùng hết số lượng có thể đổi/trả (DT-02).");
             }
             int sl = (Integer) f.spnSoLuong.getValue();
+            if (sl <= 0) {
+                throw new IllegalArgumentException("Số lượng đổi/trả phải lớn hơn 0.");
+            }
             HinhThucXuLy huong = (HinhThucXuLy) f.cmbHuongXuLy.getSelectedItem();
             TinhTrangKhiDoiTra tinhTrang = (TinhTrangKhiDoiTra) f.cmbTinhTrang.getSelectedItem();
 
@@ -293,6 +353,7 @@ public final class DoiTraDialog {
     private static final class FormLapPhieu {
         final HoaDonDoiTraDTO hd;
         final boolean laVangLai;
+        final JButton btnGui;
         final JComboBox<String> cmbSanPham = new JComboBox<>();
         final JLabel lblThongTinDong = UiTheme.taoNhanTrai(" ", 12, Font.BOLD, UiTheme.ACCENT_BLUE);
         final JSpinner spnSoLuong = new JSpinner(new SpinnerNumberModel(1, 1, 99, 1));
@@ -309,13 +370,22 @@ public final class DoiTraDialog {
         final JLabel lblDiemThuHoiDuKien = UiTheme.taoNhanTrai("Điểm thu hồi dự kiến (TD-06): 0 điểm", 12, Font.BOLD, UiTheme.WARN_AMBER_TEXT);
         final JLabel lblTacDongKho = UiTheme.taoNhanTrai("Tác động kho khi duyệt: ", 12, Font.PLAIN, UiTheme.TEXT_PRIMARY);
 
-        FormLapPhieu(HoaDonDoiTraDTO hd) {
+        FormLapPhieu(HoaDonDoiTraDTO hd, JButton btnGui) {
             this.hd = hd;
+            this.btnGui = btnGui;
             this.laVangLai = KhachHang.SDT_KHACH_VANG_LAI.equals(hd.getSoDienThoai());
-            for (DongHoaDonDoiTraDTO d : hd.getDanhSachDong()) {
+            int indexConTraDauTien = -1;
+            for (int i = 0; i < hd.getDanhSachDong().size(); i++) {
+                DongHoaDonDoiTraDTO d = hd.getDanhSachDong().get(i);
+                if (indexConTraDauTien < 0 && d.getSoLuongConLai() > 0) {
+                    indexConTraDauTien = i;
+                }
                 cmbSanPham.addItem(d.getMaSP() + " - " + d.getTenSP()
                         + " (Còn trả: " + d.getSoLuongConLai() + "/" + d.getSoLuong()
                         + " | Thực trả: " + UiTheme.dinhDangTien(d.getGiaThucTra()) + ")");
+            }
+            if (indexConTraDauTien >= 0) {
+                cmbSanPham.setSelectedIndex(indexConTraDauTien);
             }
             UiTheme.dinhDangComboBox(cmbSanPham);
             UiTheme.dinhDangSpinner(spnSoLuong);
@@ -328,6 +398,7 @@ public final class DoiTraDialog {
             pnlDuKien.setLayout(new BoxLayout(pnlDuKien, BoxLayout.Y_AXIS));
             pnlDuKien.setBorder(new EmptyBorder(10, 14, 10, 14));
             pnlDuKien.setAlignmentX(Component.LEFT_ALIGNMENT);
+            pnlDuKien.setMaximumSize(new Dimension(Integer.MAX_VALUE, 96));
             pnlDuKien.add(lblTienHoanDuKien);
             pnlDuKien.add(Box.createVerticalStrut(3));
             pnlDuKien.add(lblDiemThuHoiDuKien);
@@ -348,8 +419,18 @@ public final class DoiTraDialog {
         private void capNhatGioiHanSoLuong() {
             int idx = cmbSanPham.getSelectedIndex();
             if (idx >= 0 && idx < hd.getDanhSachDong().size()) {
-                int max = Math.max(1, hd.getDanhSachDong().get(idx).getSoLuongConLai());
-                spnSoLuong.setModel(new SpinnerNumberModel(1, 1, max, 1));
+                int conLai = hd.getDanhSachDong().get(idx).getSoLuongConLai();
+                if (conLai <= 0) {
+                    spnSoLuong.setModel(new SpinnerNumberModel(0, 0, 0, 1));
+                    spnSoLuong.setEnabled(false);
+                    btnGui.setEnabled(false);
+                    btnGui.setToolTipText("Sản phẩm này đã dùng hết số lượng có thể đổi/trả (DT-02).");
+                } else {
+                    spnSoLuong.setModel(new SpinnerNumberModel(1, 1, conLai, 1));
+                    spnSoLuong.setEnabled(true);
+                    btnGui.setEnabled(true);
+                    btnGui.setToolTipText(null);
+                }
             }
         }
 
@@ -367,6 +448,14 @@ public final class DoiTraDialog {
             lblThongTinDong.setForeground(dong.getSoLuongConLai() > 0 ? UiTheme.ACCENT_BLUE : UiTheme.DANGER_RED);
 
             int sl = (Integer) spnSoLuong.getValue();
+            if (dong.getSoLuongConLai() <= 0 || sl <= 0) {
+                lblTienHoanDuKien.setText("Sản phẩm này đã hết lượt đổi/trả (Còn trả: 0/" + dong.getSoLuong() + ").");
+                lblTienHoanDuKien.setForeground(UiTheme.DANGER_RED);
+                lblDiemThuHoiDuKien.setText("Điểm thu hồi dự kiến (TD-06): 0 điểm");
+                lblTacDongKho.setText("Vui lòng chọn sản phẩm khác hoặc quay lại chọn hóa đơn khác.");
+                return;
+            }
+            lblTienHoanDuKien.setForeground(UiTheme.BRAND_EMERALD_DARK);
             HinhThucXuLy huong = (HinhThucXuLy) cmbHuongXuLy.getSelectedItem();
             TinhTrangKhiDoiTra tt = (TinhTrangKhiDoiTra) cmbTinhTrang.getSelectedItem();
             BigDecimal hoan = DoiTraBUS.tinhTienHoanDuKien(huong.name(), dong.getGiaThucTra(), sl);
@@ -408,7 +497,9 @@ public final class DoiTraDialog {
         pnlThongTin.add(UiTheme.taoNhan("Người duyệt: " + (p.getTenNguoiDuyet().isEmpty() ? "Chưa duyệt" : p.getTenNguoiDuyet()),
                 13, Font.PLAIN, UiTheme.TEXT_PRIMARY));
         pnlThongTin.add(UiTheme.taoNhan("Liên hệ: " + p.getTenLienHe() + " - " + p.getSdtLienHe(), 13, Font.PLAIN, UiTheme.TEXT_PRIMARY));
-        pnlThongTin.add(UiTheme.taoNhan("Hướng xử lý: " + p.getHuongXuLy() + " | Tình trạng: " + p.getTinhTrangSP(),
+        pnlThongTin.add(UiTheme.taoNhan(
+                "Hướng xử lý: " + dinhDangHuongXuLy(p.getHuongXuLy())
+                + " | Tình trạng: " + dinhDangTinhTrangSP(p.getTinhTrangSP()),
                 13, Font.BOLD, UiTheme.BRAND_EMERALD_DARK));
         pnlThongTin.add(Box.createVerticalStrut(8));
         pnlThongTin.add(UiTheme.taoNhan("Lý do: " + p.getLyDo(), 13, Font.PLAIN, UiTheme.TEXT_MUTED));
@@ -461,11 +552,28 @@ public final class DoiTraDialog {
         dlg.setVisible(true);
     }
 
+    private static String dinhDangHuongXuLy(String ma) {
+        try {
+            return HinhThucXuLy.tuCSDL(ma).getTenHienThi();
+        } catch (Exception ex) {
+            return ma;
+        }
+    }
+
+    private static String dinhDangTinhTrangSP(String ma) {
+        try {
+            return TinhTrangKhiDoiTra.tuCSDL(ma).getTenHienThi();
+        } catch (Exception ex) {
+            return ma;
+        }
+    }
+
     private static JPanel taoBannerBuoc(String tieuDe) {
         UiTheme.RoundedPanel banner = new UiTheme.RoundedPanel(UiTheme.DATE_BADGE_BG, UiTheme.DATE_BADGE_BORDER, 8);
         banner.setLayout(new BorderLayout());
         banner.setBorder(new EmptyBorder(8, 12, 8, 12));
         banner.setAlignmentX(Component.LEFT_ALIGNMENT);
+        banner.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
         banner.add(UiTheme.taoNhan(tieuDe, 12, Font.BOLD, UiTheme.DATE_BADGE_FG), BorderLayout.CENTER);
         return banner;
     }
@@ -508,8 +616,12 @@ public final class DoiTraDialog {
         return txt;
     }
 
-    private static void themTruong(JPanel pnl, String nhan, Component comp) {
+    private static void themTruong(JPanel pnl, String nhan, JComponent comp) {
         pnl.add(UiTheme.taoNhanTrai(nhan, 12, Font.BOLD, UiTheme.TEXT_MUTED));
+        pnl.add(Box.createVerticalStrut(3));
+        comp.setAlignmentX(Component.LEFT_ALIGNMENT);
+        Dimension pref = comp.getPreferredSize();
+        comp.setMaximumSize(new Dimension(Integer.MAX_VALUE, Math.max(36, pref.height)));
         pnl.add(comp);
         pnl.add(Box.createVerticalStrut(7));
     }

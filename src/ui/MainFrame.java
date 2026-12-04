@@ -289,7 +289,24 @@ public class MainFrame extends JFrame {
                 () -> { if (btnMenuMap.containsKey("Hóa đơn")) showPage("Hóa đơn"); },
                 () -> { if (btnMenuMap.containsKey("Thống kê")) showPage("Thống kê"); },
                 () -> showPage("Đổi / trả"),
-                () -> showPage("Lịch làm việc"));
+                () -> showPage("Lịch làm việc"),
+                () -> moSanPhamLocNhanh("SAP_HET"),
+                () -> moSanPhamLocNhanh("HET_HANG"),
+                () -> moSanPhamLocNhanh("TAT_CA"));
+    }
+
+    private void moSanPhamLocNhanh(String cheDo) {
+        showPage("Sản phẩm");
+        JPanel page = pnlTrangMap.get("Sản phẩm");
+        if (page instanceof SanPhamPanel sp) {
+            if ("HET_HANG".equals(cheDo)) {
+                sp.locChiHetHang();
+            } else if ("SAP_HET".equals(cheDo)) {
+                sp.locChiSapHetHang();
+            } else {
+                sp.datLaiBoLocMacDinh();
+            }
+        }
     }
 
     private JPanel taoKhuVucChinh() {

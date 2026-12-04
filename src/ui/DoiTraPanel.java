@@ -8,6 +8,8 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.math.BigDecimal;
@@ -36,6 +38,8 @@ import util.HoTroPhimTat;
 public class DoiTraPanel extends JPanel implements HoTroPhimTat {
 
     private static final DateTimeFormatter DINH_DANG_GIO = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
+    private static final String GOI_Y_TIM_KIEM =
+            "Tìm theo: Mã phiếu, Mã HĐ, Tên/Mã SP, Serial/IMEI, Khách hàng, SĐT, Ngày lập, NV, Lý do...";
 
     private final boolean laQuanLy;
     private final DoiTraBUS doiTraBUS;
@@ -43,6 +47,8 @@ public class DoiTraPanel extends JPanel implements HoTroPhimTat {
     private final List<PhieuDoiTraDTO> dsPhieuHienThi = new ArrayList<>();
 
     private final JTextField txtTimKiem = new JTextField();
+    private final JComboBox<String> cmbHuongXuLy = new JComboBox<>(
+            new String[]{"Tất cả hướng xử lý", "Trả hàng & hoàn tiền", "Đổi SP tương đương"});
     private final JComboBox<String> cmbTrangThai = new JComboBox<>(
             new String[]{"Tất cả trạng thái", "Chờ duyệt", "Đã duyệt", "Từ chối"});
     private final JLabel lblChoDuyet = UiTheme.taoNhan("0", 22, Font.BOLD, UiTheme.WARN_AMBER);
@@ -66,15 +72,20 @@ public class DoiTraPanel extends JPanel implements HoTroPhimTat {
 
     @Override
     public void phimThemMoi() {
-        if (!laQuanLy) {
-            DoiTraDialog.moChonHoaDon(this, doiTraBUS, this::lamMoiTuCSDL);
+        if (laQuanLy) {
+            UiTheme.hienThiThongBao(this,
+                    "Quản lý không tự lập phiếu đổi/trả. Vui lòng chọn phiếu Chờ duyệt để xét duyệt.");
+            return;
         }
+        DoiTraDialog.moChonHoaDon(this, doiTraBUS, this::lamMoiTuCSDL);
     }
 
     @Override
     public void phimTimKiem() {
         txtTimKiem.requestFocusInWindow();
-        txtTimKiem.selectAll();
+        if (!laGoiYTimKiem()) {
+            txtTimKiem.selectAll();
+        }
     }
 
     @Override
@@ -155,19 +166,55 @@ public class DoiTraPanel extends JPanel implements HoTroPhimTat {
 
         JPanel pnlLoc = new JPanel(new BorderLayout(10, 0));
         pnlLoc.setOpaque(false);
-        UiTheme.dinhDangInput(txtTimKiem);
+        cauHinhOTimKiem();
+
+        JPanel pnlBoLocPhai = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        pnlBoLocPhai.setOpaque(false);
+        UiTheme.dinhDangComboBox(cmbHuongXuLy);
         UiTheme.dinhDangComboBox(cmbTrangThai);
-        cmbTrangThai.setPreferredSize(new Dimension(180, 36));
-        txtTimKiem.setToolTipText("Tìm theo mã phiếu, mã hóa đơn, sản phẩm, tên hoặc SĐT (Ctrl + F)");
+        cmbHuongXuLy.setPreferredSize(new Dimension(185, 36));
+        cmbTrangThai.setPreferredSize(new Dimension(165, 36));
+        pnlBoLocPhai.add(cmbHuongXuLy);
+        pnlBoLocPhai.add(cmbTrangThai);
+
         UiTheme.khiThayDoiText(txtTimKiem, this::locBang);
+        cmbHuongXuLy.addActionListener(e -> locBang());
         cmbTrangThai.addActionListener(e -> locBang());
         pnlLoc.add(txtTimKiem, BorderLayout.CENTER);
-        pnlLoc.add(cmbTrangThai, BorderLayout.EAST);
+        pnlLoc.add(pnlBoLocPhai, BorderLayout.EAST);
         pnlBang.add(pnlLoc, BorderLayout.NORTH);
 
         cauHinhBang();
         pnlBang.add(UiTheme.bocScrollPane(tblPhieu), BorderLayout.CENTER);
         return pnlBang;
+    }
+
+    private void cauHinhOTimKiem() {
+        UiTheme.dinhDangInput(txtTimKiem);
+        txtTimKiem.setToolTipText(GOI_Y_TIM_KIEM + " (Ctrl + F)");
+        txtTimKiem.setText(GOI_Y_TIM_KIEM);
+        txtTimKiem.setForeground(UiTheme.TEXT_SUBTLE);
+        txtTimKiem.addFocusListener(new FocusAdapter() {
+            @Override
+            public void focusGained(FocusEvent e) {
+                if (laGoiYTimKiem()) {
+                    txtTimKiem.setText("");
+                    txtTimKiem.setForeground(UiTheme.TEXT_PRIMARY);
+                }
+            }
+
+            @Override
+            public void focusLost(FocusEvent e) {
+                if (txtTimKiem.getText().trim().isEmpty()) {
+                    txtTimKiem.setText(GOI_Y_TIM_KIEM);
+                    txtTimKiem.setForeground(UiTheme.TEXT_SUBTLE);
+                }
+            }
+        });
+    }
+
+    private boolean laGoiYTimKiem() {
+        return GOI_Y_TIM_KIEM.equals(txtTimKiem.getText());
     }
 
     private JPanel taoBuocCard(String tieuDe, String moTa) {
@@ -241,21 +288,30 @@ public class DoiTraPanel extends JPanel implements HoTroPhimTat {
     }
 
     private void locBang() {
-        String tuKhoa = txtTimKiem.getText().trim().toLowerCase();
+        String tuKhoa = laGoiYTimKiem() ? "" : txtTimKiem.getText().trim().toLowerCase();
         String trangThaiLoc = String.valueOf(cmbTrangThai.getSelectedItem());
+        String huongLoc = String.valueOf(cmbHuongXuLy.getSelectedItem());
         mdlBang.setRowCount(0);
         dsPhieuHienThi.clear();
 
         for (PhieuDoiTraDTO p : dsTatCaPhieu) {
             String tenTrangThai = tenTrangThai(p.getTrangThai());
+            String tenHuong = "HOAN_TIEN".equals(p.getHuongXuLy()) ? "Trả hàng & hoàn tiền" : "Đổi SP tương đương";
+            String ngayLapStr = p.getNgayLap().format(DINH_DANG_GIO);
+
             boolean khopTT = "Tất cả trạng thái".equals(trangThaiLoc) || tenTrangThai.equals(trangThaiLoc);
+            boolean khopHuong = "Tất cả hướng xử lý".equals(huongLoc) || tenHuong.equals(huongLoc);
             boolean khopTK = tuKhoa.isEmpty()
                     || p.getMaPhieu().toLowerCase().contains(tuKhoa)
                     || p.getMaHD().toLowerCase().contains(tuKhoa)
                     || p.getTomTatSanPham().toLowerCase().contains(tuKhoa)
                     || p.getTenLienHe().toLowerCase().contains(tuKhoa)
-                    || p.getSdtLienHe().toLowerCase().contains(tuKhoa);
-            if (khopTT && khopTK) {
+                    || p.getSdtLienHe().toLowerCase().contains(tuKhoa)
+                    || p.getTenNguoiLap().toLowerCase().contains(tuKhoa)
+                    || p.getTenNguoiDuyet().toLowerCase().contains(tuKhoa)
+                    || p.getLyDo().toLowerCase().contains(tuKhoa)
+                    || ngayLapStr.toLowerCase().contains(tuKhoa);
+            if (khopTT && khopHuong && khopTK) {
                 dsPhieuHienThi.add(p);
                 BigDecimal hoan = p.getTongTienHoan();
                 mdlBang.addRow(new Object[]{
@@ -264,10 +320,10 @@ public class DoiTraPanel extends JPanel implements HoTroPhimTat {
                     p.getTomTatSanPham().isEmpty() ? "—" : p.getTomTatSanPham(),
                     p.getTenLienHe(),
                     p.getSdtLienHe(),
-                    "HOAN_TIEN".equals(p.getHuongXuLy()) ? "Trả hàng & hoàn tiền" : "Đổi SP tương đương",
+                    tenHuong,
                     hoan.signum() > 0 ? UiTheme.dinhDangTien(hoan) : "0 đ (Đổi mới)",
                     tenTrangThai,
-                    p.getNgayLap().format(DINH_DANG_GIO)
+                    ngayLapStr
                 });
             }
         }

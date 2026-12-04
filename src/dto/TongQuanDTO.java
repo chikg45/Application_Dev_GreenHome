@@ -15,6 +15,7 @@ public class TongQuanDTO {
     private int soGiaoDich7Ngay;
     private int soPhieuChoDuyet;
     private int soSanPhamSapHet;
+    private int soSanPhamHetHang;
     private Map<String, Long> doanhThuTheoNgay;
     private List<String[]> giaoDichGanDay;
     private List<String[]> lichLamViecSapToi;
@@ -24,11 +25,21 @@ public class TongQuanDTO {
                        Map<String, Long> doanhThuTheoNgay,
                        List<String[]> giaoDichGanDay,
                        List<String[]> lichLamViecSapToi) {
+        this(tienBan7Ngay, tienHoan7Ngay, soGiaoDich7Ngay, soPhieuChoDuyet,
+                soSanPhamSapHet, 0, doanhThuTheoNgay, giaoDichGanDay, lichLamViecSapToi);
+    }
+
+    public TongQuanDTO(BigDecimal tienBan7Ngay, BigDecimal tienHoan7Ngay, int soGiaoDich7Ngay,
+                       int soPhieuChoDuyet, int soSanPhamSapHet, int soSanPhamHetHang,
+                       Map<String, Long> doanhThuTheoNgay,
+                       List<String[]> giaoDichGanDay,
+                       List<String[]> lichLamViecSapToi) {
         this.tienBan7Ngay = tienBan7Ngay != null ? tienBan7Ngay : BigDecimal.ZERO;
         this.tienHoan7Ngay = tienHoan7Ngay != null ? tienHoan7Ngay : BigDecimal.ZERO;
         this.soGiaoDich7Ngay = soGiaoDich7Ngay;
         this.soPhieuChoDuyet = soPhieuChoDuyet;
         this.soSanPhamSapHet = soSanPhamSapHet;
+        this.soSanPhamHetHang = soSanPhamHetHang;
         this.doanhThuTheoNgay = new LinkedHashMap<>(doanhThuTheoNgay);
         this.giaoDichGanDay = new ArrayList<>(giaoDichGanDay);
         this.lichLamViecSapToi = new ArrayList<>(lichLamViecSapToi);
@@ -40,6 +51,7 @@ public class TongQuanDTO {
     public int getSoGiaoDich7Ngay() { return soGiaoDich7Ngay; }
     public int getSoPhieuChoDuyet() { return soPhieuChoDuyet; }
     public int getSoSanPhamSapHet() { return soSanPhamSapHet; }
+    public int getSoSanPhamHetHang() { return soSanPhamHetHang; }
     public Map<String, Long> getDoanhThuTheoNgay() { return new LinkedHashMap<>(doanhThuTheoNgay); }
     public List<String[]> getGiaoDichGanDay() { return new ArrayList<>(giaoDichGanDay); }
     public List<String[]> getLichLamViecSapToi() { return new ArrayList<>(lichLamViecSapToi); }

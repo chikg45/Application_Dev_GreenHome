@@ -405,4 +405,34 @@ public class SanPhamPanel extends JPanel implements HoTroPhimTat {
             UiTheme.hienThiLoi(this, ex);
         }
     }
+
+    /** Đặt lại toàn bộ bộ lọc về mặc định (hiện tất cả sản phẩm). */
+    public void datLaiBoLocMacDinh() {
+        txtTimKiem.setText("");
+        cmbDanhMuc.setSelectedIndex(0);
+        cmbThuongHieu.setSelectedIndex(0);
+        cmbTrangThai.setSelectedIndex(0);
+        chkChiXemSapHet.setSelected(false);
+        apDungBoLoc();
+    }
+
+    /** Lọc nhanh chỉ hiển thị sản phẩm đã hết hàng. */
+    public void locChiHetHang() {
+        txtTimKiem.setText("");
+        cmbDanhMuc.setSelectedIndex(0);
+        cmbThuongHieu.setSelectedIndex(0);
+        chkChiXemSapHet.setSelected(false);
+        cmbTrangThai.setSelectedItem(TinhTrangSP.HetHang);
+        apDungBoLoc();
+    }
+
+    /** Lọc nhanh chỉ hiển thị sản phẩm sắp hết hàng. */
+    public void locChiSapHetHang() {
+        txtTimKiem.setText("");
+        cmbDanhMuc.setSelectedIndex(0);
+        cmbThuongHieu.setSelectedIndex(0);
+        cmbTrangThai.setSelectedIndex(0);
+        chkChiXemSapHet.setSelected(true);
+        apDungBoLoc();
+    }
 }

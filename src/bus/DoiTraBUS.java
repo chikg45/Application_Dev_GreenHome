@@ -194,7 +194,8 @@ public class DoiTraBUS {
             throw new IllegalArgumentException("Chỉ Quản lý mới được phê duyệt hoặc từ chối phiếu.");
         }
         if (!canQuanLy && vaiTro != VaiTro.NHAN_VIEN_BAN_HANG) {
-            throw new IllegalArgumentException("Chỉ Nhân viên bán hàng mới được lập phiếu đổi/trả.");
+            throw new IllegalArgumentException(
+                    "Chỉ Nhân viên bán hàng mới được lập phiếu đổi/trả. Quản lý chỉ thực hiện phê duyệt.");
         }
     }
 

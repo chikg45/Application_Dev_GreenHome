@@ -522,11 +522,13 @@ public class DoiTraDAO {
     private void capNhatTonHoanTienHangTot(Connection conn, String maSP, int soLuong) throws SQLException {
         String sql = "UPDATE dbo.SanPham "
                 + "SET soLuongTon = soLuongTon + ?, "
-                + "    tinhTrang = CASE WHEN tinhTrang = 'HET_HANG' THEN 'DANG_KINH_DOANH' ELSE tinhTrang END "
+                + "    tinhTrang = CASE WHEN tinhTrang = 'HET_HANG' AND (soLuongTon + ? - soLuongLoi) > 0 "
+                + "                     THEN 'DANG_KINH_DOANH' ELSE tinhTrang END "
                 + "WHERE maSP = ?";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, soLuong);
-            ps.setString(2, maSP);
+            ps.setInt(2, soLuong);
+            ps.setString(3, maSP);
             ps.executeUpdate();
         }
     }

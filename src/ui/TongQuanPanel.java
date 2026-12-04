@@ -6,6 +6,7 @@ import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
@@ -16,6 +17,8 @@ import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
 import java.awt.RenderingHints;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.awt.geom.Path2D;
 import java.math.BigDecimal;
 import java.util.LinkedHashMap;
@@ -37,7 +40,7 @@ import util.PhienDangNhap;
 
 /**
  * Man hinh Tong quan (Dashboard) cua he thong Green Home (Studio Light Mode).
- * Hien thi 4 chi so KPI, bieu do doanh thu 7 ngay, viec can xu ly, giao dich gan day va lich ca.
+ * Tu dong dieu chinh goc nhin theo vai tro Quan ly (toan cua hang) va Nhan vien ban hang (ca nhan & canh bao ton kho).
  */
 public class TongQuanPanel extends JPanel {
 
@@ -49,6 +52,9 @@ public class TongQuanPanel extends JPanel {
     private final Runnable dieuHuongThongKe;
     private final Runnable dieuHuongDoiTra;
     private final Runnable dieuHuongLich;
+    private final Runnable dieuHuongSanPhamSapHet;
+    private final Runnable dieuHuongSanPhamHetHang;
+    private final Runnable dieuHuongKhoSanPham;
 
     private final JLabel lblKpiDoanhThu = UiTheme.taoNhanTrai("0 đ", 21, Font.BOLD, UiTheme.TEXT_PRIMARY);
     private final JLabel lblKpiTienHoan = UiTheme.taoNhanTrai("0 đ", 21, Font.BOLD, UiTheme.DANGER_RED);
@@ -56,8 +62,9 @@ public class TongQuanPanel extends JPanel {
     private final JLabel lblKpiSoHD = UiTheme.taoNhanTrai("0", 21, Font.BOLD, UiTheme.WARN_AMBER);
     private final JLabel lblSoChoDuyet = UiTheme.taoNhanTrai("0", 15, Font.BOLD, UiTheme.WARN_AMBER_TEXT);
     private final JLabel lblSoSapHet = UiTheme.taoNhanTrai("0", 15, Font.BOLD, UiTheme.DANGER_RED);
-    private final JLabel lblTrangThaiTongQuan = UiTheme.taoNhanTrai(
-            "Số liệu thời gian thực từ SQL Server (7 ngày gần nhất)", 12, Font.PLAIN, UiTheme.TEXT_SUBTLE);
+    private final JLabel lblSoSapHetNV = UiTheme.taoNhanTrai("0", 15, Font.BOLD, UiTheme.WARN_AMBER_TEXT);
+    private final JLabel lblSoHetHangNV = UiTheme.taoNhanTrai("0", 15, Font.BOLD, UiTheme.DANGER_RED);
+    private final JLabel lblTrangThaiTongQuan;
 
     private final SalesChart pnlBieuDoTongQuan = new SalesChart();
     private final DefaultTableModel mdlGiaoDich = UiTheme.taoModelBang(
@@ -68,7 +75,9 @@ public class TongQuanPanel extends JPanel {
 
     public TongQuanPanel(String tenNguoiDung, boolean laQuanLy, ThongKeBUS thongKeBUS,
                          Runnable dieuHuongBanHang, Runnable dieuHuongHoaDon,
-                         Runnable dieuHuongThongKe, Runnable dieuHuongDoiTra, Runnable dieuHuongLich) {
+                         Runnable dieuHuongThongKe, Runnable dieuHuongDoiTra,
+                         Runnable dieuHuongLich, Runnable dieuHuongSanPhamSapHet,
+                         Runnable dieuHuongSanPhamHetHang, Runnable dieuHuongKhoSanPham) {
         this.tenNguoiDung = tenNguoiDung;
         this.laQuanLy = laQuanLy;
         this.thongKeBUS = thongKeBUS != null ? thongKeBUS : new ThongKeBUS();
@@ -77,11 +86,28 @@ public class TongQuanPanel extends JPanel {
         this.dieuHuongThongKe = dieuHuongThongKe;
         this.dieuHuongDoiTra = dieuHuongDoiTra;
         this.dieuHuongLich = dieuHuongLich;
+        this.dieuHuongSanPhamSapHet = dieuHuongSanPhamSapHet;
+        this.dieuHuongSanPhamHetHang = dieuHuongSanPhamHetHang;
+        this.dieuHuongKhoSanPham = dieuHuongKhoSanPham;
+        this.lblTrangThaiTongQuan = UiTheme.taoNhanTrai(moTaPhamViMacDinh(), 12, Font.PLAIN, UiTheme.TEXT_SUBTLE);
 
         setLayout(new BorderLayout());
         setBackground(UiTheme.BG_APP);
         taoGiaoDien();
         taiDuLieuTongQuan();
+    }
+
+    public TongQuanPanel(String tenNguoiDung, boolean laQuanLy, ThongKeBUS thongKeBUS,
+                         Runnable dieuHuongBanHang, Runnable dieuHuongHoaDon,
+                         Runnable dieuHuongThongKe, Runnable dieuHuongDoiTra, Runnable dieuHuongLich) {
+        this(tenNguoiDung, laQuanLy, thongKeBUS, dieuHuongBanHang, dieuHuongHoaDon,
+                dieuHuongThongKe, dieuHuongDoiTra, dieuHuongLich, null, null, null);
+    }
+
+    private String moTaPhamViMacDinh() {
+        return laQuanLy
+                ? "Số liệu toàn cửa hàng theo thời gian thực từ SQL Server (7 ngày gần nhất)"
+                : "Số liệu bán hàng cá nhân của bạn từ SQL Server (7 ngày gần nhất)";
     }
 
     private void taoGiaoDien() {
@@ -95,9 +121,10 @@ public class TongQuanPanel extends JPanel {
         pnlNoiDung.add(taoHangKpi());
         pnlNoiDung.add(Box.createVerticalStrut(16));
 
-        JPanel pnlHang1 = taoHangHaiCot(taoCardBieuDo(), taoCardCanXuLy(), 0.63);
-        pnlHang1.setPreferredSize(new Dimension(850, 270));
-        pnlHang1.setMaximumSize(new Dimension(Integer.MAX_VALUE, 270));
+        JPanel pnlCotPhaiHang1 = laQuanLy ? taoCardCanXuLy() : taoCardCanhBaoVaThaoTacNV();
+        JPanel pnlHang1 = taoHangHaiCot(taoCardBieuDo(), pnlCotPhaiHang1, 0.63);
+        pnlHang1.setPreferredSize(new Dimension(850, 286));
+        pnlHang1.setMaximumSize(new Dimension(Integer.MAX_VALUE, 286));
         pnlHang1.setAlignmentX(Component.LEFT_ALIGNMENT);
         pnlNoiDung.add(pnlHang1);
         pnlNoiDung.add(Box.createVerticalStrut(16));
@@ -143,7 +170,9 @@ public class TongQuanPanel extends JPanel {
         JPanel pnlChu = UiTheme.taoBoxDoc();
         pnlChu.add(UiTheme.taoNhanTrai("Xin chào, " + tenNguoiDung, 22, Font.BOLD, UiTheme.TEXT_PRIMARY));
         pnlChu.add(Box.createVerticalStrut(5));
-        pnlChu.add(UiTheme.taoNhanTrai("Theo dõi hoạt động cửa hàng và các công việc cần xử lý.",
+        pnlChu.add(UiTheme.taoNhanTrai(
+                laQuanLy ? "Theo dõi hoạt động toàn cửa hàng và các công việc cần phê duyệt."
+                         : "Theo dõi doanh số cá nhân, ca trực và cảnh báo tồn kho tại quầy.",
                 13, Font.PLAIN, UiTheme.TEXT_MUTED));
         pnlChao.add(pnlChu, BorderLayout.WEST);
 
@@ -168,10 +197,17 @@ public class TongQuanPanel extends JPanel {
         pnlKpis.setOpaque(false);
         pnlKpis.setAlignmentX(Component.LEFT_ALIGNMENT);
         pnlKpis.setMaximumSize(new Dimension(Integer.MAX_VALUE, 114));
-        pnlKpis.add(taoTheKpi("Doanh thu 7 ngày", lblKpiDoanhThu, "Tiền bán đã thanh toán", "wallet", UiTheme.ACCENT_BLUE));
-        pnlKpis.add(taoTheKpi("Tiền hoàn 7 ngày", lblKpiTienHoan, "Phiếu đổi/trả đã duyệt", "return", UiTheme.DANGER_RED));
-        pnlKpis.add(taoTheKpi("Doanh thu thuần", lblKpiThuan, "Doanh thu sau hoàn trả", "chart", UiTheme.BRAND_EMERALD));
-        pnlKpis.add(taoTheKpi("Hóa đơn 7 ngày", lblKpiSoHD, "Giao dịch hoàn tất", "clipboard", UiTheme.WARN_AMBER));
+        if (laQuanLy) {
+            pnlKpis.add(taoTheKpi("Doanh thu 7 ngày", lblKpiDoanhThu, "Toàn cửa hàng đã thanh toán", "wallet", UiTheme.ACCENT_BLUE));
+            pnlKpis.add(taoTheKpi("Tiền hoàn 7 ngày", lblKpiTienHoan, "Phiếu đổi/trả đã duyệt", "return", UiTheme.DANGER_RED));
+            pnlKpis.add(taoTheKpi("Doanh thu thuần", lblKpiThuan, "Doanh thu sau hoàn trả", "chart", UiTheme.BRAND_EMERALD));
+            pnlKpis.add(taoTheKpi("Hóa đơn 7 ngày", lblKpiSoHD, "Giao dịch toàn cửa hàng", "clipboard", UiTheme.WARN_AMBER));
+        } else {
+            pnlKpis.add(taoTheKpi("Doanh số của tôi (7 ngày)", lblKpiDoanhThu, "Hóa đơn do bạn lập", "wallet", UiTheme.ACCENT_BLUE));
+            pnlKpis.add(taoTheKpi("Tiền hoàn đã duyệt", lblKpiTienHoan, "Từ phiếu đổi/trả bạn lập", "return", UiTheme.DANGER_RED));
+            pnlKpis.add(taoTheKpi("Doanh số thuần của tôi", lblKpiThuan, "Doanh số sau hoàn trả", "chart", UiTheme.BRAND_EMERALD));
+            pnlKpis.add(taoTheKpi("Hóa đơn của tôi (7 ngày)", lblKpiSoHD, "Giao dịch bạn đã chốt", "clipboard", UiTheme.WARN_AMBER));
+        }
         return pnlKpis;
     }
 
@@ -209,20 +245,28 @@ public class TongQuanPanel extends JPanel {
         lblKpiSoHD.setText(String.valueOf(dto.getSoGiaoDich7Ngay()));
         lblSoChoDuyet.setText(String.valueOf(dto.getSoPhieuChoDuyet()));
         lblSoSapHet.setText(String.valueOf(dto.getSoSanPhamSapHet()));
-        lblTrangThaiTongQuan.setText("Số liệu thời gian thực từ SQL Server (7 ngày gần nhất)");
+        lblSoSapHetNV.setText(String.valueOf(dto.getSoSanPhamSapHet()));
+        lblSoHetHangNV.setText(String.valueOf(dto.getSoSanPhamHetHang()));
+        lblTrangThaiTongQuan.setText(moTaPhamViMacDinh());
 
         pnlBieuDoTongQuan.capNhatDuLieu(dto.getDoanhThuTheoNgay());
 
         mdlGiaoDich.setRowCount(0);
-        for (String[] row : dto.getGiaoDichGanDay()) {
-            mdlGiaoDich.addRow(new Object[]{
-                row[0], row[1], UiTheme.dinhDangTien(new BigDecimal(row[2])), row[3]
-            });
+        if (dto.getGiaoDichGanDay().isEmpty()) {
+            mdlGiaoDich.addRow(new Object[]{"—", "Chưa có giao dịch gần đây", "0 đ", "—"});
+        } else {
+            for (String[] row : dto.getGiaoDichGanDay()) {
+                mdlGiaoDich.addRow(new Object[]{
+                    row[0], row[1], UiTheme.dinhDangTien(parseTienAnToan(row[2])), row[3]
+                });
+            }
         }
 
         pnlLichSapToi.removeAll();
         if (dto.getLichLamViecSapToi().isEmpty()) {
-            pnlLichSapToi.add(UiTheme.taoNhanTrai("Chưa có ca làm việc sắp tới.", 12, Font.PLAIN, UiTheme.TEXT_MUTED));
+            pnlLichSapToi.add(UiTheme.taoNhanTrai(
+                    laQuanLy ? "Chưa có ca làm việc sắp tới." : "Bạn chưa có ca trực nào được phân công sắp tới.",
+                    12, Font.PLAIN, UiTheme.TEXT_MUTED));
         } else {
             Color[] mauCa = {UiTheme.ACCENT_BLUE, UiTheme.WARN_AMBER, UiTheme.BRAND_EMERALD};
             int idx = 0;
@@ -237,6 +281,17 @@ public class TongQuanPanel extends JPanel {
         }
         pnlLichSapToi.revalidate();
         pnlLichSapToi.repaint();
+    }
+
+    private static BigDecimal parseTienAnToan(String chuoiTien) {
+        if (chuoiTien == null || chuoiTien.isBlank()) {
+            return BigDecimal.ZERO;
+        }
+        try {
+            return new BigDecimal(chuoiTien.trim());
+        } catch (NumberFormatException ex) {
+            return BigDecimal.ZERO;
+        }
     }
 
     private JPanel taoTheKpi(String tieuDe, JLabel lblGiaTri, String moTa, String icon, Color mauNhan) {
@@ -287,31 +342,109 @@ public class TongQuanPanel extends JPanel {
     }
 
     private JPanel taoCardBieuDo() {
-        UiTheme.RoundedPanel pnlCard = taoSection("Doanh thu 7 ngày gần nhất", "Tổng giá trị hóa đơn theo ngày",
-                "Chi tiết", () -> { if (dieuHuongThongKe != null) dieuHuongThongKe.run(); });
+        UiTheme.RoundedPanel pnlCard = laQuanLy
+                ? taoSection("Doanh thu 7 ngày gần nhất", "Tổng giá trị hóa đơn toàn cửa hàng theo ngày",
+                        "Chi tiết", () -> { if (dieuHuongThongKe != null) dieuHuongThongKe.run(); })
+                : taoSection("Doanh số cá nhân 7 ngày gần nhất", "Tổng giá trị hóa đơn do bạn lập theo ngày",
+                        null, null);
         pnlCard.add(pnlBieuDoTongQuan, BorderLayout.CENTER);
         return pnlCard;
     }
 
     private JPanel taoCardCanXuLy() {
-        UiTheme.RoundedPanel pnlCard = taoSection("Cần xử lý", "Công việc đang chờ", "Xem tất cả",
+        UiTheme.RoundedPanel pnlCard = taoSection("Cần xử lý", "Công việc đang chờ Quản lý", "Xem tất cả",
                 () -> { if (dieuHuongDoiTra != null) dieuHuongDoiTra.run(); });
         JPanel pnlDanhSach = UiTheme.taoBoxDoc();
         pnlDanhSach.setBorder(new EmptyBorder(6, 0, 0, 0));
         pnlDanhSach.add(taoMucCanXuLy("Phiếu đổi / trả chờ duyệt", "Cần Quản lý kiểm tra và phê duyệt",
-                "clipboard", UiTheme.WARN_AMBER, lblSoChoDuyet));
+                "clipboard", UiTheme.WARN_AMBER, lblSoChoDuyet,
+                () -> { if (dieuHuongDoiTra != null) dieuHuongDoiTra.run(); }));
         pnlDanhSach.add(UiTheme.taoDuongKe());
         pnlDanhSach.add(taoMucCanXuLy("Sản phẩm sắp hết hàng", "Tồn sẵn bán chạm ngưỡng cảnh báo",
-                "box", UiTheme.DANGER_RED, lblSoSapHet));
+                "box", UiTheme.DANGER_RED, lblSoSapHet, dieuHuongSanPhamSapHet));
         pnlCard.add(pnlDanhSach, BorderLayout.CENTER);
         return pnlCard;
     }
 
-    private JPanel taoMucCanXuLy(String tieuDe, String moTa, String icon, Color mau, JLabel lblDem) {
+    private JPanel taoCardCanhBaoVaThaoTacNV() {
+        UiTheme.RoundedPanel pnlCard = taoSection("Cảnh báo tồn kho & Thao tác nhanh",
+                "Bấm vào cảnh báo để lọc nhanh danh sách sản phẩm", "Kho SP", dieuHuongKhoSanPham);
+        JPanel pnlDanhSach = UiTheme.taoBoxDoc();
+        pnlDanhSach.setBorder(new EmptyBorder(2, 0, 0, 0));
+
+        pnlDanhSach.add(taoMucCanXuLyNho("Sản phẩm sắp hết hàng", "Chạm ngưỡng tồn tối thiểu",
+                "box", UiTheme.WARN_AMBER, lblSoSapHetNV, dieuHuongSanPhamSapHet));
+        pnlDanhSach.add(UiTheme.taoDuongKe());
+        pnlDanhSach.add(taoMucCanXuLyNho("Sản phẩm đã hết hàng", "Tồn sẵn bán = 0, báo khách khi hỏi",
+                "box", UiTheme.DANGER_RED, lblSoHetHangNV, dieuHuongSanPhamHetHang));
+        pnlDanhSach.add(Box.createVerticalStrut(6));
+        pnlDanhSach.add(taoNutThaoTacNhanh("Tiếp nhận / Tra cứu đổi trả", "Lập phiếu đổi trả trong hạn 7 ngày",
+                "return", UiTheme.BRAND_EMERALD, dieuHuongDoiTra));
+        pnlDanhSach.add(Box.createVerticalStrut(6));
+        pnlDanhSach.add(taoNutThaoTacNhanh("Tra cứu hóa đơn đã lập", "Xem chi tiết và in lại hóa đơn",
+                "clipboard", UiTheme.ACCENT_BLUE, dieuHuongHoaDon));
+
+        pnlCard.add(pnlDanhSach, BorderLayout.CENTER);
+        return pnlCard;
+    }
+
+    private JPanel taoMucCanXuLyNho(String tieuDe, String moTa, String icon, Color mau, JLabel lblDem, Runnable khiClick) {
+        JPanel pnlMuc = new JPanel(new BorderLayout(10, 0));
+        pnlMuc.setOpaque(false);
+        pnlMuc.setBorder(new EmptyBorder(6, 4, 6, 4));
+        pnlMuc.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
+        ganSuKienClick(pnlMuc, khiClick);
+        pnlMuc.add(new JLabel(new UiIcon(icon, mau, 16)), BorderLayout.WEST);
+
+        JPanel pnlGiua = UiTheme.taoBoxDoc();
+        pnlGiua.add(UiTheme.taoNhanTrai(tieuDe, 12, Font.BOLD, UiTheme.TEXT_PRIMARY));
+        pnlGiua.add(UiTheme.taoNhanTrai(moTa, 11, Font.PLAIN, UiTheme.TEXT_SUBTLE));
+        pnlMuc.add(pnlGiua, BorderLayout.CENTER);
+        pnlMuc.add(lblDem, BorderLayout.EAST);
+        return pnlMuc;
+    }
+
+    private JPanel taoNutThaoTacNhanh(String tieuDe, String moTa, String icon, Color mau, Runnable hanhDong) {
+        UiTheme.RoundedPanel pnlItem = new UiTheme.RoundedPanel(UiTheme.BG_SURFACE_ALT, UiTheme.BORDER, 8);
+        pnlItem.setLayout(new BorderLayout(10, 0));
+        pnlItem.setBorder(new EmptyBorder(6, 10, 6, 10));
+        pnlItem.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
+        pnlItem.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        pnlItem.add(new JLabel(new UiIcon(icon, mau, 16)), BorderLayout.WEST);
+
+        JPanel pnlChu = UiTheme.taoBoxDoc();
+        pnlChu.add(UiTheme.taoNhanTrai(tieuDe, 12, Font.BOLD, UiTheme.TEXT_PRIMARY));
+        pnlChu.add(UiTheme.taoNhanTrai(moTa, 11, Font.PLAIN, UiTheme.TEXT_SUBTLE));
+        pnlItem.add(pnlChu, BorderLayout.CENTER);
+        pnlItem.add(new JLabel(new UiIcon("arrow", UiTheme.TEXT_MUTED, 12)), BorderLayout.EAST);
+
+        pnlItem.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseEntered(MouseEvent e) {
+                pnlItem.setNen(UiTheme.BG_ROW_SELECTED);
+            }
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+                pnlItem.setNen(UiTheme.BG_SURFACE_ALT);
+            }
+
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (hanhDong != null) {
+                    hanhDong.run();
+                }
+            }
+        });
+        return pnlItem;
+    }
+
+    private JPanel taoMucCanXuLy(String tieuDe, String moTa, String icon, Color mau, JLabel lblDem, Runnable khiClick) {
         JPanel pnlMuc = new JPanel(new BorderLayout(10, 0));
         pnlMuc.setOpaque(false);
         pnlMuc.setBorder(new EmptyBorder(12, 4, 12, 4));
         pnlMuc.setMaximumSize(new Dimension(Integer.MAX_VALUE, 64));
+        ganSuKienClick(pnlMuc, khiClick);
         pnlMuc.add(new JLabel(new UiIcon(icon, mau, 18)), BorderLayout.WEST);
 
         JPanel pnlGiua = UiTheme.taoBoxDoc();
@@ -323,8 +456,22 @@ public class TongQuanPanel extends JPanel {
         return pnlMuc;
     }
 
+    private static void ganSuKienClick(JPanel pnl, Runnable khiClick) {
+        if (khiClick == null) {
+            return;
+        }
+        pnl.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        pnl.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                khiClick.run();
+            }
+        });
+    }
+
     private JPanel taoCardGiaoDichGanDay() {
-        UiTheme.RoundedPanel pnlCard = taoSection("Giao dịch gần đây", "5 hóa đơn mới nhất đã thanh toán",
+        String moTa = laQuanLy ? "5 hóa đơn mới nhất toàn cửa hàng" : "5 hóa đơn mới nhất của bạn";
+        UiTheme.RoundedPanel pnlCard = taoSection("Giao dịch gần đây", moTa,
                 "Tra cứu", () -> { if (dieuHuongHoaDon != null) dieuHuongHoaDon.run(); });
         UiTheme.dinhDangBang(tblGiaoDich);
         pnlCard.add(UiTheme.bocScrollPane(tblGiaoDich), BorderLayout.CENTER);
@@ -332,7 +479,9 @@ public class TongQuanPanel extends JPanel {
     }
 
     private JPanel taoCardLichSapToi() {
-        UiTheme.RoundedPanel pnlCard = taoSection("Lịch làm việc sắp tới", "Các ca đã phân công từ hôm nay",
+        String tieuDe = laQuanLy ? "Lịch làm việc sắp tới" : "Ca làm việc sắp tới của tôi";
+        String moTa = laQuanLy ? "Các ca đã phân công từ hôm nay" : "Lịch trực của bạn từ hôm nay";
+        UiTheme.RoundedPanel pnlCard = taoSection(tieuDe, moTa,
                 "Xem lịch", () -> { if (dieuHuongLich != null) dieuHuongLich.run(); });
         pnlLichSapToi.setBorder(new EmptyBorder(4, 0, 0, 0));
         pnlCard.add(pnlLichSapToi, BorderLayout.CENTER);
@@ -376,9 +525,11 @@ public class TongQuanPanel extends JPanel {
         pnlNhan.add(UiTheme.taoNhanTrai(moTa, 12, Font.PLAIN, UiTheme.TEXT_SUBTLE));
         pnlDau.add(pnlNhan, BorderLayout.WEST);
 
-        JButton btnNho = UiTheme.taoNutNho(tenNut, new UiIcon("arrow", UiTheme.TEXT_HEADER, 12));
-        btnNho.addActionListener(e -> hanhDong.run());
-        pnlDau.add(btnNho, BorderLayout.EAST);
+        if (tenNut != null && hanhDong != null) {
+            JButton btnNho = UiTheme.taoNutNho(tenNut, new UiIcon("arrow", UiTheme.TEXT_HEADER, 12));
+            btnNho.addActionListener(e -> hanhDong.run());
+            pnlDau.add(btnNho, BorderLayout.EAST);
+        }
 
         pnlCard.add(pnlDau, BorderLayout.NORTH);
         return pnlCard;

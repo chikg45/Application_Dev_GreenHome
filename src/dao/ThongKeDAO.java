@@ -97,11 +97,12 @@ public class ThongKeDAO {
             BigDecimal tienHoan = docTienHoan7Ngay(conn, tuNgay, homNay, maNV, laQuanLy);
             int soPhieuChoDuyet = demPhieuChoDuyet(conn, maNV, laQuanLy);
             int soSapHet = demSanPhamSapHet(conn);
+            int soHetHang = demSanPhamHetHang(conn);
             List<String[]> giaoDichGanDay = docGiaoDichGanDay(conn, maNV, laQuanLy);
             List<String[]> lichSapToi = docLichSapToi(conn, homNay, maNV, laQuanLy);
 
             return new TongQuanDTO(doanhThu.tienBan, tienHoan, doanhThu.soGiaoDich,
-                    soPhieuChoDuyet, soSapHet, bieuDo, giaoDichGanDay, lichSapToi);
+                    soPhieuChoDuyet, soSapHet, soHetHang, bieuDo, giaoDichGanDay, lichSapToi);
         } catch (SQLException ex) {
             throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(ex), ex);
         }
@@ -181,6 +182,15 @@ public class ThongKeDAO {
         String sql = "SELECT COUNT(*) FROM dbo.SanPham "
                 + "WHERE tinhTrang = 'DANG_KINH_DOANH' AND (soLuongTon - soLuongLoi) > 0 "
                 + "AND (soLuongTon - soLuongLoi) <= CASE WHEN soLuongTonToiThieu > 0 THEN soLuongTonToiThieu ELSE 5 END";
+        try (PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            return rs.next() ? rs.getInt(1) : 0;
+        }
+    }
+
+    private int demSanPhamHetHang(Connection conn) throws SQLException {
+        String sql = "SELECT COUNT(*) FROM dbo.SanPham "
+                + "WHERE tinhTrang <> 'NGUNG_BAN' AND (soLuongTon - soLuongLoi) = 0";
         try (PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             return rs.next() ? rs.getInt(1) : 0;
