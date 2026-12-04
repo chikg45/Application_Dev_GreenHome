@@ -1,0 +1,27 @@
+# Build output & bytecode
+bin/
+out/
+target/
+*.class
+
+# Local database credentials (copy config/db.properties.example -> config/db.properties)
+config/db.properties
+
+# IDE / local workspace settings (keep portable .project and .classpath for Eclipse)
+.settings/
+.metadata/
+.idea/
+*.iml
+.vscode/
+
+# Archives & logs
+*.zip
+*.rar
+*.7z
+*.log
+hs_err_pid*.log
+
+# OS junk
+.DS_Store
+Thumbs.db
+desktop.ini

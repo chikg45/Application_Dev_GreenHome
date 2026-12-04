@@ -1,0 +1,14 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GreenHome · Quét tại quầy</title>
+<style>
+*{box-sizing:border-box}body{background:#171b22;color:#edf4ff;font:16px system-ui,sans-serif;margin:24px auto;padding:0 18px;max-width:800px}
+h1{font-size:26px}video{display:block;max-height:49vh;width:100%;background:#101317;object-fit:contain}p{line-height:1.5}
+button,select{font:inherit;padding:10px;border-radius:6px;border:1px solid #597087;color:#fff;background:#283443;margin:4px}
+button{cursor:pointer}button.primary{background:#326ac4}button:disabled{opacity:.5}#preview{position:relative}
+#preview:after{content:"";position:absolute;left:9%;right:9%;top:50%;height:2px;background:#59cd9e;pointer-events:none}
+#status{min-height:48px;background:#202d36;padding:12px;border-radius:6px}select{max-width:90%}
+</style><h1>Quét sản phẩm tại quầy</h1><p>Đặt một tem mã vạch nằm ngang qua vạch xanh. Để quét thêm một chiếc cùng mã, nhấc tem ra khỏi khung ít nhất một giây rồi đưa lại.</p>
+<div id="preview"><video autoplay playsinline muted></video></div><p id="status" role="status">Đang mở camera…</p>
+<div id="mapping" hidden><label>Sản phẩm tương ứng <select id="products"></select></label><button id="bind">Gắn mã và thêm 1</button><button id="skip">Bỏ qua</button></div>
+<button class="primary" id="finish">Xong · Quay lại quầy</button><button id="retry" hidden>Mở lại camera</button>
+<script src="decoder.js"></script><script src="scan.js"></script></html>
