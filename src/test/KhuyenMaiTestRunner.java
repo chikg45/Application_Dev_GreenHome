@@ -83,7 +83,7 @@ public final class KhuyenMaiTestRunner {
 
             ThuongHieu th = new ThuongHieu("TH001", "Samsung");
             SanPham sp = new SanPham("SP0001", "Smart Tivi 55 inch", DanhMucSP.TIVI, th,
-                    "", 15_000_000, "Q60", "Chiếc", "", TinhTrangSP.DangBan, 10, 0, 2, "");
+                    "", 15_000_000, "Q60", "Chiếc", "", TinhTrangSP.DangBan, 10, 0, 2);
             SanPhamKhuyenMai lk1 = new SanPhamKhuyenMai(sp, km);
             SanPhamKhuyenMai lk2 = new SanPhamKhuyenMai(lk1);
             xacNhanDung(lk1.equals(lk2), "SanPhamKhuyenMai Copy Constructor giữ bằng nhau theo (maSP, maKM)");
@@ -93,10 +93,10 @@ public final class KhuyenMaiTestRunner {
             ThuongHieu ss = new ThuongHieu("TH001", "Samsung");
             ThuongHieu lg = new ThuongHieu("TH002", "LG");
             List<SanPham> nguon = List.of(
-                    new SanPham("SP0001", "Tivi Samsung 55", DanhMucSP.TIVI, ss, "", 14_000_000, "S55", "Cái", "", TinhTrangSP.DangBan, 8, 1, 2, ""),
-                    new SanPham("SP0002", "Tivi Samsung Ngừng", DanhMucSP.TIVI, ss, "", 14_000_000, "S50", "Cái", "", TinhTrangSP.NgungBan, 10, 0, 2, ""),
-                    new SanPham("SP0003", "Tivi LG 55", DanhMucSP.TIVI, lg, "", 14_000_000, "L55", "Cái", "", TinhTrangSP.DangBan, 5, 0, 2, ""),
-                    new SanPham("SP0004", "Máy giặt Samsung", DanhMucSP.MAY_GIAT, ss, "", 12_000_000, "M9", "Cái", "", TinhTrangSP.DangBan, 10, 0, 2, "")
+                    new SanPham("SP0001", "Tivi Samsung 55", DanhMucSP.TIVI, ss, "", 14_000_000, "S55", "Cái", "", TinhTrangSP.DangBan, 8, 1, 2),
+                    new SanPham("SP0002", "Tivi Samsung Ngừng", DanhMucSP.TIVI, ss, "", 14_000_000, "S50", "Cái", "", TinhTrangSP.NgungBan, 10, 0, 2),
+                    new SanPham("SP0003", "Tivi LG 55", DanhMucSP.TIVI, lg, "", 14_000_000, "L55", "Cái", "", TinhTrangSP.DangBan, 5, 0, 2),
+                    new SanPham("SP0004", "Máy giặt Samsung", DanhMucSP.MAY_GIAT, ss, "", 12_000_000, "M9", "Cái", "", TinhTrangSP.DangBan, 10, 0, 2)
             );
             List<SanPham> kq = KhuyenMaiBUS.locTheoTieuChi(nguon, "tivi", DanhMucSP.TIVI, "TH001", 10_000_000.0, 20_000_000.0, 5);
             xacNhanBang(1, kq.size());

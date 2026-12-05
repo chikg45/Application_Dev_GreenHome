@@ -141,7 +141,7 @@ public class SanPhamBUS {
                         row.lay("moTaSP"), TinhTrangSP.DangBan,
                         ExcelXlsx.soNguyen(row, "soLuongTon", 0),
                         ExcelXlsx.soNguyen(row, "soLuongLoi", 0),
-                        ExcelXlsx.soNguyen(row, "soLuongTonToiThieu", 5), row.lay("hinhAnh"));
+                        ExcelXlsx.soNguyen(row, "soLuongTonToiThieu", 5));
                 p.capNhatTinhTrang();
                 kiemTraDuLieu(p);
                 result.add(p);

@@ -23,7 +23,6 @@ public class SanPham {
     private int soLuongTon;
     private int soLuongLoi;
     private int soLuongTonToiThieu;
-    private String hinhAnh;
     private final List<KhuyenMai> khuyenMais = new ArrayList<>();
 
     /** Khởi tạo sản phẩm rỗng. */
@@ -35,7 +34,7 @@ public class SanPham {
                    ThuongHieu thuongHieu, String thongSoKyThuat,
                    double giaNiemYet, String model, String donViTinh,
                    String moTaSP, TinhTrangSP tinhTrang, int soLuongTon,
-                   int soLuongTonToiThieu, String hinhAnh) {
+                   int soLuongTonToiThieu) {
         setMaSP(maSP);
         setTenSP(tenSP);
         setDanhMuc(danhMuc);
@@ -47,7 +46,6 @@ public class SanPham {
         setSoLuongTon(soLuongTon);
         setSoLuongLoi(0);
         setSoLuongTonToiThieu(soLuongTonToiThieu);
-        setHinhAnh(hinhAnh);
         setTinhTrang(tinhTrang);
         setThuongHieu(thuongHieu);
     }
@@ -57,10 +55,10 @@ public class SanPham {
                    ThuongHieu thuongHieu, String thongSoKyThuat,
                    double giaNiemYet, String model, String donViTinh,
                    String moTaSP, TinhTrangSP tinhTrang, int soLuongTon,
-                   int soLuongLoi, int soLuongTonToiThieu, String hinhAnh) {
+                   int soLuongLoi, int soLuongTonToiThieu) {
         this(maSP, tenSP, danhMuc, thuongHieu, thongSoKyThuat,
                 giaNiemYet, model, donViTinh, moTaSP, tinhTrang,
-                soLuongTon, soLuongTonToiThieu, hinhAnh);
+                soLuongTon, soLuongTonToiThieu);
         setSoLuongLoi(soLuongLoi);
     }
 
@@ -82,7 +80,6 @@ public class SanPham {
         this.soLuongTon = goc.soLuongTon;
         this.soLuongLoi = goc.soLuongLoi;
         this.soLuongTonToiThieu = goc.soLuongTonToiThieu;
-        this.hinhAnh = goc.hinhAnh;
         this.khuyenMais.addAll(goc.khuyenMais);
     }
 
@@ -228,14 +225,6 @@ public class SanPham {
             throw new IllegalArgumentException("Tồn tối thiểu không được âm.");
         }
         this.soLuongTonToiThieu = soLuongTonToiThieu;
-    }
-
-    public String getHinhAnh() {
-        return hinhAnh;
-    }
-
-    public void setHinhAnh(String hinhAnh) {
-        this.hinhAnh = hinhAnh;
     }
 
     /** Tính số lượng sẵn sàng bán (tồn kho trừ hàng lỗi). */

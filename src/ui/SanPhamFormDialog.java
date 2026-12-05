@@ -91,7 +91,7 @@ public final class SanPhamFormDialog {
         pnlTruong.add(taoCot("Số lượng lỗi", f.txtLoi));
         pnlTruong.add(taoCot("Tồn tối thiểu", f.txtToiThieu));
         pnlTruong.add(taoCot("Trạng thái kinh doanh", f.chkNgungBan));
-        pnlTruong.add(taoCot("Hình ảnh (đường dẫn)", f.txtHinh));
+        pnlTruong.add(taoCot("Tình trạng hiện tại (tự động)", f.txtTinhTrangHienTai));
         pnlTruong.add(taoCot("Thông số kỹ thuật", UiTheme.bocScrollPane(f.txaThongSo)));
         pnlTruong.add(taoCot("Mô tả", UiTheme.bocScrollPane(f.txaMoTa)));
 
@@ -136,8 +136,7 @@ public final class SanPhamFormDialog {
                     f.chkNgungBan.isSelected() ? TinhTrangSP.NgungBan : TinhTrangSP.DangBan,
                     soLuongTon,
                     soLuongLoi,
-                    tonToiThieu,
-                    f.txtHinh.getText().trim()
+                    tonToiThieu
             );
             boolean thanhCong = (spCu == null)
                     ? sanPhamBUS.themSanPham(spMoi)
@@ -167,7 +166,7 @@ public final class SanPhamFormDialog {
         final JTextField txtLoi;
         final JTextField txtToiThieu;
         final JCheckBox chkNgungBan;
-        final JTextField txtHinh;
+        final JTextField txtTinhTrangHienTai;
         final JTextArea txaThongSo;
         final JTextArea txaMoTa;
 
@@ -187,7 +186,8 @@ public final class SanPhamFormDialog {
             txtToiThieu = taoO(spCu == null ? "5" : String.valueOf(spCu.getSoLuongTonToiThieu()));
             chkNgungBan = new JCheckBox("Chủ động ngừng kinh doanh");
             UiTheme.dinhDangCheckBox(chkNgungBan);
-            txtHinh = taoO(spCu == null ? "" : spCu.getHinhAnh());
+            txtTinhTrangHienTai = taoO("");
+            txtTinhTrangHienTai.setEditable(false);
             txaThongSo = taoTextArea(spCu == null ? "" : spCu.getThongSoKyThuat());
             txaMoTa = taoTextArea(spCu == null ? "" : spCu.getMoTaSP());
 
@@ -200,6 +200,28 @@ public final class SanPhamFormDialog {
                     }
                 }
                 chkNgungBan.setSelected(spCu.getTinhTrang() == TinhTrangSP.NgungBan);
+            }
+            Runnable capNhatXemTruocTrangThai = this::capNhatTinhTrangHienTai;
+            UiTheme.khiThayDoiText(txtTon, capNhatXemTruocTrangThai);
+            UiTheme.khiThayDoiText(txtLoi, capNhatXemTruocTrangThai);
+            chkNgungBan.addActionListener(e -> capNhatTinhTrangHienTai());
+            capNhatTinhTrangHienTai();
+        }
+
+        private void capNhatTinhTrangHienTai() {
+            if (chkNgungBan.isSelected()) {
+                txtTinhTrangHienTai.setText(TinhTrangSP.NgungBan.getTenHienThi());
+                return;
+            }
+            try {
+                int ton = Integer.parseInt(txtTon.getText().trim());
+                int loi = Integer.parseInt(txtLoi.getText().trim());
+                int coTheBan = ton - loi;
+                txtTinhTrangHienTai.setText(coTheBan > 0
+                        ? TinhTrangSP.DangBan.getTenHienThi() + " (có thể bán: " + coTheBan + ")"
+                        : TinhTrangSP.HetHang.getTenHienThi() + " (tồn khả dụng = 0)");
+            } catch (NumberFormatException ex) {
+                txtTinhTrangHienTai.setText("Tự tính theo Tồn kho - Hàng lỗi");
             }
         }
     }

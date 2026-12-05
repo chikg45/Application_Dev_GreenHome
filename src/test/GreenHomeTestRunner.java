@@ -155,7 +155,7 @@ public class GreenHomeTestRunner {
         kiemTra("T07 Normal + Boundary - SanPham soLuongCoTheBan = tồn - lỗi (biên sắp hết & lỗi == tồn)", () -> {
             ThuongHieu th = new ThuongHieu("TH001", "Samsung");
             SanPham sp = new SanPham("SP000001", "Smart TV 55 inch", DanhMucSP.TIVI, th,
-                    "4K UHD", 12_000_000, "UA55", "Cái", "Mô tả", TinhTrangSP.DangBan, 10, 2, 3, "");
+                    "4K UHD", 12_000_000, "UA55", "Cái", "Mô tả", TinhTrangSP.DangBan, 10, 2, 3);
             xacNhanBang(8, sp.getSoLuongCoTheBan(), "10 - 2 = 8");
             xacNhanDung(!SanPhamBUS.sapHetHang(sp), "8 > 3 chưa sắp hết hàng");
             sp.setSoLuongLoi(7);
@@ -172,7 +172,7 @@ public class GreenHomeTestRunner {
                 IllegalArgumentException.class, () -> {
                     ThuongHieu th = new ThuongHieu("TH001", "Samsung");
                     new SanPham("SP000002", "TV Lỗi", DanhMucSP.TIVI, th,
-                            "", 5_000_000, "M1", "Cái", "", TinhTrangSP.DangBan, 5, 6, 2, "");
+                            "", 5_000_000, "M1", "Cái", "", TinhTrangSP.DangBan, 5, 6, 2);
                 });
 
         kiemTraNgoaiLe("T09 Abnormal - SanPham giaNiemYet <= 0 -> TỪ CHỐI",
@@ -207,7 +207,7 @@ public class GreenHomeTestRunner {
             LocalDateTime now = LocalDateTime.now();
             ThuongHieu th = new ThuongHieu("TH001", "Samsung");
             SanPham sp = new SanPham("SP000001", "Smart TV", DanhMucSP.TIVI, th,
-                    "", 1_000_000, "M1", "Cái", "", TinhTrangSP.DangBan, 5, 0, 1, "");
+                    "", 1_000_000, "M1", "Cái", "", TinhTrangSP.DangBan, 5, 0, 1);
             KhuyenMai km = new KhuyenMai("KM00000001", "Giảm cố định 2tr", 0,
                     now.minusDays(1), now.plusDays(1), "Trợ giá", LoaiGiam.SO_TIEN, 2_000_000);
             xacNhanDung(km.dieuKienKM(now), "Khuyến mãi đang trong hạn");
@@ -228,7 +228,7 @@ public class GreenHomeTestRunner {
         kiemTra("T14 Normal - DonHang & HoaDon tính tiền hàng, giảm giá, thanh toán bằng phương thức nội tại", () -> {
             ThuongHieu th = new ThuongHieu("TH002", "LG");
             SanPham sp = new SanPham("SP000010", "Máy giặt LG", DanhMucSP.MAY_GIAT, th,
-                    "9kg", 8_000_000, "FV1409", "Cái", "", TinhTrangSP.DangBan, 5, 0, 1, "");
+                    "9kg", 8_000_000, "FV1409", "Cái", "", TinhTrangSP.DangBan, 5, 0, 1);
             NhanVien nv = new NhanVien("NV0001", "Nguyễn Văn A", "0901234567",
                     "079200001234", LocalDate.of(1998, 1, 1), LocalDate.of(2024, 1, 1), "HCM", null);
             KhachHang kh = new KhachHang("KH00000001", "Khách A", "0909999888", "HCM", 10);
@@ -324,7 +324,7 @@ public class GreenHomeTestRunner {
             LocalDateTime now = LocalDateTime.now();
             ThuongHieu th = new ThuongHieu("TH001", "Samsung");
             SanPham sp = new SanPham("SP000001", "TV 10tr", DanhMucSP.TIVI, th,
-                    "", 10_000_000, "M1", "Cái", "", TinhTrangSP.DangBan, 5, 0, 1, "");
+                    "", 10_000_000, "M1", "Cái", "", TinhTrangSP.DangBan, 5, 0, 1);
             sp.themKhuyenMai(new KhuyenMai("KM00000001", "Giảm 10%", 10, now.minusDays(1), now.plusDays(1),
                     "", LoaiGiam.PHAN_TRAM, 0));
             sp.themKhuyenMai(new KhuyenMai("KM00000002", "Giảm 1.5tr", 0, now.minusDays(1), now.plusDays(1),
@@ -341,9 +341,9 @@ public class GreenHomeTestRunner {
             LocalDateTime now = LocalDateTime.now();
             ThuongHieu th = new ThuongHieu("TH001", "Anker");
             SanPham sp99 = new SanPham("SP000099", "Cáp sạc", DanhMucSP.PHU_KIEN_DIEN_TU, th,
-                    "", 99_999, "C1", "Cái", "", TinhTrangSP.DangBan, 10, 0, 1, "");
+                    "", 99_999, "C1", "Cái", "", TinhTrangSP.DangBan, 10, 0, 1);
             SanPham sp100 = new SanPham("SP000100", "Củ sạc", DanhMucSP.PHU_KIEN_DIEN_TU, th,
-                    "", 100_000, "C2", "Cái", "", TinhTrangSP.DangBan, 10, 0, 1, "");
+                    "", 100_000, "C2", "Cái", "", TinhTrangSP.DangBan, 10, 0, 1);
             KhachHang kh = new KhachHang("KH00000002", "Khách Thành Viên", "0902222333", "HCM", 0);
 
             BaoGiaDTO bg99 = BanHangBUS.tinhGia(List.of(sp99), Map.of("SP000099", 1), kh, "", false, now);
@@ -357,7 +357,7 @@ public class GreenHomeTestRunner {
             LocalDateTime now = LocalDateTime.now();
             ThuongHieu th = new ThuongHieu("TH002", "LG");
             SanPham sp = new SanPham("SP000005", "Tủ lạnh", DanhMucSP.TU_LANH, th,
-                    "", 2_000_000, "L1", "Cái", "", TinhTrangSP.DangBan, 5, 0, 1, "");
+                    "", 2_000_000, "L1", "Cái", "", TinhTrangSP.DangBan, 5, 0, 1);
             KhachHang vangLai = new KhachHang("KH00000000", "Khách vãng lai", "0000000000", "", 0);
 
             BaoGiaDTO bg = BanHangBUS.tinhGia(List.of(sp), Map.of("SP000005", 1), vangLai, "", false, now);
@@ -371,7 +371,7 @@ public class GreenHomeTestRunner {
                     LocalDateTime now = LocalDateTime.now();
                     ThuongHieu th = new ThuongHieu("TH002", "LG");
                     SanPham sp = new SanPham("SP000005", "Tủ lạnh", DanhMucSP.TU_LANH, th,
-                            "", 2_000_000, "L1", "Cái", "", TinhTrangSP.DangBan, 5, 0, 1, "");
+                            "", 2_000_000, "L1", "Cái", "", TinhTrangSP.DangBan, 5, 0, 1);
                     KhachHang vangLai = new KhachHang("KH00000000", "Khách vãng lai", "0000000000", "", 50);
                     BanHangBUS.tinhGia(List.of(sp), Map.of("SP000005", 1), vangLai, "", true, now);
                 });
@@ -380,7 +380,7 @@ public class GreenHomeTestRunner {
             LocalDateTime now = LocalDateTime.now();
             ThuongHieu th = new ThuongHieu("TH005", "Sony");
             SanPham sp = new SanPham("SP000006", "Tai nghe", DanhMucSP.PHU_KIEN_DIEN_TU, th,
-                    "", 500_000, "T1", "Cái", "", TinhTrangSP.DangBan, 5, 0, 1, "");
+                    "", 500_000, "T1", "Cái", "", TinhTrangSP.DangBan, 5, 0, 1);
             KhachHang khVip = new KhachHang("KH00000003", "Khách VIP", "0903333444", "HCM", 2000);
 
             BaoGiaDTO bg = BanHangBUS.tinhGia(List.of(sp), Map.of("SP000006", 1), khVip, "", true, now);
@@ -399,7 +399,7 @@ public class GreenHomeTestRunner {
                 IllegalArgumentException.class, () -> {
                     ThuongHieu th = new ThuongHieu("TH002", "LG");
                     SanPham sp = new SanPham("SP000007", "Máy lạnh", DanhMucSP.MAY_LANH, th,
-                            "", 9_000_000, "ML1", "Cái", "", TinhTrangSP.DangBan, 3, 1, 1, "");
+                            "", 9_000_000, "ML1", "Cái", "", TinhTrangSP.DangBan, 3, 1, 1);
                     BanHangBUS.tinhGia(List.of(sp), Map.of("SP000007", 3), null, "", false, LocalDateTime.now());
                 });
     }
@@ -433,9 +433,9 @@ public class GreenHomeTestRunner {
             DoiTraBUS bus = new DoiTraBUS();
             ThuongHieu th = new ThuongHieu("TH001", "Samsung");
             SanPham sp1 = new SanPham("SP000001", "Tivi", DanhMucSP.TIVI, th,
-                    "", 5_000_000, "M1", "Cái", "", TinhTrangSP.DangBan, 5, 0, 1, "");
+                    "", 5_000_000, "M1", "Cái", "", TinhTrangSP.DangBan, 5, 0, 1);
             SanPham sp2 = new SanPham("SP000002", "Loa", DanhMucSP.PHU_KIEN_DIEN_TU, th,
-                    "", 1_000_000, "M2", "Cái", "", TinhTrangSP.DangBan, 5, 0, 1, "");
+                    "", 1_000_000, "M2", "Cái", "", TinhTrangSP.DangBan, 5, 0, 1);
             NhanVien nv = new NhanVien("NV0002", "Nguyễn Thành Tài", "0901234567",
                     "079200001234", LocalDate.of(2000, 1, 1), LocalDate.of(2024, 1, 1), "HCM", null);
             KhachHang kh = new KhachHang("KH00000001", "Trần Minh Hoàng", "0901111222", "HCM", 50);
@@ -516,7 +516,7 @@ public class GreenHomeTestRunner {
         kiemTra("T36 Normal + Boundary - Tự động chuyển trạng thái SanPham (DangBan <-> HetHang, giữ NgungBan)", () -> {
             ThuongHieu th = new ThuongHieu("TH001", "Samsung");
             SanPham sp = new SanPham("SP000111", "Tủ lạnh Inverter", DanhMucSP.TU_LANH, th,
-                    "", 11_000_000, "RT35", "Cái", "", TinhTrangSP.DangBan, 5, 0, 2, "");
+                    "", 11_000_000, "RT35", "Cái", "", TinhTrangSP.DangBan, 5, 0, 2);
             sp.capNhatSoLuong(-5);
             xacNhanBang(TinhTrangSP.HetHang, sp.getTinhTrang(), "Bán hết về 0 tự chuyển HetHang");
             sp.capNhatSoLuong(4);
@@ -529,10 +529,10 @@ public class GreenHomeTestRunner {
         kiemTra("T37 Normal - KhuyenMaiBUS.locTheoTieuChi lọc theo danh mục, thương hiệu, giá & tồn (bỏ NgungBan)", () -> {
             ThuongHieu sam = new ThuongHieu("TH001", "Samsung");
             ThuongHieu lg = new ThuongHieu("TH002", "LG");
-            SanPham sp1 = new SanPham("SP1", "Tivi QLED 55", DanhMucSP.TIVI, sam, "", 18_000_000, "Q55", "Cái", "", TinhTrangSP.DangBan, 15, 0, 2, "");
-            SanPham sp2 = new SanPham("SP2", "Tivi OLED LG", DanhMucSP.TIVI, lg, "", 25_000_000, "C4", "Cái", "", TinhTrangSP.DangBan, 12, 0, 2, "");
-            SanPham sp3 = new SanPham("SP3", "Tivi Samsung Cũ", DanhMucSP.TIVI, sam, "", 16_000_000, "OLD", "Cái", "", TinhTrangSP.NgungBan, 20, 0, 2, "");
-            SanPham sp4 = new SanPham("SP4", "Tivi Samsung Tồn Ít", DanhMucSP.TIVI, sam, "", 16_000_000, "S1", "Cái", "", TinhTrangSP.DangBan, 3, 0, 2, "");
+            SanPham sp1 = new SanPham("SP1", "Tivi QLED 55", DanhMucSP.TIVI, sam, "", 18_000_000, "Q55", "Cái", "", TinhTrangSP.DangBan, 15, 0, 2);
+            SanPham sp2 = new SanPham("SP2", "Tivi OLED LG", DanhMucSP.TIVI, lg, "", 25_000_000, "C4", "Cái", "", TinhTrangSP.DangBan, 12, 0, 2);
+            SanPham sp3 = new SanPham("SP3", "Tivi Samsung Cũ", DanhMucSP.TIVI, sam, "", 16_000_000, "OLD", "Cái", "", TinhTrangSP.NgungBan, 20, 0, 2);
+            SanPham sp4 = new SanPham("SP4", "Tivi Samsung Tồn Ít", DanhMucSP.TIVI, sam, "", 16_000_000, "S1", "Cái", "", TinhTrangSP.DangBan, 3, 0, 2);
             List<SanPham> ketQua = KhuyenMaiBUS.locTheoTieuChi(
                     List.of(sp1, sp2, sp3, sp4), "", DanhMucSP.TIVI, "TH001", 10_000_000.0, 20_000_000.0, 10);
             xacNhanBang(1, ketQua.size(), "Chỉ còn đúng sp1 khớp tất cả tiêu chí");
@@ -600,7 +600,7 @@ public class GreenHomeTestRunner {
                     BanHangBUS bh = new BanHangBUS();
                     ThuongHieu th = new ThuongHieu("TH001", "Samsung");
                     SanPham sp = new SanPham("SP000001", "TV", DanhMucSP.TIVI, th,
-                            "", 5_000_000, "M1", "Cái", "", TinhTrangSP.DangBan, 5, 0, 1, "");
+                            "", 5_000_000, "M1", "Cái", "", TinhTrangSP.DangBan, 5, 0, 1);
                     KhachHang kh = new KhachHang("KH00000000", "Vãng lai", "0000000000", "", 0);
                     BaoGiaDTO bg = BanHangBUS.tinhGia(List.of(sp), Map.of("SP000001", 1), kh, "", false, LocalDateTime.now());
                     bh.thanhToan("HD00000001", "NV0001", Map.of("SP000001", 1), bg,
@@ -610,7 +610,7 @@ public class GreenHomeTestRunner {
         kiemTra("T45 Normal - JasperReports 6.x tạo & render Hóa đơn (tiền mặt, chuyển khoản, hóa đơn cũ NULL) và Phiếu đổi/trả", () -> {
             ThuongHieu th = new ThuongHieu("TH001", "Samsung");
             SanPham sp = new SanPham("SP000001", "Smart TV 55 inch", DanhMucSP.TIVI, th,
-                    "", 12_000_000, "UA55", "Cái", "", TinhTrangSP.DangBan, 10, 0, 2, "");
+                    "", 12_000_000, "UA55", "Cái", "", TinhTrangSP.DangBan, 10, 0, 2);
             NhanVien nv = new NhanVien("NV0001", "Nguyễn Văn A", "0901234567",
                     "079200001234", LocalDate.of(1998, 1, 1), LocalDate.of(2024, 1, 1), "HCM", null);
             KhachHang khVangLai = new KhachHang(KhachHang.MA_KHACH_VANG_LAI, "Khách vãng lai",
@@ -666,7 +666,7 @@ public class GreenHomeTestRunner {
             for (int i = 1; i <= 35; i++) {
                 SanPham sp = new SanPham("SP000" + (100 + i), "Phụ kiện điện máy " + i,
                         DanhMucSP.PHU_KIEN_DIEN_TU, th, "", 500_000, "M" + i, "Cái", "",
-                        TinhTrangSP.DangBan, 10, 0, 1, "");
+                        TinhTrangSP.DangBan, 10, 0, 1);
                 new ChiTietHoaDon(1, 500_000, "SN-" + i, 0, sp, hd, null);
             }
 
@@ -683,7 +683,7 @@ public class GreenHomeTestRunner {
             LocalDateTime now = LocalDateTime.now();
             ThuongHieu th = new ThuongHieu("TH001", "Samsung");
             SanPham sp = new SanPham("SP000001", "Smart TV 55", DanhMucSP.TIVI, th,
-                    "", 10_000_000, "UA55", "Cái", "", TinhTrangSP.DangBan, 5, 0, 1, "");
+                    "", 10_000_000, "UA55", "Cái", "", TinhTrangSP.DangBan, 5, 0, 1);
             KhuyenMai kmChung = new KhuyenMai("KM00000001", "KM chung 5%", 5,
                     now.minusDays(1), now.plusDays(1), "", LoaiGiam.PHAN_TRAM, 0);
             KhuyenMai kmRieng = new KhuyenMai("KM00000002", "KM riêng VIP 15%", 15,
@@ -707,7 +707,7 @@ public class GreenHomeTestRunner {
             LocalDateTime now = LocalDateTime.now();
             ThuongHieu th = new ThuongHieu("TH001", "Apple");
             SanPham sp = new SanPham("SP000002", "Phụ kiện cao cấp", DanhMucSP.PHU_KIEN_DIEN_TU, th,
-                    "", 5_000_000, "PK5", "Cái", "", TinhTrangSP.DangBan, 10, 0, 1, "");
+                    "", 5_000_000, "PK5", "Cái", "", TinhTrangSP.DangBan, 10, 0, 1);
             KhuyenMai kmDieuKien = new KhuyenMai("KM00000003", "Đơn từ 10 triệu giảm 10%", 10,
                     now.minusDays(1), now.plusDays(1), "", LoaiGiam.PHAN_TRAM, 0);
             kmDieuKien.setDieuKienApDung(true, "DON10TR", 10_000_000, false);
@@ -731,7 +731,7 @@ public class GreenHomeTestRunner {
             LocalDateTime now = LocalDateTime.now();
             ThuongHieu th = new ThuongHieu("TH002", "LG");
             SanPham sp = new SanPham("SP000003", "Máy giặt LG", DanhMucSP.MAY_GIAT, th,
-                    "", 8_000_000, "LG9", "Cái", "", TinhTrangSP.DangBan, 5, 0, 1, "");
+                    "", 8_000_000, "LG9", "Cái", "", TinhTrangSP.DangBan, 5, 0, 1);
             KhuyenMai kmMember = new KhuyenMai("KM00000004", "Ưu đãi thành viên", 0,
                     now.minusDays(1), now.plusDays(1), "", LoaiGiam.SO_TIEN, 800_000);
             kmMember.setDieuKienApDung(true, "MEMBER800", 0, true);
@@ -826,7 +826,7 @@ public class GreenHomeTestRunner {
         kiemTra("T53 Normal + Abnormal - BanHangBUS.kiemTraSoLuongNhap (gõ SL=50 trực tiếp, chặn chữ & vượt tồn)", () -> {
             ThuongHieu th = new ThuongHieu("TH001", "Sony");
             SanPham sp = new SanPham("SP000050", "Cáp sạc", DanhMucSP.PHU_KIEN_DIEN_TU, th,
-                    "", 200_000, "C1", "Cái", "", TinhTrangSP.DangBan, 60, 5, 2, "");
+                    "", 200_000, "C1", "Cái", "", TinhTrangSP.DangBan, 60, 5, 2);
             xacNhanBang(50, BanHangBUS.kiemTraSoLuongNhap(sp, "50"), "SL=50 hợp lệ khi tồn sẵn bán 55");
 
             boolean chanChu = false;
@@ -958,7 +958,7 @@ public class GreenHomeTestRunner {
         kiemTra("T60 Normal + Boundary + Abnormal - Quét mã bằng điện thoại (BanHangBUS, MaQRGhepNoi, HTTP LAN Server)", () -> {
             ThuongHieu th = new ThuongHieu("TH001", "Apple");
             SanPham sp1 = new SanPham("SP0001", "iPhone 15 128GB", DanhMucSP.DIEN_THOAI, th,
-                    "", 18_990_000, "A3090", "Cái", "", TinhTrangSP.DangBan, 10, 0, 2, "");
+                    "", 18_990_000, "A3090", "Cái", "", TinhTrangSP.DangBan, 10, 0, 2);
             Map<String, String> temTam = new HashMap<>();
 
             // 1. Khớp maSP, model và tem ngoài qua BanHangBUS

@@ -376,7 +376,7 @@ public class BanHangDAO {
                             rs.getBigDecimal("giaNiemYet").doubleValue(), rs.getString("model"),
                             rs.getString("donViTinh"), rs.getString("moTaSP"),
                             TinhTrangSP.tuCSDL(rs.getString("tinhTrang")), rs.getInt("soLuongTon"),
-                            rs.getInt("soLuongLoi"), rs.getInt("soLuongTonToiThieu"), rs.getString("hinhAnh"));
+                            rs.getInt("soLuongLoi"), rs.getInt("soLuongTonToiThieu"));
                     danhSach.add(sp);
                     spMap.put(sp.getMaSP(), sp);
                 }

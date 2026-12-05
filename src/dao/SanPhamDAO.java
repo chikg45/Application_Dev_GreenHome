@@ -23,7 +23,7 @@ public class SanPhamDAO {
     private static final String SELECT_SP =
             "SELECT sp.maSP, sp.tenSP, sp.maDM, dm.tenDM, sp.maTH, th.tenTH, th.moTaThuongHieu, "
             + "sp.thongSoKyThuat, sp.giaNiemYet, sp.model, sp.donViTinh, sp.moTaSP, sp.tinhTrang, "
-            + "sp.soLuongTon, sp.soLuongLoi, sp.soLuongTonToiThieu, sp.hinhAnh "
+            + "sp.soLuongTon, sp.soLuongLoi, sp.soLuongTonToiThieu "
             + "FROM dbo.SanPham sp "
             + "JOIN dbo.DanhMuc dm ON dm.maDM = sp.maDM "
             + "JOIN dbo.ThuongHieu th ON th.maTH = sp.maTH ";
@@ -85,8 +85,8 @@ public class SanPhamDAO {
     public boolean them(SanPham sp) {
         String sql = "INSERT INTO dbo.SanPham "
                 + "(maSP, tenSP, maDM, maTH, thongSoKyThuat, giaNiemYet, model, "
-                + "donViTinh, moTaSP, tinhTrang, soLuongTon, soLuongLoi, soLuongTonToiThieu, hinhAnh) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                + "donViTinh, moTaSP, tinhTrang, soLuongTon, soLuongLoi, soLuongTonToiThieu) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         try {
             Connection conn = ConnectDB.getInstance().getConnection();
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -105,8 +105,8 @@ public class SanPhamDAO {
         }
         String sql = "INSERT INTO dbo.SanPham "
                 + "(maSP, tenSP, maDM, maTH, thongSoKyThuat, giaNiemYet, model, "
-                + "donViTinh, moTaSP, tinhTrang, soLuongTon, soLuongLoi, soLuongTonToiThieu, hinhAnh) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                + "donViTinh, moTaSP, tinhTrang, soLuongTon, soLuongLoi, soLuongTonToiThieu) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         try {
             Connection conn = ConnectDB.getInstance().getConnection();
             conn.setAutoCommit(false);
@@ -144,12 +144,12 @@ public class SanPhamDAO {
         String sql = "UPDATE dbo.SanPham SET tenSP = ?, maDM = ?, maTH = ?, "
                 + "thongSoKyThuat = ?, giaNiemYet = ?, model = ?, donViTinh = ?, "
                 + "moTaSP = ?, tinhTrang = ?, soLuongTon = ?, soLuongLoi = ?, "
-                + "soLuongTonToiThieu = ?, hinhAnh = ? WHERE maSP = ?";
+                + "soLuongTonToiThieu = ? WHERE maSP = ?";
         try {
             Connection conn = ConnectDB.getInstance().getConnection();
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
                 ganThongTinSanPham(ps, sp, 1);
-                ps.setString(14, sp.getMaSP());
+                ps.setString(13, sp.getMaSP());
                 return ps.executeUpdate() == 1;
             }
         } catch (SQLException ex) {
@@ -220,8 +220,7 @@ public class SanPhamDAO {
                 TinhTrangSP.tuCSDL(rs.getString("tinhTrang")),
                 rs.getInt("soLuongTon"),
                 rs.getInt("soLuongLoi"),
-                rs.getInt("soLuongTonToiThieu"),
-                rs.getString("hinhAnh"));
+                rs.getInt("soLuongTonToiThieu"));
     }
 
     private void ganThamSoSanPham(PreparedStatement ps, SanPham sp) throws SQLException {
@@ -242,6 +241,5 @@ public class SanPhamDAO {
         ps.setInt(batDau + 9, sp.getSoLuongTon());
         ps.setInt(batDau + 10, sp.getSoLuongLoi());
         ps.setInt(batDau + 11, sp.getSoLuongTonToiThieu());
-        ps.setNString(batDau + 12, sp.getHinhAnh());
     }
 }
