@@ -228,22 +228,6 @@ public class SanPhamDAO {
         }
     }
 
-    /** Chuyển Enum DanhMucSP sang mã danh mục trong bảng dbo.DanhMuc. */
-    public static String maDanhMuc(DanhMucSP dm) {
-        if (dm == null) {
-            throw new IllegalArgumentException("Danh mục không được null.");
-        }
-        return switch (dm) {
-            case DIEN_THOAI -> "DM001";
-            case LAPTOP -> "DM002";
-            case TIVI -> "DM003";
-            case TU_LANH -> "DM004";
-            case MAY_GIAT -> "DM005";
-            case MAY_LANH -> "DM006";
-            case PHU_KIEN_DIEN_TU -> "DM007";
-        };
-    }
-
     private SanPham docSanPham(ResultSet rs) throws SQLException {
         ThuongHieu th = new ThuongHieu(rs.getString("maTH"), rs.getString("tenTH"));
         th.setMoTaThuongHieu(rs.getString("moTaThuongHieu"));
@@ -270,7 +254,7 @@ public class SanPhamDAO {
 
     private void ganThongTinSanPham(PreparedStatement ps, SanPham sp, int batDau) throws SQLException {
         ps.setNString(batDau, sp.getTenSP());
-        ps.setString(batDau + 1, maDanhMuc(sp.getDanhMuc()));
+        ps.setString(batDau + 1, sp.getDanhMuc().getMaDM());
         ps.setString(batDau + 2, sp.getThuongHieu().getMaThuongHieu());
         ps.setNString(batDau + 3, sp.getThongSoKyThuat());
         ps.setBigDecimal(batDau + 4, BigDecimal.valueOf(sp.getGiaNiemYet()));

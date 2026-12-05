@@ -2,6 +2,10 @@ package dao;
 
 import connectDB.ConnectDB;
 import dto.ThongKeDTO;
+import enums.HinhThucXuLy;
+import enums.TinhTrangSP;
+import enums.TrangThaiDuyet;
+import enums.TrangThaiPhanCong;
 import exception.LoiDuLieu;
 import java.math.BigDecimal;
 import java.sql.Connection;
@@ -58,7 +62,7 @@ public class ThongKeDAO {
 
             List<ThongKeDTO.PhieuTra> dsTra = new ArrayList<>();
             String sqlTra = "SELECT p.maPhieuDoiTra, p.ngayLap, p.trangThaiDuyet, "
-                    + "COALESCE(SUM(CASE WHEN dt.hinhThucXuLy = 'HOAN_TIEN' "
+                    + "COALESCE(SUM(CASE WHEN dt.hinhThucXuLy = ? "
                     + "THEN dt.soLuong * dt.donGia ELSE 0 END), 0) AS tienHoan "
                     + "FROM dbo.PhieuDoiTra p "
                     + "LEFT JOIN dbo.ChiTietPhieuDoiTra dt ON dt.maPhieuDoiTra = p.maPhieuDoiTra "
@@ -66,13 +70,15 @@ public class ThongKeDAO {
                     + "GROUP BY p.maPhieuDoiTra, p.ngayLap, p.trangThaiDuyet "
                     + "ORDER BY p.ngayLap, p.maPhieuDoiTra";
             try (PreparedStatement ps = conn.prepareStatement(sqlTra)) {
-                ganKhoangNgay(ps, tuNgay, denNgay);
+                ps.setString(1, HinhThucXuLy.HOAN_TIEN.name());
+                ps.setTimestamp(2, Timestamp.valueOf(tuNgay.atStartOfDay()));
+                ps.setTimestamp(3, Timestamp.valueOf(denNgay.plusDays(1).atStartOfDay()));
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
                         dsTra.add(new ThongKeDTO.PhieuTra(
                                 rs.getString("maPhieuDoiTra"),
                                 rs.getTimestamp("ngayLap").toLocalDateTime().toLocalDate(),
-                                rs.getString("trangThaiDuyet").trim(),
+                                TrangThaiDuyet.tuCSDL(rs.getString("trangThaiDuyet")),
                                 rs.getBigDecimal("tienHoan")));
                     }
                 }
@@ -148,13 +154,16 @@ public class ThongKeDAO {
         String sql = "SELECT COALESCE(SUM(dt.soLuong * dt.donGia), 0) AS tongHoan "
                 + "FROM dbo.PhieuDoiTra p "
                 + "JOIN dbo.ChiTietPhieuDoiTra dt ON dt.maPhieuDoiTra = p.maPhieuDoiTra "
-                + "WHERE p.trangThaiDuyet = 'DA_DUYET' AND dt.hinhThucXuLy = 'HOAN_TIEN' "
+                + "WHERE p.trangThaiDuyet = ? AND dt.hinhThucXuLy = ? "
                 + "AND p.ngayLap >= ? AND p.ngayLap < ?"
                 + (laQuanLy ? "" : " AND p.maNV = ?");
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
-            ganKhoangNgay(ps, tuNgay, homNay);
+            ps.setString(1, TrangThaiDuyet.DA_DUYET.name());
+            ps.setString(2, HinhThucXuLy.HOAN_TIEN.name());
+            ps.setTimestamp(3, Timestamp.valueOf(tuNgay.atStartOfDay()));
+            ps.setTimestamp(4, Timestamp.valueOf(homNay.plusDays(1).atStartOfDay()));
             if (!laQuanLy) {
-                ps.setString(3, maNV);
+                ps.setString(5, maNV);
             }
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next() ? rs.getBigDecimal("tongHoan") : BigDecimal.ZERO;
@@ -163,11 +172,12 @@ public class ThongKeDAO {
     }
 
     private int demPhieuChoDuyet(Connection conn, String maNV, boolean laQuanLy) throws SQLException {
-        String sql = "SELECT COUNT(*) FROM dbo.PhieuDoiTra WHERE trangThaiDuyet = 'CHO_DUYET'"
+        String sql = "SELECT COUNT(*) FROM dbo.PhieuDoiTra WHERE trangThaiDuyet = ?"
                 + (laQuanLy ? "" : " AND maNV = ?");
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, TrangThaiDuyet.CHO_DUYET.name());
             if (!laQuanLy) {
-                ps.setString(1, maNV);
+                ps.setString(2, maNV);
             }
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next() ? rs.getInt(1) : 0;
@@ -177,20 +187,24 @@ public class ThongKeDAO {
 
     private int demSanPhamSapHet(Connection conn) throws SQLException {
         String sql = "SELECT COUNT(*) FROM dbo.SanPham "
-                + "WHERE tinhTrang = 'DANG_KINH_DOANH' AND (soLuongTon - soLuongLoi) > 0 "
+                + "WHERE tinhTrang = ? AND (soLuongTon - soLuongLoi) > 0 "
                 + "AND (soLuongTon - soLuongLoi) <= CASE WHEN soLuongTonToiThieu > 0 THEN soLuongTonToiThieu ELSE 5 END";
-        try (PreparedStatement ps = conn.prepareStatement(sql);
-             ResultSet rs = ps.executeQuery()) {
-            return rs.next() ? rs.getInt(1) : 0;
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, TinhTrangSP.DangBan.getGiaTriCSDL());
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getInt(1) : 0;
+            }
         }
     }
 
     private int demSanPhamHetHang(Connection conn) throws SQLException {
         String sql = "SELECT COUNT(*) FROM dbo.SanPham "
-                + "WHERE tinhTrang <> 'NGUNG_BAN' AND (soLuongTon - soLuongLoi) = 0";
-        try (PreparedStatement ps = conn.prepareStatement(sql);
-             ResultSet rs = ps.executeQuery()) {
-            return rs.next() ? rs.getInt(1) : 0;
+                + "WHERE tinhTrang <> ? AND (soLuongTon - soLuongLoi) = 0";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, TinhTrangSP.NgungBan.getGiaTriCSDL());
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getInt(1) : 0;
+            }
         }
     }
 
@@ -229,13 +243,14 @@ public class ThongKeDAO {
                 + "FROM dbo.PhanCongCa pc "
                 + "JOIN dbo.NhanVien nv ON nv.maNV = pc.maNV "
                 + "JOIN dbo.CaLamViec ca ON ca.maCa = pc.maCa "
-                + "WHERE pc.trangThai = 'DA_PHAN_CONG' AND pc.ngayLam >= ? "
+                + "WHERE pc.trangThai = ? AND pc.ngayLam >= ? "
                 + (laQuanLy ? "" : "AND pc.maNV = ? ")
                 + "ORDER BY pc.ngayLam ASC, ca.gioBatDau ASC";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setDate(1, Date.valueOf(homNay));
+            ps.setString(1, TrangThaiPhanCong.DA_PHAN_CONG.name());
+            ps.setDate(2, Date.valueOf(homNay));
             if (!laQuanLy) {
-                ps.setString(2, maNV);
+                ps.setString(3, maNV);
             }
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {

@@ -1,5 +1,6 @@
 package dto;
 
+import enums.TrangThaiDuyet;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -69,10 +70,10 @@ public final class ThongKeDTO {
     public static class PhieuTra {
         private final String maPhieu;
         private final LocalDate ngay;
-        private final String trangThai;
+        private final TrangThaiDuyet trangThai;
         private final BigDecimal tienHoan;
 
-        public PhieuTra(String maPhieu, LocalDate ngay, String trangThai, BigDecimal tienHoan) {
+        public PhieuTra(String maPhieu, LocalDate ngay, TrangThaiDuyet trangThai, BigDecimal tienHoan) {
             this.maPhieu = maPhieu;
             this.ngay = ngay;
             this.trangThai = trangThai;
@@ -81,7 +82,7 @@ public final class ThongKeDTO {
 
         public String getMaPhieu() { return maPhieu; }
         public LocalDate getNgay() { return ngay; }
-        public String getTrangThai() { return trangThai; }
+        public TrangThaiDuyet getTrangThai() { return trangThai; }
         public BigDecimal getTienHoan() { return tienHoan; }
     }
 

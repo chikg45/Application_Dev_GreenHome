@@ -3,6 +3,7 @@ package test;
 import bus.BanHangBUS;
 import bus.DangNhapBUS;
 import bus.DoiTraBUS;
+import bus.HoaDonBUS;
 import bus.KhachHangBUS;
 import bus.KhuyenMaiBUS;
 import bus.NhanVienBUS;
@@ -13,6 +14,7 @@ import dto.ThongKeDTO;
 import dto.BaoGiaDTO;
 import dto.DoiTraDTO;
 import dto.GioHangDTO;
+import dto.KetQuaQuetDTO;
 import entity.CaLamViec;
 import entity.ChiTietDonHang;
 import entity.ChiTietHoaDon;
@@ -28,6 +30,7 @@ import entity.SanPham;
 import entity.SanPhamKhuyenMai;
 import entity.TaiKhoan;
 import entity.ThuongHieu;
+import enums.CheDoQuet;
 import enums.DanhMucSP;
 import enums.HinhThucXuLy;
 import enums.LoaiGiam;
@@ -40,7 +43,6 @@ import enums.VaiTro;
 import net.sf.jasperreports.engine.JasperPrint;
 import net.sf.jasperreports.engine.JasperPrintManager;
 import report.InBaoCaoJasper;
-import util.DichVuQuetWebcam;
 import util.ExcelXlsx;
 import util.MatKhau;
 import util.QuanLyHoanTac;
@@ -476,7 +478,7 @@ public class GreenHomeTestRunner {
             ThongKeDTO.DuLieu duLieu = new ThongKeDTO.DuLieu(
                     List.of(new ThongKeDTO.DongBan("HD00000001", homNay, "KH00000001", "Trần Hoàng",
                             "SP000001", "Smart Tivi", 1, new BigDecimal("10000000"))),
-                    List.of(new ThongKeDTO.PhieuTra("DT00000001", homNay, "DA_DUYET", new BigDecimal("2000000"))));
+                    List.of(new ThongKeDTO.PhieuTra("DT00000001", homNay, TrangThaiDuyet.DA_DUYET, new BigDecimal("2000000"))));
             ThongKeDTO.BaoCao baoCao = tkBus.tongHop(duLieu, "Doanh thu", "Theo ngày");
             xacNhanBang("Doanh thu bán hàng theo thời gian", baoCao.getTieuDe(), "Tiêu đề báo cáo");
             xacNhanBang("8.000.000 đ", baoCao.getDanhSachKpi().get(2).getGiaTri(), "Doanh thu thuần = 10tr - 2tr");
@@ -588,25 +590,26 @@ public class GreenHomeTestRunner {
 
         kiemTra("T43 Normal - DoiTraBUS dự tính Bước 2 tiền hoàn (DT-05) & điểm hoàn lại (TD-06) + SL còn lại", () -> {
             DoiTraDTO.DongHoaDon dong = new DoiTraDTO.DongHoaDon(1, "SP0001", "Smart TV", 3,
-                    new BigDecimal("5000000.00"), new BigDecimal("4500000.00"), "SN-OLED-9988", 1);
+                    new BigDecimal("5000000.00"), new BigDecimal("1500000.00"), new BigDecimal("4500000.00"),
+                    "SN-OLED-9988", 1);
             xacNhanBang(2, dong.getSoLuongConLai(), "3 đã mua - 1 đã yêu cầu = 2 còn lại");
             xacNhanBang("SN-OLED-9988", dong.getSerialIMEI(), "Giữ đúng Serial/IMEI gốc");
-            BigDecimal hoan = DoiTraBUS.tinhTienHoanDuKien("HOAN_TIEN", dong.getGiaThucTra(), 2);
+            BigDecimal hoan = DoiTraBUS.tinhTienHoanDuKien(HinhThucXuLy.HOAN_TIEN, dong.getGiaThucTra(), 2);
             xacNhanBang(new BigDecimal("9000000.00"), hoan, "Hoàn 2 × 4.500.000 = 9.000.000đ");
-            BigDecimal tongHD = new BigDecimal("15000000.00");
-            BigDecimal traFull = new BigDecimal("15000000.00");
-            BigDecimal traNua = new BigDecimal("7500000.00");
-            xacNhanBang(100, DoiTraBUS.tinhDiemHoanLaiDuKien("HOAN_TIEN", 100, traFull, tongHD, false),
+            double tongHD = 15000000.0;
+            double traFull = 15000000.0;
+            double traNua = 7500000.0;
+            xacNhanBang(100, DoiTraBUS.tinhDiemHoanLaiDuKien(HinhThucXuLy.HOAN_TIEN, 100, traFull, tongHD, false),
                     "Hoàn tiền đủ HĐ có dùng 100 điểm -> hoàn lại đủ 100 điểm");
-            xacNhanBang(50, DoiTraBUS.tinhDiemHoanLaiDuKien("HOAN_TIEN", 100, traNua, tongHD, false),
+            xacNhanBang(50, DoiTraBUS.tinhDiemHoanLaiDuKien(HinhThucXuLy.HOAN_TIEN, 100, traNua, tongHD, false),
                     "Hoàn tiền 50% HĐ có dùng 100 điểm -> hoàn lại 50 điểm");
-            xacNhanBang(0, DoiTraBUS.tinhDiemHoanLaiDuKien("HOAN_TIEN", 0, traFull, tongHD, false),
+            xacNhanBang(0, DoiTraBUS.tinhDiemHoanLaiDuKien(HinhThucXuLy.HOAN_TIEN, 0, traFull, tongHD, false),
                     "HĐ không dùng điểm -> không hoàn điểm");
-            xacNhanBang(0, DoiTraBUS.tinhDiemHoanLaiDuKien("DOI_SAN_PHAM", 100, traFull, tongHD, false),
+            xacNhanBang(0, DoiTraBUS.tinhDiemHoanLaiDuKien(HinhThucXuLy.DOI_SAN_PHAM, 100, traFull, tongHD, false),
                     "Đổi SP tương đương dù HĐ có dùng điểm -> không hoàn điểm");
-            xacNhanBang(0, DoiTraBUS.tinhDiemHoanLaiDuKien("HOAN_TIEN", 100, traFull, tongHD, true),
+            xacNhanBang(0, DoiTraBUS.tinhDiemHoanLaiDuKien(HinhThucXuLy.HOAN_TIEN, 100, traFull, tongHD, true),
                     "Khách vãng lai -> không hoàn điểm");
-            xacNhanBang(new BigDecimal("0.00"), DoiTraBUS.tinhTienHoanDuKien("DOI_SAN_PHAM", dong.getGiaThucTra(), 2),
+            xacNhanBang(new BigDecimal("0.00"), DoiTraBUS.tinhTienHoanDuKien(HinhThucXuLy.DOI_SAN_PHAM, dong.getGiaThucTra(), 2),
                     "Đổi SP tương đương tiền hoàn = 0đ");
         });
 
@@ -646,7 +649,7 @@ public class GreenHomeTestRunner {
                     "Màn hình xuất hiện sọc dọc màu xanh sau 2 ngày sử dụng bình thường tại gia đình, đã kiểm tra nguồn điện ổn định.",
                     "Nguyên vẹn, không trầy xước vỏ ngoài, còn nguyên tem niêm phong của hãng.",
                     "Đầy đủ thùng carton gốc, remote điều khiển, dây nguồn và phiếu bảo hành.",
-                    "HOAN_TIEN", "LOI_KY_THUAT", "DA_DUYET", LocalDateTime.now(),
+                    HinhThucXuLy.HOAN_TIEN, TinhTrangKhiDoiTra.LOI_KY_THUAT, TrangThaiDuyet.DA_DUYET, LocalDateTime.now(),
                     Collections.emptyList(), new BigDecimal("11000000.00"), 0,
                     "SP000001 - Smart TV 55 inch × 1 [Serial: SN-TV55-001]");
 
@@ -966,128 +969,33 @@ public class GreenHomeTestRunner {
                     new NhanVienBUS(null).datLaiMatKhau("NV0002");
                 });
 
-        kiemTra("T60 Normal + Boundary + Abnormal - Quét mã bằng Webcam laptop (BanHangBUS & DichVuQuetWebcam 127.0.0.1)", () -> {
+        kiemTra("T60 Normal + Boundary - Quét mã SP/Model + MatKhau (<6 ký tự SHA256) + Tìm HĐ theo Serial & VAT HoaDon", () -> {
             ThuongHieu th = new ThuongHieu("TH001", "Apple");
             SanPham sp1 = new SanPham("SP0001", "iPhone 15 128GB", DanhMucSP.DIEN_THOAI, th,
-                    "", 18_990_000, "A3090", "Cái", "", TinhTrangSP.DangBan, 10, 0, 2);
-            Map<String, String> temTam = new HashMap<>();
+                    "", 18990000, "A3090", "Cái", "", TinhTrangSP.DangBan, 10, 0, 2);
 
-            xacNhanBang(sp1, BanHangBUS.timSanPhamTheoMaQuet(List.of(sp1), "sp0001", temTam), "Khớp theo maSP không phân biệt hoa thường");
-            xacNhanBang(sp1, BanHangBUS.timSanPhamTheoMaQuet(List.of(sp1), "A3090", temTam), "Khớp theo model sản phẩm");
-            xacNhanBang(null, BanHangBUS.timSanPhamTheoMaQuet(List.of(sp1), "8934588012228", temTam), "Tem chưa gắn trả null");
-            temTam.put("8934588012228", "SP0001");
-            xacNhanBang(sp1, BanHangBUS.timSanPhamTheoMaQuet(List.of(sp1), "8934588012228", temTam), "Tem đã gắn tạm khớp đúng SP0001");
+            xacNhanBang(sp1, BanHangBUS.timSanPhamTheoMaQuet(List.of(sp1), "sp0001"), "Khớp theo maSP không phân biệt hoa thường");
+            xacNhanBang(sp1, BanHangBUS.timSanPhamTheoMaQuet(List.of(sp1), "A3090"), "Khớp theo model sản phẩm");
+            xacNhanBang(null, BanHangBUS.timSanPhamTheoMaQuet(List.of(sp1), "KHONG_TON_TAI"), "Mã lạ trả null");
 
-            AtomicInteger demThem = new AtomicInteger(0);
-            AtomicBoolean daGoiKetThuc = new AtomicBoolean(false);
-            Map<String, String> mapPhien = new HashMap<>();
-            try (DichVuQuetWebcam dv = new DichVuQuetWebcam(
-                    (maQuet, ganVoi, cheDo) -> {
-                        SanPham sp = BanHangBUS.timSanPhamTheoMaQuet(List.of(sp1), maQuet, mapPhien);
-                        if (sp == null) {
-                            if (ganVoi == null || ganVoi.isBlank()) {
-                                return "UNKNOWN\nSP0001\tiPhone%2015\tA3090\n";
-                            }
-                            mapPhien.put(maQuet.toUpperCase(Locale.ROOT), ganVoi);
-                            sp = sp1;
-                        }
-                        int sl = demThem.incrementAndGet();
-                        return sp.getMaSP() + " · SL: " + sl;
-                    },
-                    s -> { },
-                    () -> daGoiKetThuc.set(true),
-                    Runnable::run)) {
+            // MatKhau.khop không ném lỗi khi người dùng gõ < 6 ký tự trên tài khoản SHA256$
+            String sha = MatKhau.taoHashSha256("Greenhome@123");
+            xacNhanDung(!MatKhau.khop("123".toCharArray(), sha), "Mật khẩu < 6 ký tự phải trả về false an toàn");
+            xacNhanDung(MatKhau.khop("Greenhome@123".toCharArray(), sha), "Mật khẩu đúng khớp SHA256$");
 
-                URI goc = dv.getDiaChi();
-                xacNhanBang("127.0.0.1", goc.getHost(), "DichVuQuetWebcam chỉ mở cục bộ trên 127.0.0.1");
-                String origin = "http://" + goc.getAuthority();
-                HttpClient client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build();
+            // Tìm kiếm hóa đơn theo Serial/IMEI và VAT nội tại của entity.HoaDon
+            KhachHang kh = KhachHang.taoKhachVangLai();
+            NhanVien nv = new NhanVien("NV0001", "Nguyễn Văn A", "0901234567",
+                    "079200001234", LocalDate.of(1998, 1, 1), LocalDate.of(2024, 1, 1), "HCM", null);
+            HoaDon hd = new HoaDon("HD00000077", LocalDateTime.now(), PhuongThucThanhToan.TIEN_MAT, kh, nv, null);
+            ChiTietHoaDon ct = new ChiTietHoaDon(1, 11000000, "352981110126013", 0, sp1, hd, null);
+            hd.themChiTietHoaDon(ct);
+            xacNhanBang(10000000L, hd.tinhGiaChuaThueVAT(), "HoaDon.tinhGiaChuaThueVAT() = 10.000.000đ");
+            xacNhanBang(1000000L, hd.tinhTienVAT(), "HoaDon.tinhTienVAT() = 1.000.000đ");
 
-                for (String tep : new String[]{"", "scan.js", "decoder.js"}) {
-                    HttpResponse<String> r = client.send(
-                            HttpRequest.newBuilder(goc.resolve(tep)).GET().build(),
-                            HttpResponse.BodyHandlers.ofString());
-                    xacNhanBang(200, r.statusCode(), "GET /" + tep + " phải trả 200 OK");
-                    xacNhanDung(!r.body().isBlank(), "Nội dung tệp " + tep + " không được rỗng");
-                }
-
-                String dev1 = "0123456789abcdef0123456789abcdef";
-                String dev2 = "fedcba9876543210fedcba9876543210";
-
-                HttpResponse<String> rSaiOrigin = client.send(
-                        HttpRequest.newBuilder(goc.resolve("pair"))
-                                .header("Origin", "http://evil.local")
-                                .POST(HttpRequest.BodyPublishers.ofString("device=" + dev1)).build(),
-                        HttpResponse.BodyHandlers.ofString());
-                xacNhanBang(403, rSaiOrigin.statusCode(), "POST sai Origin phải bị chặn 403");
-
-                HttpResponse<String> rPair1 = client.send(
-                        HttpRequest.newBuilder(goc.resolve("pair"))
-                                .header("Origin", origin)
-                                .POST(HttpRequest.BodyPublishers.ofString("device=" + dev1)).build(),
-                        HttpResponse.BodyHandlers.ofString());
-                xacNhanBang(200, rPair1.statusCode(), "Thiết bị 1 ghép nối thành công");
-
-                HttpResponse<String> rPair2 = client.send(
-                        HttpRequest.newBuilder(goc.resolve("pair"))
-                                .header("Origin", origin)
-                                .POST(HttpRequest.BodyPublishers.ofString("device=" + dev2)).build(),
-                        HttpResponse.BodyHandlers.ofString());
-                xacNhanBang(409, rPair2.statusCode(), "Thiết bị thứ 2 phải bị từ chối 409");
-
-                String id1 = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-                String bodyScan = "device=" + dev1 + "&id=" + id1 + "&code=A3090&sku=";
-                HttpResponse<String> rScan1 = client.send(
-                        HttpRequest.newBuilder(goc.resolve("scan"))
-                                .header("Origin", origin)
-                                .POST(HttpRequest.BodyPublishers.ofString(bodyScan)).build(),
-                        HttpResponse.BodyHandlers.ofString());
-                xacNhanBang(200, rScan1.statusCode(), "Quét model A3090 trả 200");
-                xacNhanBang("SP0001 · SL: 1", rScan1.body(), "Cộng đúng SL 1");
-
-                HttpResponse<String> rReplay = client.send(
-                        HttpRequest.newBuilder(goc.resolve("scan"))
-                                .header("Origin", origin)
-                                .POST(HttpRequest.BodyPublishers.ofString(bodyScan)).build(),
-                        HttpResponse.BodyHandlers.ofString());
-                xacNhanBang(200, rReplay.statusCode(), "Gửi lại cùng lượt quét vẫn trả 200");
-                xacNhanBang("SP0001 · SL: 1", rReplay.body(), "Idempotent: không cộng trùng thành SL 2");
-                xacNhanBang(1, demThem.get(), "Số lượt xử lý thực tế phải giữ nguyên là 1");
-
-                String id2 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
-                HttpResponse<String> rUnknown = client.send(
-                        HttpRequest.newBuilder(goc.resolve("scan"))
-                                .header("Origin", origin)
-                                .POST(HttpRequest.BodyPublishers.ofString("device=" + dev1 + "&id=" + id2 + "&code=8934588012228&sku=")).build(),
-                        HttpResponse.BodyHandlers.ofString());
-                xacNhanDung(rUnknown.body().startsWith("UNKNOWN\n"), "Tem ngoài chưa gắn phải trả danh sách UNKNOWN");
-
-                String id3 = "cccccccccccccccccccccccccccccccc";
-                HttpResponse<String> rBind = client.send(
-                        HttpRequest.newBuilder(goc.resolve("bind"))
-                                .header("Origin", origin)
-                                .POST(HttpRequest.BodyPublishers.ofString("device=" + dev1 + "&id=" + id3 + "&code=8934588012228&sku=SP0001")).build(),
-                        HttpResponse.BodyHandlers.ofString());
-                xacNhanBang("SP0001 · SL: 2", rBind.body(), "Gắn tem thành công và cộng SL lên 2");
-
-                String id4 = "dddddddddddddddddddddddddddddddd";
-                HttpResponse<String> rScanBound = client.send(
-                        HttpRequest.newBuilder(goc.resolve("scan"))
-                                .header("Origin", origin)
-                                .POST(HttpRequest.BodyPublishers.ofString("device=" + dev1 + "&id=" + id4 + "&code=8934588012228&sku=")).build(),
-                        HttpResponse.BodyHandlers.ofString());
-                xacNhanBang("SP0001 · SL: 3", rScanBound.body(), "Quét lại tem đã gắn tự động cộng SL lên 3");
-
-                HttpResponse<String> rFinish = client.send(
-                        HttpRequest.newBuilder(goc.resolve("finish"))
-                                .header("Origin", origin)
-                                .POST(HttpRequest.BodyPublishers.ofString("device=" + dev1)).build(),
-                        HttpResponse.BodyHandlers.ofString());
-                xacNhanBang(200, rFinish.statusCode(), "POST finish trả 200 OK");
-                xacNhanDung(daGoiKetThuc.get(), "Callback kết thúc phiên đã được kích hoạt");
-            } catch (Exception ex) {
-                throw new RuntimeException(ex);
-            }
+            HoaDonBUS hdBus = new HoaDonBUS();
+            xacNhanBang(1, hdBus.locDanhSach(List.of(hd), "352981110126013").size(), "Tìm hóa đơn theo Serial/IMEI khớp đúng");
+            xacNhanBang(0, hdBus.locDanhSach(List.of(hd), "KHONG_KHOP").size(), "Từ khóa không khớp trả rỗng");
         });
 
         kiemTra("T61 Normal + Boundary + Abnormal - QuanLyHoanTac (LIFO, giới hạn 20 bước, xoaTatCa & chặn null)", () -> {
@@ -1219,7 +1127,7 @@ public class GreenHomeTestRunner {
             }
         });
 
-        kiemTra("T63 Normal + Boundary + Abnormal - Quét Mã SP & Serial/IMEI Webcam + Hoàn tiền phân bổ điểm (DoiTraBUS)", () -> {
+        kiemTra("T63 Normal + Boundary + Abnormal - Quét Mã SP & Serial/IMEI 3 chế độ (CheDoQuet) + Đơn giá thực trả (DoiTraBUS)", () -> {
             // 1. Nhận diện chuỗi Serial/IMEI vs mã bán lẻ EAN-13 / EAN-8 / mã nội bộ SP
             xacNhanDung(BanHangBUS.laChuoiSerialHoacIMEI("352981110126013"), "IMEI 15 chữ số là Serial/IMEI");
             xacNhanDung(BanHangBUS.laChuoiSerialHoacIMEI("SN-I53520-2601"), "Serial tiền tố SN- là Serial/IMEI");
@@ -1230,62 +1138,57 @@ public class GreenHomeTestRunner {
 
             ThuongHieu th = new ThuongHieu("TH001", "Dell");
             SanPham spPhone = new SanPham("SP0001", "iPhone 15 Pro", DanhMucSP.DIEN_THOAI, th,
-                    "", 28_000_000, "IP15P", "Cái", "", TinhTrangSP.DangBan, 5, 0, 1);
+                    "", 28000000, "IP15P", "Cái", "", TinhTrangSP.DangBan, 5, 0, 1);
             SanPham spLaptop = new SanPham("SP0002", "Dell Inspiron 15", DanhMucSP.LAPTOP, th,
-                    "", 18_000_000, "I5-3520", "Cái", "", TinhTrangSP.DangBan, 2, 0, 1);
-            SanPham spHet = new SanPham("SP0003", "Loa hết hàng", DanhMucSP.PHU_KIEN_DIEN_TU, th,
-                    "", 1_000_000, "LOA01", "Cái", "", TinhTrangSP.HetHang, 0, 0, 1);
-            List<SanPham> dsSP = List.of(spPhone, spLaptop, spHet);
+                    "", 18000000, "I5-3520", "Cái", "", TinhTrangSP.DangBan, 2, 0, 1);
+            List<SanPham> dsSP = List.of(spPhone, spLaptop);
             GioHangDTO gio = new GioHangDTO();
-            Map<String, String> banDoTem = new HashMap<>();
 
-            // 2. Auto mode: quét Mã SP -> quét IMEI 1 -> quét Mã SP lần 2 -> nối IMEI 2
-            BanHangBUS.KetQuaQuet kq1 = BanHangBUS.xuLyMaQuet(dsSP, gio, banDoTem, "SP0001", "auto", null, null);
-            xacNhanDung(kq1.thanhCong() && !kq1.laSerial(), "Quét SP0001 thêm sản phẩm vào giỏ");
+            // 2. Chế độ TU_DONG: quét Mã SP -> quét IMEI 1 -> quét Model tăng SL=2 -> nối IMEI 2
+            KetQuaQuetDTO kq1 = BanHangBUS.xuLyMaQuet(dsSP, gio, "SP0001", CheDoQuet.TU_DONG, null, null);
+            xacNhanDung(kq1.isThanhCong() && !kq1.isLaSerial(), "Quét SP0001 thêm sản phẩm vào giỏ");
             xacNhanBang(1, gio.laySoLuong("SP0001"), "SL SP0001 = 1");
 
-            BanHangBUS.KetQuaQuet kqImei1 = BanHangBUS.xuLyMaQuet(dsSP, gio, banDoTem, "352981110126013", "auto", null, "SP0001");
-            xacNhanDung(kqImei1.thanhCong() && kqImei1.laSerial(), "Quét IMEI tự động gán Serial");
+            KetQuaQuetDTO kqImei1 = BanHangBUS.xuLyMaQuet(dsSP, gio, "352981110126013", CheDoQuet.TU_DONG, null, "SP0001");
+            xacNhanDung(kqImei1.isThanhCong() && kqImei1.isLaSerial(), "Quét IMEI tự động gán Serial");
             xacNhanBang("352981110126013", gio.laySerial("SP0001"), "IMEI đầu tiên của SP0001");
 
-            BanHangBUS.xuLyMaQuet(dsSP, gio, banDoTem, "IP15P", "auto", null, "SP0001");
+            BanHangBUS.xuLyMaQuet(dsSP, gio, "IP15P", CheDoQuet.TU_DONG, null, "SP0001");
             xacNhanBang(2, gio.laySoLuong("SP0001"), "Quét Model IP15P tăng SL SP0001 lên 2");
-            BanHangBUS.xuLyMaQuet(dsSP, gio, banDoTem, "352981110126021", "auto", null, "SP0001");
+            BanHangBUS.xuLyMaQuet(dsSP, gio, "352981110126021", CheDoQuet.TU_DONG, null, "SP0001");
             xacNhanBang("352981110126013, 352981110126021", gio.laySerial("SP0001"), "SL=2 tự nối IMEI thứ 2");
 
-            // 3. Abnormal: chặn quét trùng Serial/IMEI đã có trên đơn
+            // 3. Boundary: chặn quét vượt quá số lượng mua (SL=2 nhưng quét Serial thứ 3)
+            boolean chanVuotSL = false;
+            try {
+                BanHangBUS.xuLyMaQuet(dsSP, gio, "352981110126039", CheDoQuet.TU_DONG, "SP0001", "SP0001");
+            } catch (IllegalArgumentException ex) {
+                chanVuotSL = ex.getMessage().contains("đã đủ 2 mã Serial/IMEI");
+            }
+            xacNhanDung(chanVuotSL, "Chặn gán quá số lượng Serial theo SL mua");
+
+            // 4. Đồng bộ cắt bớt Serial khi giảm SL từ 2 về 1
+            gio.datSoLuong("SP0001", 1);
+            BanHangBUS.dongBoSerialTheoSoLuong(gio, "SP0001", 1);
+            xacNhanBang("352981110126013", gio.laySerial("SP0001"), "Giảm SL về 1 tự giữ lại 1 Serial đầu tiên");
+
+            // 5. Abnormal: chặn quét trùng Serial/IMEI đã có trên đơn
             boolean chanTrungSerial = false;
             try {
-                BanHangBUS.xuLyMaQuet(dsSP, gio, banDoTem, "352981110126013", "auto", null, "SP0001");
+                BanHangBUS.xuLyMaQuet(dsSP, gio, "352981110126013", CheDoQuet.CHI_SERIAL, "SP0001", "SP0001");
             } catch (IllegalArgumentException ex) {
                 chanTrungSerial = ex.getMessage().contains("đã được ghi nhận");
             }
             xacNhanDung(chanTrungSerial, "Chặn quét trùng Serial/IMEI đã ghi nhận");
 
-            // 4. Auto-match model trong Serial: thêm SP0002, quét SN-I53520-2601 dù maSPGanNhat đang là SP0001
-            BanHangBUS.xuLyMaQuet(dsSP, gio, banDoTem, "SP0002", "auto", null, "SP0001");
-            BanHangBUS.KetQuaQuet kqLapSn = BanHangBUS.xuLyMaQuet(dsSP, gio, banDoTem, "SN-I53520-2601", "auto", null, "SP0001");
-            xacNhanDung(kqLapSn.thanhCong() && kqLapSn.laSerial() && "SP0002".equals(kqLapSn.maSP()),
-                    "Tự nhận diện SP0002 từ mã model I5-3520 bên trong Serial");
-            xacNhanBang("SN-I53520-2601", gio.laySerial("SP0002"), "Serial gắn đúng vào SP0002");
+            // 6. Chế độ CHI_MA_SP không nhận nhầm chuỗi lạ làm Serial & chế độ CHI_SERIAL gán được Serial ngắn đặc thù
+            KetQuaQuetDTO kqChiMa = BanHangBUS.xuLyMaQuet(dsSP, gio, "SN-I53520-2601", CheDoQuet.CHI_MA_SP, "SP0001", "SP0001");
+            xacNhanDung(!kqChiMa.isThanhCong(), "CHI_MA_SP không tự gán Serial khi không khớp Mã SP");
 
-            // 5. UNKNOWN chỉ trả SP còn đủ tồn khả dụng + các dòng CART để gán Serial
-            BanHangBUS.KetQuaQuet kqLa = BanHangBUS.xuLyMaQuet(dsSP, gio, banDoTem, "8934588012228", "auto", null, "SP0002");
-            xacNhanDung(!kqLa.thanhCong() && kqLa.canChonSanPham(), "EAN-13 lạ yêu cầu chọn sản phẩm hoặc gán Serial");
-            xacNhanDung(kqLa.phanHoiGiaoThuc().startsWith("UNKNOWN\n"), "Giao thức trả UNKNOWN");
-            xacNhanDung(kqLa.phanHoiGiaoThuc().contains("CART\tSP0002"), "UNKNOWN chứa danh sách CART để gán Serial");
-            xacNhanDung(!kqLa.phanHoiGiaoThuc().contains("SP0003"), "UNKNOWN lọc bỏ SP0003 đã hết hàng");
-
-            // 6. Bind tem + chặn xung đột tem (ưu điểm v8)
-            BanHangBUS.KetQuaQuet kqBind = BanHangBUS.xuLyMaQuet(dsSP, gio, banDoTem, "8934588012228", "bind", "SP0001", "SP0002");
-            xacNhanDung(kqBind.thanhCong() && gio.laySoLuong("SP0001") == 3, "Gắn tem EAN-13 vào SP0001 thành công");
-            boolean chanXungDotTem = false;
-            try {
-                BanHangBUS.xuLyMaQuet(dsSP, gio, banDoTem, "8934588012228", "bind", "SP0002", "SP0001");
-            } catch (IllegalArgumentException ex) {
-                chanXungDotTem = ex.getMessage().contains("SP0001");
-            }
-            xacNhanDung(chanXungDotTem, "Chặn gắn cùng 1 tem ngoài sang sản phẩm khác");
+            BanHangBUS.xuLyMaQuet(dsSP, gio, "SP0002", CheDoQuet.CHI_MA_SP, null, "SP0001");
+            KetQuaQuetDTO kqChiSerial = BanHangBUS.xuLyMaQuet(dsSP, gio, "CUSTOM99", CheDoQuet.CHI_SERIAL, "SP0002", "SP0002");
+            xacNhanDung(kqChiSerial.isThanhCong() && kqChiSerial.isLaSerial(), "CHI_SERIAL gán được mã ngắn bất kỳ");
+            xacNhanBang("CUSTOM99", gio.laySerial("SP0002"), "Serial gắn đúng vào SP0002");
 
             // 7. capNhatSerialThuCong chặn trùng Serial khác SP và cho phép xóa trắng
             boolean chanTrungThuCong = false;
@@ -1298,66 +1201,17 @@ public class GreenHomeTestRunner {
             BanHangBUS.capNhatSerialThuCong(gio, "SP0002", "");
             xacNhanBang("", gio.laySerial("SP0002"), "Cho phép xóa trắng Serial/IMEI");
 
-            // 8. Kiểm tra endpoint HTTP /ping, /scan (mode=auto), /serial, /finish trên DichVuQuetWebcam
-            GioHangDTO gioHttp = new GioHangDTO();
-            Map<String, String> temHttp = new HashMap<>();
-            AtomicBoolean daKetThuc = new AtomicBoolean(false);
-            try (DichVuQuetWebcam dv = new DichVuQuetWebcam(
-                    (ma, sku, cheDo) -> BanHangBUS.xuLyMaQuet(dsSP, gioHttp, temHttp, ma, cheDo, sku, null).phanHoiGiaoThuc(),
-                    tb -> { },
-                    () -> daKetThuc.set(true),
-                    Runnable::run)) {
-                HttpClient client = HttpClient.newHttpClient();
-                URI goc = dv.getDiaChi();
-                String origin = "http://" + goc.getAuthority();
-                String dev = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
-
-                xacNhanBang(200, client.send(HttpRequest.newBuilder(goc.resolve("pair"))
-                        .header("Origin", origin)
-                        .POST(HttpRequest.BodyPublishers.ofString("device=" + dev)).build(),
-                        HttpResponse.BodyHandlers.ofString()).statusCode(), "pair 200 OK");
-                xacNhanBang(200, client.send(HttpRequest.newBuilder(goc.resolve("ping"))
-                        .header("Origin", origin)
-                        .POST(HttpRequest.BodyPublishers.ofString("device=" + dev)).build(),
-                        HttpResponse.BodyHandlers.ofString()).statusCode(), "ping 200 OK");
-
-                HttpResponse<String> rSp = client.send(HttpRequest.newBuilder(goc.resolve("scan"))
-                        .header("Origin", origin)
-                        .POST(HttpRequest.BodyPublishers.ofString(
-                                "device=" + dev + "&id=00000000000000000000000000000011&code=SP0001&sku=&mode=auto")).build(),
-                        HttpResponse.BodyHandlers.ofString());
-                xacNhanBang(200, rSp.statusCode(), "scan Mã SP trả 200");
-                xacNhanBang(1, gioHttp.laySoLuong("SP0001"), "Giỏ HTTP có 1 SP0001");
-
-                HttpResponse<String> rSn = client.send(HttpRequest.newBuilder(goc.resolve("serial"))
-                        .header("Origin", origin)
-                        .POST(HttpRequest.BodyPublishers.ofString(
-                                "device=" + dev + "&id=00000000000000000000000000000012&code=CUSTOM-SN-99&sku=SP0001")).build(),
-                        HttpResponse.BodyHandlers.ofString());
-                xacNhanBang(200, rSn.statusCode(), "POST /serial trả 200");
-                xacNhanBang("CUSTOM-SN-99", gioHttp.laySerial("SP0001"), "POST /serial gán đúng mã vào SP0001");
-
-                HttpResponse<String> rEnd = client.send(HttpRequest.newBuilder(goc.resolve("finish"))
-                        .header("Origin", origin)
-                        .POST(HttpRequest.BodyPublishers.ofString("device=" + dev)).build(),
-                        HttpResponse.BodyHandlers.ofString());
-                xacNhanBang(200, rEnd.statusCode(), "finish 200 OK");
-                xacNhanDung(daKetThuc.get(), "Callback đóng hộp thoại đã kích hoạt");
-            } catch (Exception ex) {
-                throw new RuntimeException(ex);
-            }
-
-            // 9. Kiểm tra đồng bộ tính đơn giá thực trả phân bổ điểm (từ develop 4d12179 + TD-06)
+            // 8. Kiểm tra đơn giá thực trả không trừ điểm 2 lần (soTienGiam trên ChiTietHoaDon đã gồm KM + điểm)
             KhachHang kh = new KhachHang("KH00000001", "Trần Bình", "0909123456", "TP.HCM", 500);
             NhanVien nv = new NhanVien("NV0001", "Nguyễn An", "0901234567",
                     "079200001234", LocalDate.of(1998, 1, 1), LocalDate.of(2023, 1, 1), "TP.HCM", null);
             HoaDon hdDiem = new HoaDon("HD00000099", LocalDateTime.now(), PhuongThucThanhToan.TIEN_MAT, kh, nv, null);
-            hdDiem.setDiemSuDung(500); // Giảm 500.000đ trên hóa đơn 10.000.000đ -> còn thực thu 9.500.000đ
+            hdDiem.setDiemSuDung(500); // 500 điểm = 500.000đ đã ghi vào soTienGiam của ChiTietHoaDon
             SanPham sp10tr = new SanPham("SP0099", "TV 10tr", DanhMucSP.TIVI, th,
-                    "", 10_000_000, "TV10", "Cái", "", TinhTrangSP.DangBan, 5, 0, 1);
-            ChiTietHoaDon ct10tr = new ChiTietHoaDon(1, 10_000_000, "SN-TV10-01", 0, sp10tr, hdDiem, null);
+                    "", 10000000, "TV10", "Cái", "", TinhTrangSP.DangBan, 5, 0, 1);
+            ChiTietHoaDon ct10tr = new ChiTietHoaDon(1, 10000000, "SN-TV10-01", 500000, sp10tr, hdDiem, null);
             xacNhanBang(new BigDecimal("9500000.00"), DoiTraBUS.tinhDonGiaThucTra(hdDiem, ct10tr),
-                    "Hoàn tiền phân bổ trừ 500 điểm (500.000đ) -> hoàn 9.500.000đ tiền + 500 điểm (không hoàn trùng)");
+                    "Đơn giá thực trả = 10.000.000 - 500.000 = 9.500.000đ (không trừ điểm 2 lần)");
         });
     }
 

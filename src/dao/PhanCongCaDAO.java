@@ -4,6 +4,7 @@ import connectDB.ConnectDB;
 import entity.CaLamViec;
 import entity.NhanVien;
 import entity.PhanCongCa;
+import enums.TrangThaiPhanCong;
 import exception.LoiDuLieu;
 import java.sql.Connection;
 import java.sql.Date;
@@ -75,17 +76,18 @@ public class PhanCongCaDAO {
         List<PhanCongCa> ketQua = new ArrayList<>();
         boolean coLocNV = (maNVLoc != null && !maNVLoc.isBlank());
         String sql = SELECT_PC
-                + "WHERE pc.trangThai = 'DA_PHAN_CONG' AND pc.ngayLam BETWEEN ? AND ? "
+                + "WHERE pc.trangThai = ? AND pc.ngayLam BETWEEN ? AND ? "
                 + (coLocNV ? "AND pc.maNV = ? " : "")
                 + "ORDER BY pc.ngayLam, ca.gioBatDau, nv.maNV";
 
         try {
             Connection conn = ConnectDB.getInstance().getConnection();
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
-                ps.setDate(1, Date.valueOf(tuNgay));
-                ps.setDate(2, Date.valueOf(denNgay));
+                ps.setString(1, TrangThaiPhanCong.DA_PHAN_CONG.name());
+                ps.setDate(2, Date.valueOf(tuNgay));
+                ps.setDate(3, Date.valueOf(denNgay));
                 if (coLocNV) {
-                    ps.setString(3, maNVLoc);
+                    ps.setString(4, maNVLoc);
                 }
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
@@ -93,11 +95,7 @@ public class PhanCongCaDAO {
                         nv.setMaNV(rs.getString("maNV"));
                         nv.setHoTen(rs.getString("hoTen"));
 
-                        CaLamViec ca = new CaLamViec(
-                                rs.getString("maCa"),
-                                rs.getString("tenCa"),
-                                rs.getTime("gioBatDau").toLocalTime(),
-                                rs.getTime("gioKetThuc").toLocalTime());
+                        CaLamViec ca = docCaLamViec(rs);
 
                         ketQua.add(new PhanCongCa(
                                 rs.getString("maPhanCong"),
@@ -121,12 +119,13 @@ public class PhanCongCaDAO {
             try {
                 String maMoi = phatSinhMaPhanCong(conn);
                 String sql = "INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) "
-                        + "VALUES (?, ?, ?, ?, 'DA_PHAN_CONG')";
+                        + "VALUES (?, ?, ?, ?, ?)";
                 try (PreparedStatement ps = conn.prepareStatement(sql)) {
                     ps.setString(1, maMoi);
                     ps.setDate(2, Date.valueOf(ngayLam));
                     ps.setString(3, maNV);
                     ps.setString(4, maCa);
+                    ps.setString(5, TrangThaiPhanCong.DA_PHAN_CONG.name());
                     ps.executeUpdate();
                 }
                 conn.commit();
@@ -147,12 +146,14 @@ public class PhanCongCaDAO {
 
     /** Hủy mềm phân công ca (chuyển trạng thái sang DA_HUY). */
     public boolean huy(String maPhanCong) {
-        String sql = "UPDATE dbo.PhanCongCa SET trangThai = 'DA_HUY' "
-                + "WHERE maPhanCong = ? AND trangThai = 'DA_PHAN_CONG'";
+        String sql = "UPDATE dbo.PhanCongCa SET trangThai = ? "
+                + "WHERE maPhanCong = ? AND trangThai = ?";
         try {
             Connection conn = ConnectDB.getInstance().getConnection();
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
-                ps.setString(1, maPhanCong);
+                ps.setString(1, TrangThaiPhanCong.DA_HUY.name());
+                ps.setString(2, maPhanCong);
+                ps.setString(3, TrangThaiPhanCong.DA_PHAN_CONG.name());
                 return ps.executeUpdate() == 1;
             }
         } catch (SQLException ex) {

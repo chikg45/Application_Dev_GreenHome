@@ -3,7 +3,9 @@ package ui;
 import bus.BanHangBUS;
 import dto.BaoGiaDTO;
 import dto.GioHangDTO;
+import dto.KetQuaQuetDTO;
 import entity.SanPham;
+import enums.CheDoQuet;
 import enums.DanhMucSP;
 import enums.TinhTrangSP;
 import java.awt.BorderLayout;
@@ -13,14 +15,13 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
+import java.awt.Toolkit;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import javax.swing.Box;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
@@ -38,8 +39,8 @@ import javax.swing.table.DefaultTableModel;
 import ui.theme.UiTheme;
 
 /**
- * Màn hình 1 của quy trình Bán hàng: Quét Mã sản phẩm & Serial/IMEI bằng Webcam laptop hoặc nhập mã,
- * chọn sản phẩm và nhập số lượng trực tiếp trên giỏ hàng.
+ * Màn hình 1 của quy trình Bán hàng: Quét Mã sản phẩm & Serial/IMEI (bằng điện thoại Barcode to PC
+ * hoặc máy quét USB/Bluetooth, hoặc nhập tay), chọn sản phẩm và chỉnh số lượng trực tiếp trên giỏ hàng.
  */
 public class ChonSanPhamPanel extends JPanel {
 
@@ -47,9 +48,12 @@ public class ChonSanPhamPanel extends JPanel {
     private final List<SanPham> dsTatCaSanPham;
     private final Runnable khiTiepTuc;
     private final List<SanPham> dsSanPhamHienThi = new ArrayList<>();
-    private final Map<String, String> banDoTemPhien = new HashMap<>();
 
+    private final JComboBox<CheDoQuet> cmbCheDoQuet = new JComboBox<>(CheDoQuet.values());
     private final JTextField txtQuetMa = new JTextField();
+    private final JLabel lblTrangThaiQuet = UiTheme.taoNhan(
+            "Sẵn sàng quét Mã SP (VD: SP0001) hoặc Serial/IMEI (VD: 352981110126013) + Enter.",
+            12, Font.PLAIN, UiTheme.TEXT_MUTED);
     private final JComboBox<Object> cmbDanhMuc = new JComboBox<>();
     private final JComboBox<String> cmbTinhTrang = new JComboBox<>(
             new String[]{"Tất cả tình trạng", "Đang bán", "Hết hàng"});
@@ -101,24 +105,42 @@ public class ChonSanPhamPanel extends JPanel {
         pnl.setLayout(new BorderLayout(0, 10));
         pnl.setBorder(new EmptyBorder(14, 14, 14, 14));
 
-        JPanel pnlLoc = new JPanel(new BorderLayout(8, 8));
+        JPanel pnlLoc = new JPanel(new BorderLayout(0, 8));
         pnlLoc.setOpaque(false);
-        pnlLoc.add(UiTheme.taoNhan("Quét mã SP / Serial-IMEI (Enter) hoặc tìm sản phẩm",
-                14, Font.BOLD, UiTheme.TEXT_PRIMARY), BorderLayout.NORTH);
+
+        JPanel pnlTieuDeQuet = new JPanel(new BorderLayout(8, 0));
+        pnlTieuDeQuet.setOpaque(false);
+        pnlTieuDeQuet.add(UiTheme.taoNhan("Quét Mã SP / Serial-IMEI (Enter) hoặc tìm sản phẩm",
+                14, Font.BOLD, UiTheme.TEXT_PRIMARY), BorderLayout.WEST);
+        JButton btnHuongDanQuet = UiTheme.taoNutPhu("Kết nối ĐT quét mã");
+        btnHuongDanQuet.setToolTipText("Hướng dẫn dùng điện thoại iOS / Android (Barcode to PC) làm máy quét");
+        btnHuongDanQuet.addActionListener(e -> {
+            HuongDanQuetMaDialog.hienThi(this);
+            duaConTroVeOQuetMa();
+        });
+        pnlTieuDeQuet.add(btnHuongDanQuet, BorderLayout.EAST);
+        pnlLoc.add(pnlTieuDeQuet, BorderLayout.NORTH);
+
+        UiTheme.dinhDangComboBox(cmbCheDoQuet);
+        cmbCheDoQuet.setPreferredSize(new Dimension(190, 36));
+        cmbCheDoQuet.setToolTipText("Chọn chế độ quét: Tự động nhận cả Mã SP & Serial, Chỉ Mã SP hoặc Chỉ Serial");
+        cmbCheDoQuet.addActionListener(e -> duaConTroVeOQuetMa());
+
         UiTheme.dinhDangInput(txtQuetMa);
-        txtQuetMa.setToolTipText("Nhập Mã SP, Model hoặc Serial/IMEI + Enter (Ctrl + F), hoặc gõ tên để lọc");
+        txtQuetMa.setToolTipText("Quét bằng ĐT / máy quét USB hoặc nhập Mã SP, Model, Serial/IMEI rồi nhấn Enter (Ctrl + F)");
         UiTheme.khiThayDoiText(txtQuetMa, this::locSanPham);
         txtQuetMa.addActionListener(e -> xuLyQuetMaVach());
 
-        JButton btnWebcam = UiTheme.taoNutXanhLa("Quét Webcam");
-        btnWebcam.setToolTipText("Mở Webcam laptop để quét cả Mã sản phẩm & Serial/IMEI");
-        btnWebcam.addActionListener(e -> moQuetWebcam());
-
         JPanel pnlOQuet = new JPanel(new BorderLayout(8, 0));
         pnlOQuet.setOpaque(false);
+        pnlOQuet.add(cmbCheDoQuet, BorderLayout.WEST);
         pnlOQuet.add(txtQuetMa, BorderLayout.CENTER);
-        pnlOQuet.add(btnWebcam, BorderLayout.EAST);
-        pnlLoc.add(pnlOQuet, BorderLayout.CENTER);
+
+        JPanel pnlGiuaLoc = new JPanel(new BorderLayout(0, 6));
+        pnlGiuaLoc.setOpaque(false);
+        pnlGiuaLoc.add(pnlOQuet, BorderLayout.NORTH);
+        pnlGiuaLoc.add(lblTrangThaiQuet, BorderLayout.CENTER);
+        pnlLoc.add(pnlGiuaLoc, BorderLayout.CENTER);
 
         JPanel pnlCombo = new JPanel(new GridLayout(1, 2, 8, 0));
         pnlCombo.setOpaque(false);
@@ -186,7 +208,7 @@ public class ChonSanPhamPanel extends JPanel {
 
         JPanel pnlTieuDe = new JPanel(new BorderLayout());
         pnlTieuDe.setOpaque(false);
-        pnlTieuDe.add(UiTheme.taoNhan("Giỏ hàng hiện tại (nhấp cột SL sửa SL · nhấp đúp sửa Serial/IMEI)",
+        pnlTieuDe.add(UiTheme.taoNhan("Giỏ hàng hiện tại (nhấp cột SL sửa SL · nhấp đúp quét/sửa Serial)",
                 14, Font.BOLD, UiTheme.TEXT_PRIMARY), BorderLayout.WEST);
         pnl.add(pnlTieuDe, BorderLayout.NORTH);
 
@@ -198,7 +220,7 @@ public class ChonSanPhamPanel extends JPanel {
 
         JPanel pnlNutGio = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         pnlNutGio.setOpaque(false);
-        JButton btnSerial = UiTheme.taoNutPhu("Serial / IMEI");
+        JButton btnSerial = UiTheme.taoNutXanhLa("Quét / Nhập Serial");
         JButton btnXoaMon = UiTheme.taoNutNguyHiem("Xóa món");
         btnSerial.addActionListener(e -> nhapSerialDangChon());
         btnXoaMon.addActionListener(e -> xoaMonDangChon());
@@ -234,7 +256,7 @@ public class ChonSanPhamPanel extends JPanel {
         UiTheme.dinhDangBang(tblGioHang);
         tblGioHang.putClientProperty("terminateEditOnFocusLost", Boolean.TRUE);
         tblGioHang.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
-        int[] doRong = {76, 185, 56, 130, 115, 105, 120};
+        int[] doRong = {76, 185, 56, 140, 115, 105, 120};
         for (int i = 0; i < doRong.length; i++) {
             tblGioHang.getColumnModel().getColumn(i).setPreferredWidth(doRong[i]);
         }
@@ -270,6 +292,7 @@ public class ChonSanPhamPanel extends JPanel {
             try {
                 int slMoi = BanHangBUS.kiemTraSoLuongNhap(timSanPhamTheoMa(maSP), giaTriNhap);
                 gioHang.datSoLuong(maSP, slMoi);
+                BanHangBUS.dongBoSerialTheoSoLuong(gioHang, maSP, slMoi);
                 maSPGanNhat = maSP;
             } catch (IllegalArgumentException ex) {
                 UiTheme.hienThiCanhBao(this, ex.getMessage());
@@ -349,56 +372,49 @@ public class ChonSanPhamPanel extends JPanel {
         if (maQuet.isEmpty()) {
             return;
         }
+        CheDoQuet cheDo = (CheDoQuet) cmbCheDoQuet.getSelectedItem();
         try {
-            BanHangBUS.KetQuaQuet kq = BanHangBUS.xuLyMaQuet(
-                    dsTatCaSanPham, gioHang, banDoTemPhien, maQuet, "auto", maSPDangChonTrongGio(), maSPGanNhat);
-            if (kq.thanhCong()) {
-                maSPGanNhat = kq.maSP();
+            KetQuaQuetDTO kq = BanHangBUS.xuLyMaQuet(
+                    dsTatCaSanPham, gioHang, maQuet, cheDo, maSPDangChonTrongGio(), maSPGanNhat);
+            if (kq.isThanhCong()) {
+                maSPGanNhat = kq.getMaSP();
                 capNhatBangGioHang();
-                chonDongGioHang(kq.maSP());
+                chonDongGioHang(kq.getMaSP());
+                txtQuetMa.setText("");
+                capNhatTrangThaiQuet(kq.getThongDiep(), true);
+                Toolkit.getDefaultToolkit().beep();
+                duaConTroVeOQuetMa();
+                return;
+            }
+            if (cheDo != CheDoQuet.CHI_SERIAL && dsSanPhamHienThi.size() == 1
+                    && themMotSanPham(dsSanPhamHienThi.get(0))) {
                 txtQuetMa.setText("");
                 duaConTroVeOQuetMa();
                 return;
             }
-            if (dsSanPhamHienThi.size() == 1 && themMotSanPham(dsSanPhamHienThi.get(0))) {
-                txtQuetMa.setText("");
-                duaConTroVeOQuetMa();
-                return;
-            }
-            UiTheme.hienThiCanhBao(this,
-                    "Không tìm thấy sản phẩm mã \"" + maQuet
-                    + "\". Nếu đây là Serial/IMEI, hãy thêm sản phẩm vào giỏ trước rồi quét lại.");
+            capNhatTrangThaiQuet(kq.getThongDiep(), false);
+            UiTheme.hienThiCanhBao(this, kq.getThongDiep());
         } catch (IllegalArgumentException ex) {
+            capNhatTrangThaiQuet(ex.getMessage(), false);
             UiTheme.hienThiCanhBao(this, ex.getMessage());
         }
         duaConTroVeOQuetMa();
     }
 
-    private void moQuetWebcam() {
-        ketThucSuaO();
-        QuetWebcamDialog.mo(this, this::xuLyMaQuetTuWebcam);
-        duaConTroVeOQuetMa();
-    }
-
-    private String xuLyMaQuetTuWebcam(String maQuet, String ganVoiMaSP, String cheDo) {
-        BanHangBUS.KetQuaQuet kq = BanHangBUS.xuLyMaQuet(
-                dsTatCaSanPham, gioHang, banDoTemPhien, maQuet, cheDo, ganVoiMaSP, maSPGanNhat);
-        if (kq.thanhCong()) {
-            maSPGanNhat = kq.maSP();
-            capNhatBangGioHang();
-            chonDongGioHang(kq.maSP());
-        }
-        return kq.phanHoiGiaoThuc();
+    private void capNhatTrangThaiQuet(String thongDiep, boolean thanhCong) {
+        lblTrangThaiQuet.setText((thanhCong ? "✓ " : "⚠ ") + thongDiep);
+        lblTrangThaiQuet.setForeground(thanhCong ? UiTheme.BRAND_EMERALD_DARK : UiTheme.WARN_AMBER_TEXT);
     }
 
     private boolean themMotSanPham(SanPham sp) {
         int slMoi = gioHang.laySoLuong(sp.getMaSP()) + 1;
         try {
-            BanHangBUS.kiemTraSoLuongNhap(sp, String.valueOf(slMoi));
+            BanHangBUS.kiemTraSoLuongHopLe(sp, slMoi);
             gioHang.datSoLuong(sp.getMaSP(), slMoi);
             maSPGanNhat = sp.getMaSP();
             capNhatBangGioHang();
             chonDongGioHang(sp.getMaSP());
+            capNhatTrangThaiQuet("Đã thêm " + sp.getMaSP() + " · " + sp.getTenSP() + " (SL: " + slMoi + ").", true);
             return true;
         } catch (IllegalArgumentException ex) {
             UiTheme.hienThiCanhBao(this, sp.getTenSP() + ": " + ex.getMessage());
@@ -410,7 +426,7 @@ public class ChonSanPhamPanel extends JPanel {
         ketThucSuaO();
         int dong = tblGioHang.getSelectedRow();
         if (dong < 0) {
-            UiTheme.hienThiThongBao(this, "Vui lòng chọn một dòng trong giỏ hàng để nhập hoặc quét Serial/IMEI.");
+            UiTheme.hienThiThongBao(this, "Vui lòng chọn một dòng trong giỏ hàng để quét hoặc nhập Serial/IMEI.");
             return;
         }
         String maSP = String.valueOf(mdlGioHang.getValueAt(dong, 0));
@@ -419,10 +435,11 @@ public class ChonSanPhamPanel extends JPanel {
         if (sp == null) {
             return;
         }
+        int soLuongMua = gioHang.laySoLuong(maSP);
 
         JDialog dlg = new JDialog(SwingUtilities.getWindowAncestor(this),
-                "Nhập / Quét Serial - IMEI", Dialog.ModalityType.APPLICATION_MODAL);
-        dlg.setSize(490, 215);
+                "Quét / Nhập Serial - IMEI · " + maSP, Dialog.ModalityType.APPLICATION_MODAL);
+        dlg.setSize(520, 260);
         dlg.setResizable(false);
         dlg.setLocationRelativeTo(this);
 
@@ -431,38 +448,66 @@ public class ChonSanPhamPanel extends JPanel {
         pnl.setBorder(new EmptyBorder(16, 20, 16, 20));
 
         JPanel pnlTren = UiTheme.taoBoxDoc();
-        pnlTren.add(UiTheme.taoNhanTrai(tenSP + " (" + maSP + ")", 14, Font.BOLD, UiTheme.TEXT_PRIMARY));
+        pnlTren.add(UiTheme.taoNhanTrai(tenSP + " (" + maSP + " · SL mua: " + soLuongMua + ")",
+                14, Font.BOLD, UiTheme.TEXT_PRIMARY));
         pnlTren.add(Box.createVerticalStrut(4));
         pnlTren.add(UiTheme.taoNhanTrai(
-                "Quét bằng Webcam laptop hoặc nhập tay Serial / IMEI (tối đa 100 ký tự):",
+                "Bắn trực tiếp mã Serial/IMEI bằng điện thoại (Barcode to PC) vào ô dưới rồi nhấn Enter:",
                 12, Font.PLAIN, UiTheme.TEXT_MUTED));
         pnl.add(pnlTren, BorderLayout.NORTH);
 
-        JTextField txtSerial = new JTextField(gioHang.laySerial(maSP));
-        UiTheme.dinhDangInput(txtSerial);
+        JTextField txtQuetNhanh = new JTextField();
+        UiTheme.dinhDangInput(txtQuetNhanh);
+        txtQuetNhanh.setToolTipText("Quét 1 mã Serial/IMEI + Enter để gán nhanh vào sản phẩm này");
 
-        JButton btnQuetWebcam = UiTheme.taoNutXanhLa("Quét Webcam");
-        btnQuetWebcam.addActionListener(e -> QuetWebcamDialog.moQuetSerial(dlg, maSP, (maQuet, gan, cheDo) -> {
-            String tb = BanHangBUS.ganSerialVaoGio(gioHang, sp, maQuet);
-            SwingUtilities.invokeLater(() -> {
-                txtSerial.setText(gioHang.laySerial(maSP));
+        JTextField txtDanhSachSerial = new JTextField(gioHang.laySerial(maSP));
+        UiTheme.dinhDangInput(txtDanhSachSerial);
+        JLabel lblDem = UiTheme.taoNhanTrai(
+                "Danh sách Serial/IMEI đã ghi nhận (" + BanHangBUS.demSoSerial(gioHang.laySerial(maSP))
+                + "/" + soLuongMua + "):", 12, Font.BOLD, UiTheme.ACCENT_BLUE);
+
+        Runnable quetThemSerial = () -> {
+            String ma = txtQuetNhanh.getText().trim();
+            if (ma.isEmpty()) {
+                return;
+            }
+            try {
+                String tb = BanHangBUS.ganSerialVaoGio(gioHang, sp, ma);
+                String dsMoi = gioHang.laySerial(maSP);
+                txtDanhSachSerial.setText(dsMoi);
+                lblDem.setText("Danh sách Serial/IMEI đã ghi nhận (" + BanHangBUS.demSoSerial(dsMoi)
+                        + "/" + soLuongMua + "):");
+                txtQuetNhanh.setText("");
                 capNhatBangGioHang();
                 chonDongGioHang(maSP);
-                txtSerial.requestFocusInWindow();
-                txtSerial.selectAll();
-            });
-            return tb;
-        }));
+                capNhatTrangThaiQuet(tb, true);
+                Toolkit.getDefaultToolkit().beep();
+                if (BanHangBUS.demSoSerial(dsMoi) >= soLuongMua) {
+                    dlg.dispose();
+                } else {
+                    txtQuetNhanh.requestFocusInWindow();
+                }
+            } catch (IllegalArgumentException ex) {
+                UiTheme.hienThiCanhBao(dlg, ex.getMessage());
+                txtQuetNhanh.selectAll();
+                txtQuetNhanh.requestFocusInWindow();
+            }
+        };
+        txtQuetNhanh.addActionListener(e -> quetThemSerial.run());
 
-        JPanel pnlNhap = new JPanel(new BorderLayout(8, 0));
-        pnlNhap.setOpaque(false);
-        pnlNhap.add(txtSerial, BorderLayout.CENTER);
-        pnlNhap.add(btnQuetWebcam, BorderLayout.EAST);
-        pnl.add(pnlNhap, BorderLayout.CENTER);
+        JPanel pnlGiua = UiTheme.taoBoxDoc();
+        pnlGiua.add(UiTheme.taoNhanTrai("Quét nhanh từng mã Serial/IMEI (+ Enter):", 12, Font.BOLD, UiTheme.BRAND_EMERALD_DARK));
+        pnlGiua.add(Box.createVerticalStrut(4));
+        pnlGiua.add(txtQuetNhanh);
+        pnlGiua.add(Box.createVerticalStrut(10));
+        pnlGiua.add(lblDem);
+        pnlGiua.add(Box.createVerticalStrut(4));
+        pnlGiua.add(txtDanhSachSerial);
+        pnl.add(pnlGiua, BorderLayout.CENTER);
 
-        Runnable luu = () -> {
+        Runnable luuThuCong = () -> {
             try {
-                BanHangBUS.capNhatSerialThuCong(gioHang, maSP, txtSerial.getText());
+                BanHangBUS.capNhatSerialThuCong(gioHang, maSP, txtDanhSachSerial.getText());
                 maSPGanNhat = maSP;
                 capNhatBangGioHang();
                 chonDongGioHang(maSP);
@@ -471,24 +516,22 @@ public class ChonSanPhamPanel extends JPanel {
                 UiTheme.hienThiCanhBao(dlg, ex.getMessage());
             }
         };
-        txtSerial.addActionListener(e -> luu.run());
+        txtDanhSachSerial.addActionListener(e -> luuThuCong.run());
 
         JPanel pnlNut = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         pnlNut.setOpaque(false);
-        JButton btnHuy = UiTheme.taoNutPhu("Hủy");
+        JButton btnHuy = UiTheme.taoNutPhu("Đóng");
         JButton btnLuu = UiTheme.taoNutChinh("Lưu Serial/IMEI");
         btnHuy.addActionListener(e -> dlg.dispose());
-        btnLuu.addActionListener(e -> luu.run());
+        btnLuu.addActionListener(e -> luuThuCong.run());
         pnlNut.add(btnHuy);
         pnlNut.add(btnLuu);
         pnl.add(pnlNut, BorderLayout.SOUTH);
 
         dlg.setContentPane(pnl);
-        SwingUtilities.invokeLater(() -> {
-            txtSerial.requestFocusInWindow();
-            txtSerial.selectAll();
-        });
+        SwingUtilities.invokeLater(txtQuetNhanh::requestFocusInWindow);
         dlg.setVisible(true);
+        duaConTroVeOQuetMa();
     }
 
     private void capNhatBangGioHang() {

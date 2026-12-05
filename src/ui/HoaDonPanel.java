@@ -103,7 +103,7 @@ public class HoaDonPanel extends JPanel implements HoTroPhimTat {
         JPanel pnlTim = new JPanel(new BorderLayout(10, 0));
         pnlTim.setOpaque(false);
         UiTheme.dinhDangInput(txtTimKiem);
-        txtTimKiem.setToolTipText("Tìm theo mã hóa đơn, tên khách hàng, SĐT hoặc nhân viên (Ctrl + F)");
+        txtTimKiem.setToolTipText("Quét Serial/IMEI hoặc tìm theo mã HĐ, tên KH, SĐT, mã SP, nhân viên (Ctrl + F)");
         UiTheme.khiThayDoiText(txtTimKiem, this::locBang);
         pnlTim.add(UiTheme.taoNhan("Tìm kiếm:", 13, Font.BOLD, UiTheme.TEXT_MUTED), BorderLayout.WEST);
         pnlTim.add(txtTimKiem, BorderLayout.CENTER);
@@ -140,27 +140,19 @@ public class HoaDonPanel extends JPanel implements HoTroPhimTat {
     }
 
     private void locBang() {
-        String tuKhoa = txtTimKiem.getText().trim().toLowerCase();
         mdlHoaDon.setRowCount(0);
         dsDangHienThi.clear();
-        for (HoaDon hd : dsTatCa) {
-            String ma = hd.getMaHD().toLowerCase();
-            String tenKH = hd.getKhachHang().getTenKH().toLowerCase();
-            String sdt = hd.getKhachHang().getSdtKH().toLowerCase();
-            String tenNV = hd.getNhanVien().getHoTen().toLowerCase();
-            if (tuKhoa.isEmpty() || ma.contains(tuKhoa) || tenKH.contains(tuKhoa)
-                    || sdt.contains(tuKhoa) || tenNV.contains(tuKhoa)) {
-                dsDangHienThi.add(hd);
-                mdlHoaDon.addRow(new Object[]{
-                    hd.getMaHD(),
-                    hd.getKhachHang().getTenKH(),
-                    hd.getKhachHang().getSdtKH(),
-                    hd.getNhanVien().getHoTen(),
-                    hd.getPhuongThucThanhToan().getTenHienThi(),
-                    UiTheme.dinhDangTien(hd.tinhTongTienThanhToan()),
-                    hd.getNgayLap().format(DINH_DANG_GIO)
-                });
-            }
+        for (HoaDon hd : hoaDonBUS.locDanhSach(dsTatCa, txtTimKiem.getText())) {
+            dsDangHienThi.add(hd);
+            mdlHoaDon.addRow(new Object[]{
+                hd.getMaHD(),
+                hd.getKhachHang().getTenKH(),
+                hd.getKhachHang().getSdtKH(),
+                hd.getNhanVien().getHoTen(),
+                hd.getPhuongThucThanhToan().getTenHienThi(),
+                UiTheme.dinhDangTien(hd.tinhTongTienThanhToan()),
+                hd.getNgayLap().format(DINH_DANG_GIO)
+            });
         }
     }
 

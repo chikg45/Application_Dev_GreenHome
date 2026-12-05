@@ -379,7 +379,7 @@ public class KhachHangKhuyenMaiPanel extends JPanel {
                     gioHang.getKhachHang(), maKM, gioHang.isDungDiem(), LocalDateTime.now());
             lblTongHang.setText(UiTheme.dinhDangTien(bg.getTongTienHang()));
             lblGiamKM.setText("-" + UiTheme.dinhDangTien(bg.getTongGiamKhuyenMai()));
-            lblGiamDiem.setText("-" + UiTheme.dinhDangTien(bg.getDiemSuDung() * 1000L));
+            lblGiamDiem.setText("-" + UiTheme.dinhDangTien((long) bg.getDiemSuDung() * KhachHang.GIA_TRI_MOT_DIEM));
             lblCanTra.setText(UiTheme.dinhDangTien(bg.getTienCanThanhToan()));
             return true;
         } catch (Exception ex) {

@@ -1,11 +1,12 @@
 package report;
 
-import bus.BanHangBUS;
 import dto.DoiTraDTO;
 import entity.ChiTietHoaDon;
 import entity.HoaDon;
 import entity.KhachHang;
+import enums.HinhThucXuLy;
 import enums.PhuongThucThanhToan;
+import enums.TinhTrangKhiDoiTra;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dialog;
@@ -179,7 +180,7 @@ public final class InBaoCaoJasper {
         // Tách rõ giảm khuyến mãi và số điểm tích lũy đã trừ (hóa đơn cũ NULL giữ hiển thị gộp)
         Integer diemDung = hd.getDiemSuDung();
         if (diemDung != null) {
-            double tienGiamDiem = diemDung * 1000.0;
+            double tienGiamDiem = diemDung * (double) KhachHang.GIA_TRI_MOT_DIEM;
             double tienGiamKM = Math.max(0.0, tongGiam - tienGiamDiem);
             p.put("coThongTinDiem", Boolean.TRUE);
             p.put("nhanGiamGia", "Giảm giá khuyến mãi:");
@@ -194,8 +195,8 @@ public final class InBaoCaoJasper {
             p.put("tienGiamDiem", BigDecimal.ZERO);
         }
 
-        p.put("giaTruocThue", BigDecimal.valueOf(BanHangBUS.tinhGiaChuaThueVAT(thucTra)));
-        p.put("thueVAT", BigDecimal.valueOf(BanHangBUS.tinhTienVAT(thucTra)));
+        p.put("giaTruocThue", BigDecimal.valueOf(hd.tinhGiaChuaThueVAT()));
+        p.put("thueVAT", BigDecimal.valueOf(hd.tinhTienVAT()));
         p.put("tongThanhToan", BigDecimal.valueOf(thucTra));
 
         // Chỉ hiện khối thanh toán khi hóa đơn có lưu số thực tế (hóa đơn cũ là NULL sẽ tự ẩn)
@@ -238,17 +239,16 @@ public final class InBaoCaoJasper {
         Map<String, Object> p = new HashMap<>();
         p.put(JRParameter.REPORT_LOCALE, LOCALE_VI);
 
-        String trangThai = (tenTrangThai == null || tenTrangThai.isBlank()) ? phieu.getTrangThai() : tenTrangThai;
+        String trangThai = (tenTrangThai == null || tenTrangThai.isBlank())
+                ? phieu.getTrangThai().getTenHienThi() : tenTrangThai;
         String sdt = KhachHang.SDT_KHACH_VANG_LAI.equals(phieu.getSdtLienHe()) ? "-" : phieu.getSdtLienHe();
         String tenLienHe = "Vãng lai".equalsIgnoreCase(phieu.getTenLienHe())
                 ? "Khách vãng lai" : phieu.getTenLienHe();
         String huong;
-        if ("HOAN_TIEN".equals(phieu.getHuongXuLy())) {
+        if (phieu.getHuongXuLy() == HinhThucXuLy.HOAN_TIEN) {
             huong = "Trả hàng & hoàn tiền (DT-05)";
-        } else if ("BAO_HANH".equals(phieu.getHuongXuLy())) {
-            huong = "Bảo hành";
         } else {
-            huong = "Đổi sản phẩm tương đương";
+            huong = phieu.getHuongXuLy().getTenHienThi();
         }
 
         p.put("maPhieu", phieu.getMaPhieu());
@@ -275,11 +275,11 @@ public final class InBaoCaoJasper {
         return ketQua;
     }
 
-    private static String moTaTinhTrang(String ma) {
-        if ("CON_NGUYEN_VEN".equals(ma)) {
+    private static String moTaTinhTrang(TinhTrangKhiDoiTra tinhTrang) {
+        if (tinhTrang == TinhTrangKhiDoiTra.CON_NGUYEN_VEN) {
             return "Còn nguyên vẹn (nhập lại kho sẵn bán)";
         }
-        if ("LOI_KY_THUAT".equals(ma)) {
+        if (tinhTrang == TinhTrangKhiDoiTra.LOI_KY_THUAT) {
             return "Lỗi kỹ thuật (nhập kho hàng lỗi)";
         }
         return "Hư hỏng (nhập kho hàng lỗi)";

@@ -19,7 +19,7 @@ import java.util.Properties;
  */
 public class ConnectDB {
 
-    private static final long CHU_KY_KIEM_TRA_MS = 15_000L;
+    private static final long CHU_KY_KIEM_TRA_MS = 15000L;
     private static ConnectDB instance;
 
     private Connection ketNoi;
@@ -261,7 +261,7 @@ public class ConnectDB {
                 throw new SQLException("Không đọc được giá trị từ " + tenSequence);
             }
             long soThuTu = rs.getLong(1);
-            if (soThuTu < 1 || soThuTu > 99_999_999L) {
+            if (soThuTu < 1 || soThuTu > 99999999L) {
                 throw new SQLException("Đã hết khoảng mã " + tienTo + " + 8 chữ số.");
             }
             return tienTo + String.format(Locale.ROOT, "%08d", soThuTu);

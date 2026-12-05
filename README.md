@@ -34,10 +34,10 @@
 | **Ngôn ngữ & Giao diện** | Java 17 (`JavaSE-17`), Java Swing (`Studio Light Mode`) | Giao diện desktop mượt, chuẩn màu `UiTheme`, hỗ trợ phím tắt toàn cục & hoàn tác `Ctrl + Z` |
 | **Cơ sở dữ liệu** | Microsoft SQL Server (`QuanLyBanHang`), `mssql-jdbc-13.2.0.jre11.jar` | 17 bảng chuẩn 3NF, 3 `SEQUENCE`, 10 chỉ mục `IX_GH_*`, `READ_COMMITTED_SNAPSHOT ON` |
 | **In ấn & Báo cáo** | JasperReports `6.21.3` + 5 thư viện phụ thuộc trong `lib/` | Xuất & xem trước PDF cho `HoaDon.jrxml` và `PhieuDoiTra.jrxml` |
-| **Thanh toán & Quét mã** | Tiền mặt, **VietQR** (Timo `963388`) & Quét Webcam laptop (`DichVuQuetWebcam`) | Tạo mã QR `compact2` tự điền số tiền và quét trực tiếp Mã SP & Serial/IMEI bằng Webcam laptop (`127.0.0.1`) |
+| **Thanh toán & Quét mã** | Tiền mặt, **VietQR** (Timo `963388`, `util.TaiAnhVietQR`) & Quét Mã SP + Serial/IMEI | Hỗ trợ máy quét USB/Bluetooth hoặc điện thoại iOS/Android qua **Barcode to PC** (`CheDoQuet`: Tự động / Chỉ Mã SP / Chỉ Serial) |
 | **Nhập / Xuất Excel** | `util.ExcelXlsx` (đọc/ghi `.xlsx` thuần Java) | Tải mẫu Excel, nhập sản phẩm mới & cộng tồn kho hàng loạt không cần thư viện ngoài |
 | **Bảo mật** | `util.MatKhau` (PBKDF2-HMAC-SHA256 & tương thích SHA-256) | Băm mật khẩu an toàn, không lưu plain-text, kiểm tra quyền Quản lý tại tầng BUS |
-| **Kiểm thử tự động** | `test.GreenHomeTestRunner` (`63`) + `KhuyenMaiTestRunner` (`10`) | 73 ca kiểm thử Normal / Boundary / Abnormal cho Entity, Nghiệp vụ, Excel, VietQR, Jasper, Quét Webcam, Hoàn tác |
+| **Kiểm thử tự động** | `test.GreenHomeTestRunner` (`63`) + `KhuyenMaiTestRunner` (`10`) | 73 ca kiểm thử Normal / Boundary / Abnormal cho Entity, Nghiệp vụ, Excel, VietQR, Jasper, Quét Mã SP & Serial, Hoàn tác |
 
 ---
 
@@ -48,7 +48,7 @@ flowchart LR
     UI["Tầng Giao diện (src/ui, ui/theme)\n25 file — Chỉ gọi BUS"] --> BUS["Tầng Nghiệp vụ (src/bus, report)\n12 file — Validate, Phân quyền, Quy tắc"]
     BUS --> DAO["Tầng Dữ liệu (src/dao)\n11 file — 1-1 với BUS, PreparedStatement & Transaction"]
     DAO --> DB["ConnectDB (Singleton)\nSQL Server: QuanLyBanHang"]
-    MODEL["Miền dữ liệu dùng chung\nentity (15) · dto (5) · enums (9) · util (6) · exception (1)"] -.-> UI
+    MODEL["Miền dữ liệu dùng chung\nentity (15) · dto (6) · enums (11) · util (6) · exception (1)"] -.-> UI
     MODEL -.-> BUS
     MODEL -.-> DAO
 ```
@@ -58,7 +58,7 @@ flowchart LR
 - `bus/` chứa toàn bộ kiểm tra hợp lệ, tính toán nghiệp vụ và phân quyền — **không** chứa câu SQL hay component Swing.
 - `dao/` làm việc trực tiếp với SQL Server thông qua `ConnectDB.getInstance()`, dùng `PreparedStatement`, `try-with-resources`, `TRANSACTION_SERIALIZABLE` (cho Thanh toán / Đổi trả), `ConnectDB.rollbackAnToan()` và `ConnectDB.khoiPhucMacDinh()`.
 
-### Cây thư mục dự án (`87` file `.java` trong `12` package)
+### Cây thư mục dự án (`90` file `.java` trong `12` package)
 
 ```text
 Application_Dev_GreenHome/
@@ -66,25 +66,26 @@ Application_Dev_GreenHome/
 │   ├── CODEOWNERS                      # Phân công sở hữu file chuẩn cho 4 thành viên (T.Tai, Quý, Khoa, C.Tai)
 │   └── PULL_REQUEST_TEMPLATE.md        # Checklist tự kiểm tra khi mở Pull Request
 ├── .gitignore                          # Chặn bin/, *.class, config/db.properties, file rác
+├── HUONG_DAN_SU_DUNG.md                # Hướng dẫn cài đặt, dùng ĐT iOS/Android (Barcode to PC) quét Mã SP & Serial
 ├── config/
 │   └── db.properties.example           # Mẫu cấu hình kết nối JDBC (sao chép thành db.properties cục bộ)
 ├── database/
-│   └── QuanLyBanHang_GreenHome.sql     # File SQL hợp nhất duy nhất (17 bảng, 2 ca cố định, 10 index, 3 SEQUENCE, 50 SP)
+│   ├── QuanLyBanHang_GreenHome.sql     # File SQL hợp nhất duy nhất (17 bảng, 2 ca cố định, 10 index, 3 SEQUENCE, 50 SP)
+│   └── Ma_vach/                        # Bộ mã vạch 50 SP & 50 Serial/IMEI (HTML, PDF A4, PNG, CSV)
 ├── lib/                                # 7 file JAR (mssql-jdbc 13.2.0, jasperreports 6.21.3, ...)
 ├── resources/
-│   ├── reports/                        # HoaDon.jrxml & PhieuDoiTra.jrxml (JasperReports 6.x)
-│   └── quetma/                         # Trang web quét Mã SP & Serial/IMEI bằng Webcam laptop (127.0.0.1)
+│   └── reports/                        # HoaDon.jrxml & PhieuDoiTra.jrxml (JasperReports 6.x)
 └── src/
     ├── ui/           (24 file)         # 11 màn hình chính (*Panel), hộp thoại (*Dialog) & khung chính (*Frame)
     ├── ui/theme/     (1 file)          # UiTheme (Studio Light Mode hợp nhất)
     ├── bus/          (11 file)         # Nghiệp vụ & phân quyền đối xứng 1-1 với tầng DAO
-    ├── dao/          (11 file)         # Truy vấn SQL Server & giao dịch đa bảng (gộp TaiKhoanDAO, PhanCongCaDAO)
+    ├── dao/          (11 file)         # Truy vấn SQL Server & giao dịch đa bảng (chỉ SQL, không tính toán nghiệp vụ)
     ├── connectDB/    (1 file)          # Singleton ConnectDB (kết nối, LOCK_TIMEOUT, rollback, SEQUENCE)
     ├── entity/       (15 file)         # 15 Thực thể OOP đầy đủ Copy Constructor & phương thức nội tại
-    ├── dto/          (5 file)          # GioHangDTO, BaoGiaDTO, DoiTraDTO, ThongKeDTO, KhachHangThongKeDTO
-    ├── enums/        (9 file)          # DanhMucSP, TinhTrangSP, LoaiGiam, VaiTro, TrangThaiDuyet, ...
+    ├── dto/          (6 file)          # GioHangDTO, BaoGiaDTO, KetQuaQuetDTO, DoiTraDTO, ThongKeDTO, KhachHangThongKeDTO
+    ├── enums/        (11 file)         # DanhMucSP, TinhTrangSP, CheDoQuet, TrangThaiPhanCong, LoaiGiam, VaiTro, ...
     ├── report/       (1 file)          # InBaoCaoJasper (tích hợp bean dòng in HoaDon & PhieuDoiTra)
-    ├── util/         (6 file)          # PhienDangNhap, MatKhau, ExcelXlsx, HoTroPhimTat, QuanLyHoanTac, DichVuQuetWebcam
+    ├── util/         (6 file)          # PhienDangNhap, MatKhau, ExcelXlsx, HoTroPhimTat, QuanLyHoanTac, TaiAnhVietQR
     ├── exception/    (1 file)          # LoiDuLieu (ngoại lệ chuẩn hóa lỗi SQL Server tiếng Việt)
     └── test/         (2 file)          # GreenHomeTestRunner (63 ca) & KhuyenMaiTestRunner (10 ca) = 73 ca kiểm thử tự động
 ```
@@ -140,13 +141,12 @@ Script **100% idempotent** (chạy từ máy trắng hay chạy lại trên CSDL
 
 > Mở **PowerShell** tại thư mục gốc dự án (nếu dùng Eclipse: `File → Import → Existing Projects into Workspace`, chọn JDK 17 rồi Run `ui.LoginFrame`).
 
-### Biên dịch toàn bộ `87` file nguồn
+### Biên dịch toàn bộ `90` file nguồn
 ```powershell
-New-Item -ItemType Directory -Force bin, bin\reports, bin\quetma | Out-Null
+New-Item -ItemType Directory -Force bin, bin\reports | Out-Null
 Copy-Item resources\reports\*.jrxml bin\reports\ -Force
-Copy-Item resources\quetma\* bin\quetma\ -Force
 $files = Get-ChildItem -Recurse -File src -Filter *.java | ForEach-Object { $_.FullName }
-javac -encoding UTF-8 -cp "lib\*" -d bin $files
+javac --release 17 -encoding UTF-8 -cp "lib\*" -d bin $files
 ```
 
 ### Chạy ứng dụng (màn hình Đăng nhập)

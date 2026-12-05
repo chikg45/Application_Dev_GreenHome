@@ -242,6 +242,18 @@ public class HoaDon {
         return tinhTongTienThanhToan();
     }
 
+    /** Giá trước thuế VAT 10% (giá bán đã gồm VAT nên giá chưa thuế = làm tròn(thực thanh toán / 1.1)). */
+    public long tinhGiaChuaThueVAT() {
+        double thucTra = tinhTongTienThanhToan();
+        return Math.round(thucTra / 1.1);
+    }
+
+    /** Tiền thuế VAT 10% tách từ tổng tiền thực thanh toán. */
+    public long tinhTienVAT() {
+        long tongLamTron = Math.round(tinhTongTienThanhToan());
+        return tongLamTron - tinhGiaChuaThueVAT();
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;

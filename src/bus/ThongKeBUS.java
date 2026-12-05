@@ -4,8 +4,8 @@ import dao.NhanVienDAO;
 import dao.ThongKeDAO;
 import dto.ThongKeDTO;
 import entity.KhachHang;
+import enums.TrangThaiDuyet;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.text.NumberFormat;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -35,7 +35,7 @@ public class ThongKeBUS {
             throw new IllegalArgumentException("Khoảng thời gian không hợp lệ (Từ ngày phải <= Đến ngày).");
         }
         if (maNV == null || maNV.isBlank() || !nhanVienDAO.laQuanLyHoatDong(maNV)) {
-            throw new IllegalStateException("Chỉ Quản lý được xem báo cáo thống kê.");
+            throw new SecurityException("Chỉ Quản lý được xem báo cáo thống kê.");
         }
         return thongKeDAO.tai(tuNgay, denNgay);
     }
@@ -77,7 +77,7 @@ public class ThongKeBUS {
         }
 
         for (ThongKeDTO.PhieuTra p : duLieu.getDanhSachTra()) {
-            if ("DA_DUYET".equals(p.getTrangThai())) {
+            if (p.getTrangThai() == TrangThaiDuyet.DA_DUYET) {
                 tongHoanDuyet = tongHoanDuyet.add(p.getTienHoan());
             }
         }
@@ -194,16 +194,16 @@ public class ThongKeBUS {
         }
 
         BigDecimal tongBanHang = tongChiTieuTV.add(tongChiTieuVL);
-        BigDecimal tyTrongTV = tinhPhanTram(tongChiTieuTV, tongBanHang);
-        BigDecimal tyTrongVL = (tongBanHang.compareTo(BigDecimal.ZERO) > 0)
-                ? new BigDecimal("100.0").subtract(tyTrongTV)
-                : BigDecimal.ZERO.setScale(1, RoundingMode.HALF_UP);
+        double tyTrongTV = tinhPhanTram(tongChiTieuTV.doubleValue(), tongBanHang.doubleValue());
+        double tyTrongVL = (tongBanHang.signum() > 0)
+                ? Math.round((100.0 - tyTrongTV) * 10.0) / 10.0
+                : 0.0;
 
-        String moTaTyTrongTV = (tongBanHang.compareTo(BigDecimal.ZERO) > 0)
-                ? "Chiếm " + tyTrongTV.toPlainString() + "% tổng bán hàng"
+        String moTaTyTrongTV = (tongBanHang.signum() > 0)
+                ? "Chiếm " + String.format(Locale.US, "%.1f", tyTrongTV) + "% tổng bán hàng"
                 : "Chưa có giao dịch";
-        String moTaTyTrongVL = (tongBanHang.compareTo(BigDecimal.ZERO) > 0)
-                ? "Chiếm " + tyTrongVL.toPlainString() + "% tổng bán hàng"
+        String moTaTyTrongVL = (tongBanHang.signum() > 0)
+                ? "Chiếm " + String.format(Locale.US, "%.1f", tyTrongVL) + "% tổng bán hàng"
                 : "Chưa có giao dịch";
 
         List<ThongKeDTO.Kpi> kpis = new ArrayList<>();
@@ -238,11 +238,11 @@ public class ThongKeBUS {
                 cot, danhSachDong, bieuDo, true, ghiChu);
     }
 
-    private BigDecimal tinhPhanTram(BigDecimal phan, BigDecimal tong) {
-        if (tong == null || tong.compareTo(BigDecimal.ZERO) <= 0) {
-            return BigDecimal.ZERO.setScale(1, RoundingMode.HALF_UP);
+    private double tinhPhanTram(double phan, double tong) {
+        if (tong <= 0) {
+            return 0.0;
         }
-        return phan.multiply(BigDecimal.valueOf(100)).divide(tong, 1, RoundingMode.HALF_UP);
+        return Math.round((phan * 100.0 / tong) * 10.0) / 10.0;
     }
 
     private ThongKeDTO.BaoCao taoBaoCaoDoiTra(List<ThongKeDTO.PhieuTra> dsTra, BigDecimal tongHoanDuyet) {
@@ -252,20 +252,17 @@ public class ThongKeBUS {
         List<String[]> danhSachDong = new ArrayList<>();
 
         for (ThongKeDTO.PhieuTra p : dsTra) {
-            String trangThaiHienThi;
-            if ("CHO_DUYET".equals(p.getTrangThai())) {
+            TrangThaiDuyet tt = p.getTrangThai();
+            if (tt == TrangThaiDuyet.CHO_DUYET) {
                 choDuyet++;
-                trangThaiHienThi = "Chờ duyệt";
-            } else if ("DA_DUYET".equals(p.getTrangThai())) {
+            } else if (tt == TrangThaiDuyet.DA_DUYET) {
                 daDuyet++;
-                trangThaiHienThi = "Đã duyệt";
             } else {
                 tuChoi++;
-                trangThaiHienThi = "Từ chối";
             }
             danhSachDong.add(new String[]{
                 p.getMaPhieu(), p.getNgay().format(DINH_DANG_NGAY),
-                trangThaiHienThi, dinhDangTien(p.getTienHoan())
+                tt.getTenHienThi(), dinhDangTien(p.getTienHoan())
             });
         }
 

@@ -1,19 +1,27 @@
 package enums;
 
-/** Bay danh muc san pham theo Bang 4.3 trong bao cao Green Home. */
+/**
+ * Bảy danh mục sản phẩm cố định khớp bảng dbo.DanhMuc (DM001..DM007).
+ */
 public enum DanhMucSP {
-    DIEN_THOAI("Điện thoại"),
-    LAPTOP("Laptop"),
-    TIVI("Tivi"),
-    TU_LANH("Tủ lạnh"),
-    MAY_GIAT("Máy giặt"),
-    MAY_LANH("Máy lạnh"),
-    PHU_KIEN_DIEN_TU("Phụ kiện điện tử");
+    DIEN_THOAI("DM001", "Điện thoại"),
+    LAPTOP("DM002", "Laptop"),
+    TIVI("DM003", "Tivi"),
+    TU_LANH("DM004", "Tủ lạnh"),
+    MAY_GIAT("DM005", "Máy giặt"),
+    MAY_LANH("DM006", "Máy lạnh"),
+    PHU_KIEN_DIEN_TU("DM007", "Phụ kiện điện tử");
 
+    private final String maDM;
     private final String tenHienThi;
 
-    DanhMucSP(String tenHienThi) {
+    DanhMucSP(String maDM, String tenHienThi) {
+        this.maDM = maDM;
         this.tenHienThi = tenHienThi;
+    }
+
+    public String getMaDM() {
+        return maDM;
     }
 
     public String getTenHienThi() {
@@ -25,16 +33,18 @@ public enum DanhMucSP {
         return tenHienThi;
     }
 
-    /** Su dung khi DAO doc ten danh muc tu bang DanhMuc. */
-    public static DanhMucSP tuTen(String ten) {
-        if (ten != null) {
+    /** Chuyển mã danh mục (DM001..DM007), tên enum hoặc tên tiếng Việt thành DanhMucSP. */
+    public static DanhMucSP tuTen(String giaTri) {
+        if (giaTri != null) {
+            String chuan = giaTri.trim();
             for (DanhMucSP dm : values()) {
-                if (dm.tenHienThi.equalsIgnoreCase(ten.trim())
-                        || dm.name().equalsIgnoreCase(ten.trim())) {
+                if (dm.maDM.equalsIgnoreCase(chuan)
+                        || dm.tenHienThi.equalsIgnoreCase(chuan)
+                        || dm.name().equalsIgnoreCase(chuan)) {
                     return dm;
                 }
             }
         }
-        throw new IllegalArgumentException("Danh mục không thuộc 7 nhóm trong đặc tả: " + ten);
+        throw new IllegalArgumentException("Danh mục không thuộc 7 nhóm trong đặc tả: " + giaTri);
     }
 }

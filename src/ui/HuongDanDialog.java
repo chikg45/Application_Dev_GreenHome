@@ -42,7 +42,7 @@ public final class HuongDanDialog {
                 new String[]{"F5", "Toàn hệ thống", "Làm mới (tải lại) dữ liệu mới nhất từ SQL Server"},
                 new String[]{"Delete", "SP, TH, KM, Giỏ, Lịch", "Xóa dòng đang chọn hoặc hủy ca trực (khi không đặt trong ô nhập chữ)"},
                 new String[]{"Ctrl + Z", "Sản phẩm & Lịch làm việc", "Hoàn tác thao tác sửa/xóa/đổi trạng thái SP hoặc hủy ca trực gần nhất (tối đa 20 bước)"},
-                new String[]{"Ctrl + S hoặc F9", "Bán hàng & Thống kê", "Mở xác nhận thanh toán / Xuất file CSV báo cáo"},
+                new String[]{"Ctrl + S hoặc F9", "Bán hàng", "Chuyển bước hoặc xác nhận thanh toán nhanh tại quầy"},
                 new String[]{"Esc", "Hộp thoại hướng dẫn", "Đóng nhanh cửa sổ hướng dẫn"}
         );
     }
@@ -121,7 +121,7 @@ public final class HuongDanDialog {
     private static String layNoiDung(String tab) {
         return switch (tab) {
             case "Bán hàng" -> """
-                • Bước 1 — Chọn sản phẩm: Nhập Mã SP / Serial-IMEI + Enter hoặc bấm [Quét Webcam] để quét trực tiếp bằng webcam laptop (tự nhận diện cả Mã SP & Serial/IMEI), sửa số lượng trực tiếp trên cột SL của giỏ hàng rồi bấm [Tiếp tục].
+                • Bước 1 — Chọn sản phẩm & Quét mã: Dùng điện thoại iOS/Android (app Barcode to PC) hoặc máy quét USB bắn thẳng Mã SP (SP0001) và Serial/IMEI vào ô Quét mã (+ Enter). Chọn chế độ Tự động, Chỉ Mã SP hoặc Chỉ Serial/IMEI; bấm [Kết nối ĐT quét mã] để xem hướng dẫn 3 bước.
                 • Bước 2 — Khách hàng & Khuyến mãi: Để trống ô tìm kiếm để chọn mặc định Khách vãng lai (VL00000000); nhập SĐT 10 số để tìm khách thành viên, nhập Mã KM riêng (nếu có) và chọn dùng điểm tích lũy.
                 • Bước 3 — Thanh toán: Chọn Tiền mặt (nhập tiền khách đưa, tự tính tiền thối) hoặc Chuyển khoản (nhập đúng tổng phải trả và xác nhận TT-03), bấm [Xác nhận thanh toán] để xuất hóa đơn JasperReports.
                 """;
@@ -157,8 +157,7 @@ public final class HuongDanDialog {
                 • Quản lý bấm [+ Phân ca] ngay trong từng ô ngày/ca (hoặc Ctrl + N), bấm [×] trên thẻ nhân viên để hủy ca (tự chặn trùng ca / nhân viên nghỉ việc) và nhấn Ctrl + Z để hoàn tác ca vừa hủy. Nhân viên chỉ xem lịch cá nhân.
                 """;
             case "Thống kê" -> """
-                • Chọn khoảng Từ ngày – Đến ngày rồi bấm [Xem thống kê] hoặc [Tháng này]; chuyển qua lại các tab Doanh thu, Sản phẩm, Khách hàng, Đổi/trả.
-                • Bấm [Xuất CSV] (hoặc Ctrl + S) để lưu file CSV UTF-8 mở bằng Excel.
+                • Chọn khoảng Từ ngày – Đến ngày rồi bấm [Xem thống kê] hoặc [Tháng này]; chuyển qua lại các tab Doanh thu, Sản phẩm, Khách hàng, Đổi/trả để xem KPI, bảng chi tiết và biểu đồ cột trực quan.
                 """;
             case "Nhân viên" -> """
                 • Bấm [+ Thêm nhân viên] (Ctrl + N) để cấp hồ sơ và tài khoản đăng nhập (mật khẩu mặc định 123456).

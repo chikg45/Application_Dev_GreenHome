@@ -153,10 +153,6 @@ public class MainFrame extends JFrame {
     }
 
     private void goiHanhDongTabHienTai(String hanhDong) {
-        if ("HOAN_TAC".equals(hanhDong)) {
-            xuLyHoanTac();
-            return;
-        }
         String tab = lblTieuDeTrang.getText();
         JPanel page = pnlTrangMap.get(tab);
         if (page == null) return;
@@ -166,6 +162,7 @@ public class MainFrame extends JFrame {
                 case "TIM_KIEM" -> ht.phimTimKiem();
                 case "LAM_MOI" -> ht.phimLamMoi();
                 case "XOA_MUC" -> ht.phimXoa();
+                case "HOAN_TAC" -> ht.phimHoanTac();
                 case "LUU_THANH_TOAN" -> ht.phimLuuHoacThanhToan();
             }
             return;
@@ -175,21 +172,6 @@ public class MainFrame extends JFrame {
         } else if ("TIM_KIEM".equals(hanhDong)) {
             JTextField txt = timTextFieldDauTien(page);
             if (txt != null) { txt.requestFocusInWindow(); txt.selectAll(); }
-        }
-    }
-
-    private void xuLyHoanTac() {
-        if (!QuanLyHoanTac.getInstance().coTheHoanTac()) {
-            UiTheme.hienThiThongBao(this, "Không có thao tác nào để hoàn tác.");
-            return;
-        }
-        try {
-            String moTa = QuanLyHoanTac.getInstance().hoanTac();
-            if (moTa != null) {
-                UiTheme.hienThiThongBao(this, "Đã hoàn tác: " + moTa);
-            }
-        } catch (RuntimeException ex) {
-            UiTheme.hienThiLoi(this, ex);
         }
     }
 

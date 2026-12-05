@@ -185,10 +185,7 @@ public class SanPhamBUS {
                 if (!trongFile.add(ma)) {
                     throw new IllegalArgumentException("Mã sản phẩm " + ma + " bị lặp trong Excel.");
                 }
-                String tenDM = row.batBuoc("danhMuc");
-                DanhMucSP danhMuc = tenDM.matches("(?i)DM00[1-7]")
-                        ? DanhMucSP.values()[Integer.parseInt(tenDM.substring(2)) - 1]
-                        : DanhMucSP.tuTen(tenDM);
+                DanhMucSP danhMuc = DanhMucSP.tuTen(row.batBuoc("danhMuc"));
                 ThuongHieu th = thuongHieu.get(row.batBuoc("maTH").toUpperCase(Locale.ROOT));
                 if (th == null) {
                     throw new IllegalArgumentException("Mã thương hiệu không tồn tại: " + row.lay("maTH"));

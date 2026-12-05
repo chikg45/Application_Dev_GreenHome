@@ -329,10 +329,11 @@ public class BanHangDAO {
                     "UPDATE dbo.SanPham "
                     + "SET soLuongTon = soLuongTon - ?, "
                     + "    tinhTrang = CASE WHEN (soLuongTon - ? - soLuongLoi) = 0 "
-                    + "                     THEN 'HET_HANG' ELSE tinhTrang END "
+                    + "                     THEN ? ELSE tinhTrang END "
                     + "WHERE maSP = ? AND (soLuongTon - soLuongLoi) >= ? "
-                    + "AND tinhTrang = 'DANG_KINH_DOANH'",
-                    ct.getSoLuong(), ct.getSoLuong(), maSP, ct.getSoLuong());
+                    + "AND tinhTrang = ?",
+                    ct.getSoLuong(), ct.getSoLuong(), TinhTrangSP.HetHang.getGiaTriCSDL(),
+                    maSP, ct.getSoLuong(), TinhTrangSP.DangBan.getGiaTriCSDL());
         }
     }
 

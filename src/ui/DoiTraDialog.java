@@ -4,6 +4,7 @@ import bus.DoiTraBUS;
 import dto.DoiTraDTO;
 import enums.HinhThucXuLy;
 import enums.TinhTrangKhiDoiTra;
+import enums.TrangThaiDuyet;
 import entity.KhachHang;
 import java.awt.BorderLayout;
 import java.awt.Component;
@@ -14,9 +15,7 @@ import java.awt.Window;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.Box;
@@ -78,8 +77,14 @@ public final class DoiTraDialog {
             List<DoiTraDTO.HoaDonGoc> dsHienThi = new ArrayList<>();
 
             Runnable locHD = () -> locDanhSachHoaDon(
-                    dsHDGoc, layTuKhoaTimHD(txtTim), chkChiConHan.isSelected(), mdlHD, dsHienThi);
+                    doiTraBUS, dsHDGoc, layTuKhoaTimHD(txtTim), chkChiConHan.isSelected(), mdlHD, dsHienThi);
             UiTheme.khiThayDoiText(txtTim, locHD);
+            txtTim.addActionListener(e -> {
+                locHD.run();
+                if (dsHienThi.size() == 1) {
+                    tblHD.setRowSelectionInterval(0, 0);
+                }
+            });
             chkChiConHan.addActionListener(e -> locHD.run());
             locHD.run();
 
@@ -145,24 +150,29 @@ public final class DoiTraDialog {
         return tblHD;
     }
 
-    private static void locDanhSachHoaDon(List<DoiTraDTO.HoaDonGoc> dsHDGoc, String tuKhoa,
-                                          boolean chiConHan, DefaultTableModel mdlHD,
+    private static void locDanhSachHoaDon(DoiTraBUS doiTraBUS, List<DoiTraDTO.HoaDonGoc> dsHDGoc,
+                                          String tuKhoa, boolean chiConHan, DefaultTableModel mdlHD,
                                           List<DoiTraDTO.HoaDonGoc> dsHienThi) {
         String key = tuKhoa.trim().toLowerCase();
         boolean sdtExact = key.matches("0[0-9]{9}");
         mdlHD.setRowCount(0);
         dsHienThi.clear();
         for (DoiTraDTO.HoaDonGoc hd : dsHDGoc) {
-            long soNgay = ChronoUnit.DAYS.between(hd.getNgayMua(), LocalDate.now());
-            boolean conHan = soNgay >= 0 && soNgay <= 7;
+            long soNgay = doiTraBUS.tinhSoNgayTuKhiMua(hd.getNgayMua());
+            boolean conHan = doiTraBUS.kiemTraConHanDoiTra(hd.getNgayMua());
             if (chiConHan && !conHan) {
                 continue;
             }
             String ngayMuaStr = hd.getNgayMua().format(NGAY_FMT);
-            boolean khopDongSP = hd.getDanhSachDong().stream().anyMatch(d ->
-                    d.getMaSP().toLowerCase().contains(key)
-                    || d.getTenSP().toLowerCase().contains(key)
-                    || d.getSerialIMEI().toLowerCase().contains(key));
+            boolean khopDongSP = false;
+            for (DoiTraDTO.DongHoaDon d : hd.getDanhSachDong()) {
+                if (d.getMaSP().toLowerCase().contains(key)
+                        || d.getTenSP().toLowerCase().contains(key)
+                        || d.getSerialIMEI().toLowerCase().contains(key)) {
+                    khopDongSP = true;
+                    break;
+                }
+            }
 
             boolean khop = key.isEmpty() || (sdtExact
                     ? key.equals(hd.getSoDienThoai())
@@ -173,9 +183,10 @@ public final class DoiTraDialog {
                             || khopDongSP));
             if (khop) {
                 dsHienThi.add(hd);
-                int tongConTra = hd.getDanhSachDong().stream()
-                        .mapToInt(DoiTraDTO.DongHoaDon::getSoLuongConLai)
-                        .sum();
+                int tongConTra = 0;
+                for (DoiTraDTO.DongHoaDon d : hd.getDanhSachDong()) {
+                    tongConTra += d.getSoLuongConLai();
+                }
                 String han;
                 if (!conHan) {
                     han = "Quá hạn (" + soNgay + " ngày)";
@@ -206,14 +217,14 @@ public final class DoiTraDialog {
                 return;
             }
             DoiTraDTO.HoaDonGoc hdChon = dsHienThi.get(r);
-            long soNgay = ChronoUnit.DAYS.between(hdChon.getNgayMua(), LocalDate.now());
-            if (soNgay < 0 || soNgay > 7) {
+            if (!doiTraBUS.kiemTraConHanDoiTra(hdChon.getNgayMua())) {
                 UiTheme.hienThiCanhBao(dlg, "Hóa đơn " + hdChon.getMaHD() + " đã quá hạn đổi/trả 7 ngày (DT-01).");
                 return;
             }
-            int tongConTra = hdChon.getDanhSachDong().stream()
-                    .mapToInt(DoiTraDTO.DongHoaDon::getSoLuongConLai)
-                    .sum();
+            int tongConTra = 0;
+            for (DoiTraDTO.DongHoaDon d : hdChon.getDanhSachDong()) {
+                tongConTra += d.getSoLuongConLai();
+            }
             if (tongConTra <= 0) {
                 UiTheme.hienThiCanhBao(dlg, "Hóa đơn " + hdChon.getMaHD() + " đã đổi/trả hết toàn bộ sản phẩm (DT-02).");
                 return;
@@ -241,7 +252,7 @@ public final class DoiTraDialog {
         dlg.setLocationRelativeTo(parent);
 
         JButton btnGui = UiTheme.taoNutChinh("Gửi Quản lý duyệt (Bước 3)");
-        FormLapPhieu f = new FormLapPhieu(hd, btnGui);
+        FormLapPhieu f = new FormLapPhieu(doiTraBUS, hd, btnGui);
         JPanel pnl = new JPanel();
         pnl.setLayout(new BoxLayout(pnl, BoxLayout.Y_AXIS));
         pnl.setBackground(UiTheme.BG_SURFACE);
@@ -316,7 +327,7 @@ public final class DoiTraDialog {
                     hd.getMaHD(), PhienDangNhap.maNVAnToan(),
                     f.txtLienHe.getText(), f.txtSdt.getText(), f.txtLyDo.getText(),
                     f.txtHienTrang.getText(), f.txtPhuKien.getText(),
-                    huong.name(), tinhTrang.name(), dsTra);
+                    huong, tinhTrang, dsTra);
             UiTheme.hienThiThongBao(dlg, "Đã gửi phiếu đổi/trả " + maPhieu + " lên Quản lý duyệt!");
             dlg.dispose();
             if (khiThanhCong != null) {
@@ -328,6 +339,7 @@ public final class DoiTraDialog {
     }
 
     private static final class FormLapPhieu {
+        final DoiTraBUS doiTraBUS;
         final DoiTraDTO.HoaDonGoc hd;
         final boolean laVangLai;
         final JButton btnGui;
@@ -347,7 +359,8 @@ public final class DoiTraDialog {
         final JLabel lblDiemHoanLaiDuKien = UiTheme.taoNhanTrai("Điểm hoàn lại dự kiến (TD-06): 0 điểm", 12, Font.BOLD, UiTheme.WARN_AMBER_TEXT);
         final JLabel lblTacDongKho = UiTheme.taoNhanTrai("Tác động kho khi duyệt: ", 12, Font.PLAIN, UiTheme.TEXT_PRIMARY);
 
-        FormLapPhieu(DoiTraDTO.HoaDonGoc hd, JButton btnGui) {
+        FormLapPhieu(DoiTraBUS doiTraBUS, DoiTraDTO.HoaDonGoc hd, JButton btnGui) {
+            this.doiTraBUS = doiTraBUS;
             this.hd = hd;
             this.btnGui = btnGui;
             this.laVangLai = KhachHang.SDT_KHACH_VANG_LAI.equals(hd.getSoDienThoai());
@@ -436,14 +449,8 @@ public final class DoiTraDialog {
             lblTienHoanDuKien.setForeground(UiTheme.BRAND_EMERALD_DARK);
             HinhThucXuLy huong = (HinhThucXuLy) cmbHuongXuLy.getSelectedItem();
             TinhTrangKhiDoiTra tt = (TinhTrangKhiDoiTra) cmbTinhTrang.getSelectedItem();
-            BigDecimal hoan = DoiTraBUS.tinhTienHoanDuKien(huong.name(), dong.getGiaThucTra(), sl);
-            BigDecimal tongHangHD = BigDecimal.ZERO;
-            for (DoiTraDTO.DongHoaDon item : hd.getDanhSachDong()) {
-                tongHangHD = tongHangHD.add(item.getDonGiaGoc().multiply(BigDecimal.valueOf(item.getSoLuong())));
-            }
-            BigDecimal giaTriTraGoc = dong.getDonGiaGoc().multiply(BigDecimal.valueOf(sl));
-            int diemHoan = DoiTraBUS.tinhDiemHoanLaiDuKien(
-                    huong.name(), hd.getDiemSuDung(), giaTriTraGoc, tongHangHD, laVangLai);
+            BigDecimal hoan = DoiTraBUS.tinhTienHoanDuKien(huong, dong.getGiaThucTra(), sl);
+            int diemHoan = doiTraBUS.tinhDiemHoanDuKienChoDong(hd, dong, sl, huong);
 
             lblTienHoanDuKien.setText(huong == HinhThucXuLy.HOAN_TIEN
                     ? "Tiền hoàn dự kiến (DT-05 theo giá thực trả): " + UiTheme.dinhDangTien(hoan)
@@ -493,8 +500,8 @@ public final class DoiTraDialog {
                 13, Font.PLAIN, UiTheme.TEXT_PRIMARY));
         pnlThongTin.add(UiTheme.taoNhan("Liên hệ: " + p.getTenLienHe() + " - " + p.getSdtLienHe(), 13, Font.PLAIN, UiTheme.TEXT_PRIMARY));
         pnlThongTin.add(UiTheme.taoNhan(
-                "Hướng xử lý: " + dinhDangHuongXuLy(p.getHuongXuLy())
-                + " | Tình trạng: " + dinhDangTinhTrangSP(p.getTinhTrangSP()),
+                "Hướng xử lý: " + p.getHuongXuLy().getTenHienThi()
+                + " | Tình trạng: " + p.getTinhTrangSP().getTenHienThi(),
                 13, Font.BOLD, UiTheme.BRAND_EMERALD_DARK));
         pnlThongTin.add(Box.createVerticalStrut(8));
         pnlThongTin.add(UiTheme.taoNhan("Lý do: " + p.getLyDo(), 13, Font.PLAIN, UiTheme.TEXT_MUTED));
@@ -507,13 +514,13 @@ public final class DoiTraDialog {
         pnlTongKet.setBorder(new EmptyBorder(10, 12, 10, 12));
         pnlTongKet.setAlignmentX(Component.LEFT_ALIGNMENT);
         pnlTongKet.add(UiTheme.taoNhanTrai(
-                "Tổng tiền hoàn (DT-05): " + ("HOAN_TIEN".equals(p.getHuongXuLy())
+                "Tổng tiền hoàn (DT-05): " + (p.getHuongXuLy() == HinhThucXuLy.HOAN_TIEN
                         ? UiTheme.dinhDangTien(p.getTongTienHoan())
                         : "0 đ (Đổi sản phẩm tương đương)"),
                 13, Font.BOLD, UiTheme.DANGER_RED));
         int diemHoan = p.getDiemHoanLaiDuKien();
         String moTaDiem = diemHoan > 0
-                ? "+" + diemHoan + " điểm" + ("DA_DUYET".equals(p.getTrangThai())
+                ? "+" + diemHoan + " điểm" + (p.getTrangThai() == TrangThaiDuyet.DA_DUYET
                         ? " (đã hoàn lại cho khách)"
                         : " (hoàn lại khi duyệt hoàn tiền)")
                 : "0 điểm (chỉ hoàn khi duyệt hoàn tiền & HĐ gốc có dùng điểm)";
@@ -536,7 +543,7 @@ public final class DoiTraDialog {
             }
         });
         pnlNut.add(btnInPhieu);
-        if (laQuanLy && "CHO_DUYET".equals(p.getTrangThai())) {
+        if (laQuanLy && p.getTrangThai() == TrangThaiDuyet.CHO_DUYET) {
             JButton btnTuChoi = UiTheme.taoNutNguyHiem("Từ chối phiếu");
             JButton btnPheDuyet = UiTheme.taoNutXanhLa("Phê duyệt & Cập nhật kho/điểm");
             btnTuChoi.addActionListener(e -> xuLyDuyet(dlg, doiTraBUS, p.getMaPhieu(), false, khiThanhCong));
@@ -551,22 +558,6 @@ public final class DoiTraDialog {
 
         dlg.setContentPane(pnl);
         dlg.setVisible(true);
-    }
-
-    private static String dinhDangHuongXuLy(String ma) {
-        try {
-            return HinhThucXuLy.tuCSDL(ma).getTenHienThi();
-        } catch (Exception ex) {
-            return ma;
-        }
-    }
-
-    private static String dinhDangTinhTrangSP(String ma) {
-        try {
-            return TinhTrangKhiDoiTra.tuCSDL(ma).getTenHienThi();
-        } catch (Exception ex) {
-            return ma;
-        }
     }
 
     private static JPanel taoBannerBuoc(String tieuDe) {

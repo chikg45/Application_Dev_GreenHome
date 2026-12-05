@@ -3,6 +3,8 @@ package dao;
 import connectDB.ConnectDB;
 import entity.NhanVien;
 import entity.TaiKhoan;
+import enums.TrangThaiPhanCong;
+import enums.VaiTro;
 import exception.LoiDuLieu;
 import java.sql.Connection;
 import java.sql.Date;
@@ -27,26 +29,30 @@ public class NhanVienDAO {
 
     private final TaiKhoanDAO taiKhoanDAO = new TaiKhoanDAO();
 
-    /** Kiểm tra nhân viên có đang làm việc, tài khoản đang mở và giữ vai trò Quản lý hay không. */
-    public boolean laQuanLyHoatDong(String maNV) {
+    /** Tìm vai trò hiện tại của nhân viên đang làm việc và tài khoản đang mở (null nếu bị khóa/không tồn tại). */
+    public VaiTro timVaiTroHoatDong(String maNV) {
         if (maNV == null || maNV.isBlank()) {
-            return false;
+            return null;
         }
-        String sql = "SELECT 1 FROM dbo.NhanVien nv "
+        String sql = "SELECT tk.vaiTro FROM dbo.NhanVien nv "
                 + "JOIN dbo.TaiKhoan tk ON nv.maNV = tk.maNV "
-                + "WHERE nv.maNV = ? AND nv.dangLamViec = 1 "
-                + "AND tk.dangHoatDong = 1 AND tk.vaiTro = 'QUAN_LY'";
+                + "WHERE nv.maNV = ? AND nv.dangLamViec = 1 AND tk.dangHoatDong = 1";
         try {
             Connection conn = ConnectDB.getInstance().getConnection();
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
                 ps.setString(1, maNV);
                 try (ResultSet rs = ps.executeQuery()) {
-                    return rs.next();
+                    return rs.next() ? VaiTro.tuCSDL(rs.getString("vaiTro")) : null;
                 }
             }
         } catch (SQLException ex) {
             throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(ex), ex);
         }
+    }
+
+    /** Kiểm tra nhân viên có đang làm việc, tài khoản đang mở và giữ vai trò Quản lý hay không. */
+    public boolean laQuanLyHoatDong(String maNV) {
+        return timVaiTroHoatDong(maNV) == VaiTro.QUAN_LY;
     }
 
     /** Lấy danh sách toàn bộ nhân viên kèm tài khoản. */
@@ -212,11 +218,13 @@ public class NhanVienDAO {
     }
 
     private void huyCaTuongLaiTrongGiaoDich(Connection conn, String maNV) throws SQLException {
-        String sql = "UPDATE dbo.PhanCongCa SET trangThai = 'DA_HUY' "
-                + "WHERE maNV = ? AND trangThai = 'DA_PHAN_CONG' "
+        String sql = "UPDATE dbo.PhanCongCa SET trangThai = ? "
+                + "WHERE maNV = ? AND trangThai = ? "
                 + "AND ngayLam >= CAST(GETDATE() AS DATE)";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, maNV);
+            ps.setString(1, TrangThaiPhanCong.DA_HUY.name());
+            ps.setString(2, maNV);
+            ps.setString(3, TrangThaiPhanCong.DA_PHAN_CONG.name());
             ps.executeUpdate();
         }
     }
