@@ -41,6 +41,7 @@ public final class HuongDanDialog {
                 new String[]{"Enter", "Bán hàng & Khách hàng", "Quét mã SP tự động cộng +1 vào giỏ; Tìm chính xác KH theo SĐT 10 số"},
                 new String[]{"F5", "Toàn hệ thống", "Làm mới (tải lại) dữ liệu mới nhất từ SQL Server"},
                 new String[]{"Delete", "SP, TH, KM, Giỏ, Lịch", "Xóa dòng đang chọn hoặc hủy ca trực (khi không đặt trong ô nhập chữ)"},
+                new String[]{"Ctrl + Z", "Sản phẩm & Lịch làm việc", "Hoàn tác thao tác sửa/xóa/đổi trạng thái SP hoặc hủy ca trực gần nhất (tối đa 20 bước)"},
                 new String[]{"Ctrl + S hoặc F9", "Bán hàng & Thống kê", "Mở xác nhận thanh toán / Xuất file CSV báo cáo"},
                 new String[]{"Esc", "Hộp thoại hướng dẫn", "Đóng nhanh cửa sổ hướng dẫn"}
         );
@@ -134,8 +135,8 @@ public final class HuongDanDialog {
                 """;
             case "Sản phẩm" -> """
                 • Tồn kho trực quan: SP hết hàng hiện chữ đỏ, sắp hết hàng hiện chữ cam. Khi tồn khả dụng về 0 tự chuyển 'Hết hàng'; nhập thêm hàng tự chuyển lại 'Đang bán'.
-                • Nhập Excel hàng loạt: Bấm [Tải mẫu Excel] để lưu file .xlsx mẫu về máy, sau đó dùng [Nhập Excel] (thêm mới) hoặc [Cộng tồn Excel] (nhập kho).
-                • Thao tác nhanh: Ctrl + N (Thêm SP), Delete (Xóa), F5 (Làm mới).
+                • Nhập Excel hàng loạt: Bấm [Nhập Excel ▾] để nhập sản phẩm mới, cộng thêm tồn kho hoặc tải file Excel mẫu (.xlsx).
+                • Thao tác nhanh: Ctrl + N (Thêm SP), Delete (Xóa), Ctrl + Z (Hoàn tác sửa/xóa/đổi trạng thái), F5 (Làm mới).
                 """;
             case "Thương hiệu" -> """
                 • Quản lý riêng danh mục hãng sản xuất: Ctrl + N để thêm mới (mã dạng TH001), chọn dòng để Sửa hoặc Delete để xóa (chỉ xóa khi chưa có sản phẩm tham chiếu).
@@ -153,7 +154,7 @@ public final class HuongDanDialog {
                 """;
             case "Lịch làm việc" -> """
                 • Lưới lịch trực quan Thứ 2 → Chủ nhật × 3 ca cố định (Sáng 08-14h, Chiều 14-18h, Tối 18-22h), cột Hôm nay được tô nổi bật.
-                • Quản lý bấm [+ Phân ca] ngay trong từng ô ngày/ca (hoặc Ctrl + N) và bấm [×] trên thẻ nhân viên để hủy ca (tự chặn trùng ca / nhân viên nghỉ việc). Nhân viên chỉ xem lịch cá nhân.
+                • Quản lý bấm [+ Phân ca] ngay trong từng ô ngày/ca (hoặc Ctrl + N), bấm [×] trên thẻ nhân viên để hủy ca (tự chặn trùng ca / nhân viên nghỉ việc) và nhấn Ctrl + Z để hoàn tác ca vừa hủy. Nhân viên chỉ xem lịch cá nhân.
                 """;
             case "Thống kê" -> """
                 • Chọn khoảng Từ ngày – Đến ngày rồi bấm [Xem thống kê] hoặc [Tháng này]; chuyển qua lại các tab Doanh thu, Sản phẩm, Khách hàng, Đổi/trả.
