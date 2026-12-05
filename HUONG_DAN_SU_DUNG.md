@@ -48,9 +48,10 @@ java "-Dfile.encoding=UTF-8" -cp "bin;lib\*" ui.LoginFrame
    - Mở **`Barcode to PC server`** trên Windows (nếu Windows Firewall hỏi quyền truy cập mạng, chọn **Allow / Cho phép**).
    - Mở app **`Barcode to PC`** trên điện thoại → chọn **Connect / Pair** → đưa camera quét mã QR hiển thị trên màn hình `Barcode to PC server` của Laptop.
    - Đảm bảo trong cài đặt Output của `Barcode to PC server` có kết thúc bằng phím **`ENTER`** (mặc định đã bật sẵn).
-3. **Bắt đầu quét trên Green Home:**
+3. **Tắt gõ tiếng Việt & Bắt đầu quét trên Green Home:**
+   - **Quan trọng:** Chuyển **UniKey / EVKey** trên Windows về chế độ **`E` (English)** để ký tự trong Serial (như `SN-AIR`, `SN-UA55`) không bị bỏ dấu tiếng Việt.
    - Mở màn hình **Bán hàng** trong Green Home (con trỏ tự động đứng sẵn ở ô Quét mã; nếu cần đưa lại con trỏ chỉ bấm **`Ctrl + F`**).
-   - Bấm nút quét trên điện thoại hướng vào mã vạch → mã tự bắn thẳng vào Green Home kèm tiếng *beep* xác nhận!
+   - Mở [`database/Ma_vach/Bang_Ma_Quet_GreenHome.html`](database/Ma_vach/Bang_Ma_Quet_GreenHome.html) (hoặc ảnh trong `Barcode_SanPham/` & `Serial_IMEI/`) → **đưa điện thoại quét ô mã QR bên trái** (nhạy 0.05 giây, nhận cả `Enter` lẫn `Tab` kèm tiếng *beep* xác nhận!).
 
 ---
 

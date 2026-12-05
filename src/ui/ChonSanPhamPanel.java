@@ -16,6 +16,8 @@ import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
 import java.awt.Toolkit;
+import java.awt.event.KeyAdapter;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.math.BigDecimal;
@@ -52,7 +54,7 @@ public class ChonSanPhamPanel extends JPanel {
     private final JComboBox<CheDoQuet> cmbCheDoQuet = new JComboBox<>(CheDoQuet.values());
     private final JTextField txtQuetMa = new JTextField();
     private final JLabel lblTrangThaiQuet = UiTheme.taoNhan(
-            "Sẵn sàng quét Mã SP (VD: SP0001) hoặc Serial/IMEI (VD: 352981110126013) + Enter.",
+            "Sẵn sàng quét (chuyển UniKey về E) — quét QR/Barcode Mã SP hoặc Serial/IMEI (+ Enter/Tab).",
             12, Font.PLAIN, UiTheme.TEXT_MUTED);
     private final JComboBox<Object> cmbDanhMuc = new JComboBox<>();
     private final JComboBox<String> cmbTinhTrang = new JComboBox<>(
@@ -127,9 +129,19 @@ public class ChonSanPhamPanel extends JPanel {
         cmbCheDoQuet.addActionListener(e -> duaConTroVeOQuetMa());
 
         UiTheme.dinhDangInput(txtQuetMa);
-        txtQuetMa.setToolTipText("Quét bằng ĐT / máy quét USB hoặc nhập Mã SP, Model, Serial/IMEI rồi nhấn Enter (Ctrl + F)");
+        txtQuetMa.setFocusTraversalKeysEnabled(false);
+        txtQuetMa.setToolTipText("Quét QR/Barcode bằng ĐT (Barcode to PC) hoặc máy quét USB rồi nhấn Enter/Tab (Ctrl + F)");
         UiTheme.khiThayDoiText(txtQuetMa, this::locSanPham);
         txtQuetMa.addActionListener(e -> xuLyQuetMaVach());
+        txtQuetMa.addKeyListener(new KeyAdapter() {
+            @Override
+            public void keyPressed(KeyEvent e) {
+                if (e.getKeyCode() == KeyEvent.VK_TAB) {
+                    e.consume();
+                    xuLyQuetMaVach();
+                }
+            }
+        });
 
         JPanel pnlOQuet = new JPanel(new BorderLayout(8, 0));
         pnlOQuet.setOpaque(false);

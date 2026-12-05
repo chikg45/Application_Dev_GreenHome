@@ -81,7 +81,8 @@ public final class HuongDanQuetMaDialog {
                 1. Bật chung mạng Wi-Fi cho Laptop và Điện thoại.
                    (Mẹo quan trọng khi bảo vệ tại trường: nếu Wi-Fi trường chặn kết nối nội bộ, hãy bật 4G Phát Wi-Fi / Điểm truy cập cá nhân trên điện thoại rồi cho Laptop kết nối vào!)
                 2. Mở "Barcode to PC server" trên Windows → mở app "Barcode to PC" trên điện thoại → quét mã QR ghép nối hiện trên màn hình Laptop.
-                3. Đặt con trỏ vào ô Quét mã trên Green Home (nhấn Ctrl + F) rồi dùng điện thoại bắn mã vạch — mã sẽ tự điền và nhấn Enter như máy quét siêu thị thật!
+                3. TẮT GÕ TIẾNG VIỆT (chuyển UniKey / EVKey sang chữ E - English) trên Laptop để không bị biến đổi chữ cái trong mã Serial.
+                4. Đặt con trỏ vào ô Quét mã trên Green Home (nhấn Ctrl + F) rồi đưa điện thoại quét ô QR Code (hoặc vạch 1D Code 128B) trong database/Ma_vach/Bang_Ma_Quet_GreenHome.html — mã tự bắn + Enter ngay!
 
                 CÁCH QUÉT CẢ MÃ SẢN PHẨM & SERIAL / IMEI:
                 • Chế độ "Tự động (Mã SP + Serial)" (mặc định):
