@@ -60,19 +60,19 @@ java "-Dfile.encoding=UTF-8" -cp "bin;lib\*" ui.LoginFrame
 Bộ mã vạch mẫu của 50 sản phẩm và 50 Serial/IMEI đã có sẵn trong thư mục `database/Ma_vach/`:
 - Mở [`database/Ma_vach/Bang_Ma_Quet_GreenHome.html`](database/Ma_vach/Bang_Ma_Quet_GreenHome.html) trên điện thoại thứ 2 / máy tính bảng, **hoặc** in file [`database/Ma_vach/Ma_vach_va_Serial_A4.pdf`](database/Ma_vach/Ma_vach_va_Serial_A4.pdf) ra giấy A4 để demo cực kỳ chuyên nghiệp.
 
-### 3 chế độ quét ngay trên thanh quét của màn hình Bán hàng
-1. **`Tự động (Mã SP + Serial)` *(mặc định — tiện nhất)*:**
-   - **Quét lần 1 — Mã sản phẩm** (VD: `SP0001` hoặc Model `A3090`): Hệ thống tự thêm `+1` **iPhone 15 128GB** vào giỏ hàng, chọn sẵn dòng `SP0001` và báo dòng chữ xanh phía dưới.
-   - **Quét lần 2 — Mã Serial / IMEI** (VD: `352981110126013`): Hệ thống tự nhận diện đây là Serial/IMEI và gắn thẳng vào dòng `SP0001` (`1/1`), không cần bấm thêm nút nào!
-   - Nếu khách mua **SL = 2**, quét `SP0001` lần nữa (hoặc gõ `2` vào cột SL) rồi quét tiếp Serial thứ 2 (`352981110126021`) → hệ thống tự nối `352981110126013, 352981110126021 (2/2)`.
-   - Hệ thống tự động **chặn quét trùng Serial** trong cùng giỏ hàng và **chặn quét vượt quá số lượng mua**.
-2. **`Chỉ quét Mã SP`:**
-   - Mọi lượt quét chỉ tìm đúng Mã SP / Model để cộng số lượng vào giỏ (hữu ích khi quét nhanh nhiều phụ kiện không cần ghi Serial).
-3. **`Chỉ quét Serial / IMEI`:**
-   - Mọi lượt quét (kể cả mã Serial ngắn đặc thù của nhà sản xuất) đều gắn thẳng vào sản phẩm đang chọn trong giỏ hàng.
+### Cơ chế quét hoàn toàn tự động (không cần chọn chế độ, tự nhận diện loại mã)
+Trên cùng màn hình **Bán hàng** là **Thanh Quét Mã Tự Động** luôn sẵn sàng bắt mã (kể cả khi con trỏ vừa bấm bảng hoặc nút khác, và tự xử lý cả khi máy quét gửi `Enter`, `Tab` hoặc bắn nhanh không gửi `Enter`):
+1. **Nhận diện `[✓ MÃ SẢN PHẨM]`** (VD: `SP0001` hoặc Model `A3090`):
+   - Tự động thêm **`+1`** sản phẩm vào giỏ hàng ngay lập tức, chọn sẵn dòng sản phẩm đó và hiển thị tiến độ chờ Serial (VD: `Chờ quét (0/1)`).
+2. **Nhận diện `[✓ SERIAL / IMEI]`** (VD: `352981110126013`, `C02M3AIR260201`, `SN-I53520-2601`...):
+   - Tự động tìm đúng dòng sản phẩm **đang thiếu Serial** trong giỏ và gắn thẳng vào cột `Serial / IMEI` (`✓ [1/1]`), không cần bấm thêm nút nào!
+3. **Khi khách mua 2 (hoặc nhiều) sản phẩm cùng loại khác Serial:**
+   - **Cách 1 (Quét SP trước, Serial sau):** Quét `SP0001` → Quét `SP0001` (SL = 2, `0/2`) → Quét Serial #1 (`1/2`) → Quét Serial #2 (`✓ 2/2`).
+   - **Cách 2 (Quét từng máy):** Quét `SP0001` → Quét Serial #1 (`1/1`) → Quét `SP0001` (SL = 2, `1/2`) → Quét Serial #2 (`✓ 2/2`).
+   - Hệ thống **không bao giờ âm thầm ghi đè Serial cũ**, tự **chặn quét trùng Serial** trên toàn đơn, và hiển thị tooltip từng máy (`Máy 1`, `Máy 2`...) khi rê chuột vào cột `Serial / IMEI`.
 
-### Quét Serial cho từng dòng riêng & Tra cứu bảo hành / Đổi trả
-- **Trên giỏ hàng:** Nhấp đúp vào dòng sản phẩm (hoặc bấm **`Quét / Nhập Serial`**) để mở hộp thoại quét nhanh từng mã Serial/IMEI cho sản phẩm đó; khi đủ số lượng Serial hộp thoại tự đóng và quay lại giỏ.
+### Quản lý từng Serial & Tra cứu bảo hành / Đổi trả
+- **Trên giỏ hàng:** Nhấp đúp vào dòng sản phẩm (hoặc bấm **`Quản lý Serial / IMEI`**) để xem danh sách từng máy (`Máy 1`, `Máy 2`...), quét bổ sung hoặc xóa riêng từng Serial sai.
 - **Tra cứu Hóa đơn bằng Serial/IMEI:** Vào màn hình **Hóa đơn**, đặt con trỏ ô Tìm kiếm (`Ctrl + F`) và bắn mã Serial/IMEI của máy → lọc ra ngay đúng hóa đơn đã bán.
 - **Đổi / Trả bằng Serial/IMEI:** Vào **Đổi / trả** → **`+ Tiếp nhận đổi / trả`** → bắn mã Serial/IMEI vào ô tìm kiếm Bước 1 → hiện ngay đúng hóa đơn gốc để lập phiếu trong hạn 7 ngày.
 
@@ -81,6 +81,6 @@ Bộ mã vạch mẫu của 50 sản phẩm và 50 Serial/IMEI đã có sẵn tr
 ## 4. Tóm tắt kiến trúc 3 tầng OOP (để trả lời nhanh khi bảo vệ)
 
 - **`ui` (Giao diện Swing):** Chỉ hiển thị dữ liệu, bắt sự kiện chuột/phím và gọi xuống `bus`. Tuyệt đối không import `dao` hay `java.sql`.
-- **`bus` (Nghiệp vụ):** Chứa toàn bộ luật nghiệp vụ, kiểm tra hợp lệ, phân quyền (`SecurityException`), tính giá / khuyến mãi `KM-05` / điểm `TD-01..TD-06` / đổi trả 7 ngày `DT-01..DT-07` bằng phép toán cơ bản rõ ràng, dùng Enum chuẩn (`TinhTrangKhiDoiTra`, `HinhThucXuLy`, `TrangThaiDuyet`, `CheDoQuet`, `TinhTrangSP`, `DanhMucSP`, `VaiTro`...).
+- **`bus` (Nghiệp vụ):** Chứa toàn bộ luật nghiệp vụ, kiểm tra hợp lệ, phân quyền (`SecurityException`), tính giá / khuyến mãi `KM-05` / điểm `TD-01..TD-06` / đổi trả 7 ngày `DT-01..DT-07` bằng phép toán cơ bản rõ ràng, dùng Enum chuẩn (`TinhTrangKhiDoiTra`, `HinhThucXuLy`, `TrangThaiDuyet`, `LoaiMaQuet`, `TinhTrangSP`, `DanhMucSP`, `VaiTro`...).
 - **`dao` + `connectDB` (Truy cập dữ liệu):** 11 lớp DAO đối xứng 1-1 với 11 lớp BUS, chỉ thực thi `PreparedStatement` và `Transaction` (`SERIALIZABLE`) với SQL Server — không chứa phép tính nghiệp vụ.
 - **`entity` (15 thực thể OOP):** Đóng gói chặt trong setter, có Copy Constructor và phương thức nội tại (`SanPham.getSoLuongCoTheBan()`, `KhachHang.tinhDiemCongThem()`, `HoaDon.tinhGiaChuaThueVAT()`, `PhieuDoiTra.kiemTraTrongHan7Ngay()`...).

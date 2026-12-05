@@ -30,10 +30,10 @@ import entity.SanPham;
 import entity.SanPhamKhuyenMai;
 import entity.TaiKhoan;
 import entity.ThuongHieu;
-import enums.CheDoQuet;
 import enums.DanhMucSP;
 import enums.HinhThucXuLy;
 import enums.LoaiGiam;
+import enums.LoaiMaQuet;
 import enums.PhuongThucThanhToan;
 import enums.TinhTrangKhiDoiTra;
 import enums.TinhTrangSP;
@@ -1127,11 +1127,12 @@ public class GreenHomeTestRunner {
             }
         });
 
-        kiemTra("T63 Normal + Boundary + Abnormal - Quét Mã SP & Serial/IMEI 3 chế độ (CheDoQuet) + Đơn giá thực trả (DoiTraBUS)", () -> {
+        kiemTra("T63 Normal + Boundary + Abnormal - Quét tự động nhận diện (LoaiMaQuet) & 2 máy cùng loại khác Serial + Đơn giá thực trả", () -> {
             // 1. Nhận diện chuỗi Serial/IMEI vs mã bán lẻ EAN-13 / EAN-8 / mã nội bộ SP
             xacNhanDung(BanHangBUS.laChuoiSerialHoacIMEI("352981110126013"), "IMEI 15 chữ số là Serial/IMEI");
             xacNhanDung(BanHangBUS.laChuoiSerialHoacIMEI("SN-I53520-2601"), "Serial tiền tố SN- là Serial/IMEI");
             xacNhanDung(BanHangBUS.laChuoiSerialHoacIMEI("C02M3AIR260201"), "Serial Apple 14 ký tự chữ+số là Serial/IMEI");
+            xacNhanDung(BanHangBUS.laChuoiSerialHoacIMEI("CUSTOM99"), "Serial 8 ký tự chữ+số là Serial/IMEI");
             xacNhanDung(!BanHangBUS.laChuoiSerialHoacIMEI("8934588012228"), "EAN-13 bán lẻ không phải Serial/IMEI");
             xacNhanDung(!BanHangBUS.laChuoiSerialHoacIMEI("89345880"), "EAN-8 bán lẻ không phải Serial/IMEI");
             xacNhanDung(!BanHangBUS.laChuoiSerialHoacIMEI("SP0001"), "Mã nội bộ SP0001 không phải Serial/IMEI");
@@ -1144,56 +1145,60 @@ public class GreenHomeTestRunner {
             List<SanPham> dsSP = List.of(spPhone, spLaptop);
             GioHangDTO gio = new GioHangDTO();
 
-            // 2. Chế độ TU_DONG: quét Mã SP -> quét IMEI 1 -> quét Model tăng SL=2 -> nối IMEI 2
-            KetQuaQuetDTO kq1 = BanHangBUS.xuLyMaQuet(dsSP, gio, "SP0001", CheDoQuet.TU_DONG, null, null);
-            xacNhanDung(kq1.isThanhCong() && !kq1.isLaSerial(), "Quét SP0001 thêm sản phẩm vào giỏ");
+            // 2. Tự động phân loại mã quét (LoaiMaQuet)
+            xacNhanBang(LoaiMaQuet.MA_SAN_PHAM, BanHangBUS.phanLoaiMaQuet(dsSP, "SP0001"), "Nhận diện SP0001 là MA_SAN_PHAM");
+            xacNhanBang(LoaiMaQuet.MA_SAN_PHAM, BanHangBUS.phanLoaiMaQuet(dsSP, "IP15P"), "Nhận diện Model IP15P là MA_SAN_PHAM");
+            xacNhanBang(LoaiMaQuet.SERIAL_IMEI, BanHangBUS.phanLoaiMaQuet(dsSP, "352981110126013"), "Nhận diện IMEI là SERIAL_IMEI");
+            xacNhanBang(LoaiMaQuet.KHONG_HOP_LE, BanHangBUS.phanLoaiMaQuet(dsSP, "ABC"), "Chuỗi quá ngắn là KHONG_HOP_LE");
+
+            // 3. Kịch bản mua 2 máy cùng loại khác Serial: quét SP0001 -> IMEI 1 -> quét Model (SL=2) -> IMEI 2
+            KetQuaQuetDTO kq1 = BanHangBUS.xuLyMaQuetTuDong(dsSP, gio, "SP0001", null, null);
+            xacNhanDung(kq1.isThanhCong() && kq1.getLoaiMa() == LoaiMaQuet.MA_SAN_PHAM, "Quét SP0001 thêm sản phẩm vào giỏ");
             xacNhanBang(1, gio.laySoLuong("SP0001"), "SL SP0001 = 1");
 
-            KetQuaQuetDTO kqImei1 = BanHangBUS.xuLyMaQuet(dsSP, gio, "352981110126013", CheDoQuet.TU_DONG, null, "SP0001");
-            xacNhanDung(kqImei1.isThanhCong() && kqImei1.isLaSerial(), "Quét IMEI tự động gán Serial");
+            KetQuaQuetDTO kqImei1 = BanHangBUS.xuLyMaQuetTuDong(dsSP, gio, "352981110126013", null, "SP0001");
+            xacNhanDung(kqImei1.isThanhCong() && kqImei1.getLoaiMa() == LoaiMaQuet.SERIAL_IMEI, "Quét IMEI tự động gắn Serial");
             xacNhanBang("352981110126013", gio.laySerial("SP0001"), "IMEI đầu tiên của SP0001");
 
-            BanHangBUS.xuLyMaQuet(dsSP, gio, "IP15P", CheDoQuet.TU_DONG, null, "SP0001");
+            // Không ghi đè Serial cũ khi SL=1 đã đủ 1/1
+            KetQuaQuetDTO kqDu1 = BanHangBUS.xuLyMaQuetTuDong(dsSP, gio, "352981110126021", "SP0001", "SP0001");
+            xacNhanDung(!kqDu1.isThanhCong() && kqDu1.getLoaiMa() == LoaiMaQuet.SERIAL_IMEI,
+                    "Không âm thầm ghi đè Serial máy 1 khi SL=1 đã đủ");
+            xacNhanBang("352981110126013", gio.laySerial("SP0001"), "Serial máy 1 được giữ nguyên");
+
+            BanHangBUS.xuLyMaQuetTuDong(dsSP, gio, "IP15P", null, "SP0001");
             xacNhanBang(2, gio.laySoLuong("SP0001"), "Quét Model IP15P tăng SL SP0001 lên 2");
-            BanHangBUS.xuLyMaQuet(dsSP, gio, "352981110126021", CheDoQuet.TU_DONG, null, "SP0001");
+            KetQuaQuetDTO kqImei2 = BanHangBUS.xuLyMaQuetTuDong(dsSP, gio, "352981110126021", null, "SP0001");
+            xacNhanDung(kqImei2.isThanhCong(), "Gắn thành công Serial máy thứ 2");
             xacNhanBang("352981110126013, 352981110126021", gio.laySerial("SP0001"), "SL=2 tự nối IMEI thứ 2");
 
-            // 3. Boundary: chặn quét vượt quá số lượng mua (SL=2 nhưng quét Serial thứ 3)
-            boolean chanVuotSL = false;
-            try {
-                BanHangBUS.xuLyMaQuet(dsSP, gio, "352981110126039", CheDoQuet.TU_DONG, "SP0001", "SP0001");
-            } catch (IllegalArgumentException ex) {
-                chanVuotSL = ex.getMessage().contains("đã đủ 2 mã Serial/IMEI");
-            }
-            xacNhanDung(chanVuotSL, "Chặn gán quá số lượng Serial theo SL mua");
+            // 4. Tự chuyển sang sản phẩm khác đang thiếu Serial khi SP đang chọn đã đủ Serial
+            BanHangBUS.xuLyMaQuetTuDong(dsSP, gio, "SP0002", "SP0001", "SP0001");
+            KetQuaQuetDTO kqAutoChuyen = BanHangBUS.xuLyMaQuetTuDong(dsSP, gio, "SN-I53520-2601", "SP0001", "SP0001");
+            xacNhanDung(kqAutoChuyen.isThanhCong() && "SP0002".equals(kqAutoChuyen.getMaSP()),
+                    "SP0001 đã đủ 2/2 nên Serial mới tự động gắn vào SP0002 đang thiếu");
 
-            // 4. Đồng bộ cắt bớt Serial khi giảm SL từ 2 về 1
+            // 5. Xóa riêng 1 Serial và đồng bộ khi giảm SL
+            BanHangBUS.xoaMotSerial(gio, "SP0001", "352981110126013");
+            xacNhanBang("352981110126021", gio.laySerial("SP0001"), "xoaMotSerial chỉ xóa đúng 1 Serial được chọn");
             gio.datSoLuong("SP0001", 1);
             BanHangBUS.dongBoSerialTheoSoLuong(gio, "SP0001", 1);
-            xacNhanBang("352981110126013", gio.laySerial("SP0001"), "Giảm SL về 1 tự giữ lại 1 Serial đầu tiên");
+            xacNhanBang("352981110126021", gio.laySerial("SP0001"), "Giảm SL về 1 giữ nguyên Serial còn lại");
 
-            // 5. Abnormal: chặn quét trùng Serial/IMEI đã có trên đơn
+            // 6. Abnormal: chặn quét trùng Serial/IMEI đã có trên đơn
+            BanHangBUS.xuLyMaQuetTuDong(dsSP, gio, "SP0002", null, "SP0002"); // SL SP0002 = 2 (đang có 1 Serial)
             boolean chanTrungSerial = false;
             try {
-                BanHangBUS.xuLyMaQuet(dsSP, gio, "352981110126013", CheDoQuet.CHI_SERIAL, "SP0001", "SP0001");
+                BanHangBUS.xuLyMaQuetTuDong(dsSP, gio, "352981110126021", "SP0002", "SP0002");
             } catch (IllegalArgumentException ex) {
                 chanTrungSerial = ex.getMessage().contains("đã được ghi nhận");
             }
-            xacNhanDung(chanTrungSerial, "Chặn quét trùng Serial/IMEI đã ghi nhận");
-
-            // 6. Chế độ CHI_MA_SP không nhận nhầm chuỗi lạ làm Serial & chế độ CHI_SERIAL gán được Serial ngắn đặc thù
-            KetQuaQuetDTO kqChiMa = BanHangBUS.xuLyMaQuet(dsSP, gio, "SN-I53520-2601", CheDoQuet.CHI_MA_SP, "SP0001", "SP0001");
-            xacNhanDung(!kqChiMa.isThanhCong(), "CHI_MA_SP không tự gán Serial khi không khớp Mã SP");
-
-            BanHangBUS.xuLyMaQuet(dsSP, gio, "SP0002", CheDoQuet.CHI_MA_SP, null, "SP0001");
-            KetQuaQuetDTO kqChiSerial = BanHangBUS.xuLyMaQuet(dsSP, gio, "CUSTOM99", CheDoQuet.CHI_SERIAL, "SP0002", "SP0002");
-            xacNhanDung(kqChiSerial.isThanhCong() && kqChiSerial.isLaSerial(), "CHI_SERIAL gán được mã ngắn bất kỳ");
-            xacNhanBang("CUSTOM99", gio.laySerial("SP0002"), "Serial gắn đúng vào SP0002");
+            xacNhanDung(chanTrungSerial, "Chặn quét trùng Serial/IMEI đã ghi nhận cho SP khác");
 
             // 7. capNhatSerialThuCong chặn trùng Serial khác SP và cho phép xóa trắng
             boolean chanTrungThuCong = false;
             try {
-                BanHangBUS.capNhatSerialThuCong(gio, "SP0002", "352981110126013");
+                BanHangBUS.capNhatSerialThuCong(gio, "SP0002", "352981110126021");
             } catch (IllegalArgumentException ex) {
                 chanTrungThuCong = ex.getMessage().contains("SP0001");
             }

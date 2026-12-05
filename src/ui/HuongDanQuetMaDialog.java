@@ -82,17 +82,21 @@ public final class HuongDanQuetMaDialog {
                    (Mẹo quan trọng khi bảo vệ tại trường: nếu Wi-Fi trường chặn kết nối nội bộ, hãy bật 4G Phát Wi-Fi / Điểm truy cập cá nhân trên điện thoại rồi cho Laptop kết nối vào!)
                 2. Mở "Barcode to PC server" trên Windows → mở app "Barcode to PC" trên điện thoại → quét mã QR ghép nối hiện trên màn hình Laptop.
                 3. TẮT GÕ TIẾNG VIỆT (chuyển UniKey / EVKey sang chữ E - English) trên Laptop để không bị biến đổi chữ cái trong mã Serial.
-                4. Đặt con trỏ vào ô Quét mã trên Green Home (nhấn Ctrl + F) rồi đưa điện thoại quét ô QR Code (hoặc vạch 1D Code 128B) trong database/Ma_vach/Bang_Ma_Quet_GreenHome.html — mã tự bắn + Enter ngay!
+                4. Mở màn hình Bán hàng trên Green Home → chỉ cần đưa điện thoại quét QR Code (hoặc vạch 1D Code 128B) trong database/Ma_vach/Bang_Ma_Quet_GreenHome.html — hệ thống TỰ BẮT MÃ toàn màn hình và TỰ NHẬN DIỆN ngay, không cần chọn chế độ!
 
-                CÁCH QUÉT CẢ MÃ SẢN PHẨM & SERIAL / IMEI:
-                • Chế độ "Tự động (Mã SP + Serial)" (mặc định):
-                  - Bước A: Quét mã vạch sản phẩm (VD: SP0001 hoặc Model A3090) → tự động +1 vào giỏ hàng.
-                  - Bước B: Quét tiếp mã Serial / IMEI (VD: 352981110126013 hoặc SN-I53520-2601) → tự động gắn vào sản phẩm vừa thêm trong giỏ!
-                • Chế độ "Chỉ quét Mã SP": mọi mã quét đều tìm sản phẩm để thêm vào giỏ.
-                • Chế độ "Chỉ quét Serial / IMEI": mọi mã quét (kể cả Serial ngắn đặc thù) đều gắn làm Serial cho dòng đang chọn trong giỏ hàng.
+                CÁCH QUÉT TỰ ĐỘNG & MUA 2 MÁY CÙNG LOẠI KHÁC SERIAL:
+                • Quét Mã Sản Phẩm (VD: SP0001 hoặc Model A3090):
+                  → Hệ thống tự nhận diện [✓ MÃ SẢN PHẨM], tự động +1 vào giỏ hàng ngay lập tức.
+                • Quét Mã Serial / IMEI (VD: 352981110126013 hoặc SN-I53520-2601):
+                  → Hệ thống tự nhận diện [✓ SERIAL / IMEI], tự tìm đúng dòng sản phẩm đang thiếu Serial và gắn vào cột Serial/IMEI.
+                • Mua 2 (hoặc nhiều) máy cùng loại khác Serial:
+                  - Cách 1: Quét SP0001 → Quét SP0001 (SL lên 2, báo 0/2) → Quét Serial #1 (1/2) → Quét Serial #2 (✓ 2/2).
+                  - Cách 2: Quét SP0001 → Quét Serial #1 (1/1) → Quét SP0001 (SL lên 2, báo 1/2) → Quét Serial #2 (✓ 2/2).
+                  - Hệ thống KHÔNG BAO GIỜ tự ghi đè Serial cũ và tự chặn nếu quét trùng Serial.
+                  - Nhấp đúp bất kỳ dòng nào trong giỏ để xem danh sách Máy 1, Máy 2... hoặc xóa từng Serial.
 
                 BỘ MÃ VẠCH TEST SẴN:
-                • Mở file database/Ma_vach/Bang_Ma_Quet_GreenHome.html hoặc database/Ma_vach/Ma_vach_va_Serial_A4.pdf để quét thử 50 sản phẩm & 50 Serial/IMEI mẫu.
+                • Mở file database/Ma_vach/Bang_Ma_Quet_GreenHome.html (có sẵn QR + Code 128B cho cả 50 SP và nhiều Serial/IMEI mỗi SP để test mua 2–3 máy cùng loại).
                 """;
     }
 }
