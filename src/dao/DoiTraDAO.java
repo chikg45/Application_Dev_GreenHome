@@ -41,8 +41,10 @@ public class DoiTraDAO {
     /** Lấy danh sách hóa đơn gốc phục vụ tra cứu khi tiếp nhận đổi/trả. */
     public List<HoaDonDoiTraDTO> layDanhSachHoaDon() {
         Map<String, HoaDonDoiTraDTO> mapHD = new LinkedHashMap<>();
-        String sql = "SELECT h.maHD, h.ngayLap, k.tenKH, k.sdtKH, "
+        String sql = "SELECT h.maHD, h.ngayLap, COALESCE(h.diemSuDung, 0) AS diemSuDung, "
+                + "k.tenKH, k.sdtKH, "
                 + "ct.idChiTietHD, ct.maSP, s.tenSP, ct.soLuong, ct.donGia, ct.soTienGiam, ct.serialIMEI, "
+                + "SUM((ct.soLuong * ct.donGia) - ct.soTienGiam) OVER (PARTITION BY h.maHD) AS tongSauKM, "
                 + "COALESCE((SELECT SUM(dt.soLuong) FROM dbo.ChiTietPhieuDoiTra dt "
                 + "          JOIN dbo.PhieuDoiTra ph ON ph.maPhieuDoiTra = dt.maPhieuDoiTra "
                 + "          WHERE dt.idChiTietHD = ct.idChiTietHD "
@@ -73,8 +75,19 @@ public class DoiTraDAO {
                     BigDecimal donGiaGoc = rs.getBigDecimal("donGia");
                     BigDecimal giam = rs.getBigDecimal("soTienGiam");
                     int soLuong = rs.getInt("soLuong");
-                    BigDecimal giaThucTra = donGiaGoc.subtract(
+                    BigDecimal giaSauKM = donGiaGoc.subtract(
                             giam.divide(BigDecimal.valueOf(soLuong), 2, RoundingMode.HALF_UP));
+
+                    int diemSuDung = rs.getInt("diemSuDung");
+                    BigDecimal tongSauKM = rs.getBigDecimal("tongSauKM");
+                    BigDecimal giaThucTra = giaSauKM;
+                    if (diemSuDung > 0 && tongSauKM != null && tongSauKM.signum() > 0) {
+                        BigDecimal tienGiamDiem = BigDecimal.valueOf(diemSuDung).multiply(BigDecimal.valueOf(1_000));
+                        BigDecimal thucThuHD = tongSauKM.subtract(tienGiamDiem).max(BigDecimal.ZERO);
+                        giaThucTra = giaSauKM.multiply(thucThuHD)
+                                .divide(tongSauKM, 2, RoundingMode.HALF_UP)
+                                .max(BigDecimal.ZERO);
+                    }
 
                     hd.getDanhSachDong().add(new DongHoaDonDoiTraDTO(
                             rs.getInt("idChiTietHD"),
@@ -223,7 +236,7 @@ public class DoiTraDAO {
 
     /** Đọc thông tin hóa đơn gốc kèm danh sách chi tiết hóa đơn. */
     public HoaDon timHoaDonGoc(String maHD) {
-        String sqlHD = "SELECT h.maHD, h.ngayLap, h.phuongThucThanhToan, h.maKH, h.maNV, "
+        String sqlHD = "SELECT h.maHD, h.ngayLap, h.phuongThucThanhToan, h.maKH, h.maNV, h.diemSuDung, "
                 + "k.tenKH, k.sdtKH, k.diaChi, k.diemTichLuy, n.hoTen "
                 + "FROM dbo.HoaDon h "
                 + "JOIN dbo.KhachHang k ON k.maKH = h.maKH "
@@ -252,6 +265,7 @@ public class DoiTraDAO {
                                 rs.getTimestamp("ngayLap").toLocalDateTime(),
                                 PhuongThucThanhToan.tuCSDL(rs.getString("phuongThucThanhToan")),
                                 kh, nv, null);
+                        hd.setDiemSuDung((Integer) rs.getObject("diemSuDung"));
                     }
                 }
             }

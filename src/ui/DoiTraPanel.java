@@ -2,30 +2,15 @@ package ui;
 
 import bus.DoiTraBUS;
 import dto.PhieuDoiTraDTO;
-import java.awt.BorderLayout;
-import java.awt.Component;
-import java.awt.Dimension;
-import java.awt.FlowLayout;
-import java.awt.Font;
-import java.awt.GridLayout;
-import java.awt.event.FocusAdapter;
-import java.awt.event.FocusEvent;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
+import java.awt.*;
+import java.awt.event.*;
 import java.math.BigDecimal;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
-import javax.swing.Box;
-import javax.swing.JButton;
-import javax.swing.JComboBox;
-import javax.swing.JLabel;
-import javax.swing.JPanel;
-import javax.swing.JTable;
-import javax.swing.JTextField;
+import javax.swing.*;
 import javax.swing.border.EmptyBorder;
-import javax.swing.table.DefaultTableCellRenderer;
-import javax.swing.table.DefaultTableModel;
+import javax.swing.table.*;
 import net.sf.jasperreports.engine.JasperPrint;
 import report.InBaoCaoJasper;
 import ui.theme.UiTheme;
@@ -33,7 +18,7 @@ import util.HoTroPhimTat;
 
 /**
  * Man hinh Tiep nhan va Phe duyet Doi/Tra san pham theo quy trinh 3 buoc ro rang (UC007, UC008).
- * Chi goi DoiTraBUS va dung cac lop DTO trong package dto.
+ * Nhan vien ban hang lap phieu (Buoc 1-2); Quan ly kiem tra & phe duyet (Buoc 3).
  */
 public class DoiTraPanel extends JPanel implements HoTroPhimTat {
 
@@ -73,8 +58,7 @@ public class DoiTraPanel extends JPanel implements HoTroPhimTat {
     @Override
     public void phimThemMoi() {
         if (laQuanLy) {
-            UiTheme.hienThiThongBao(this,
-                    "Quản lý không tự lập phiếu đổi/trả. Vui lòng chọn phiếu Chờ duyệt để xét duyệt.");
+            UiTheme.hienThiThongBao(this, "Quản lý không tự lập phiếu đổi/trả. Vui lòng chọn phiếu Chờ duyệt để xét duyệt.");
             return;
         }
         DoiTraDialog.moChonHoaDon(this, doiTraBUS, this::lamMoiTuCSDL);
@@ -94,11 +78,6 @@ public class DoiTraPanel extends JPanel implements HoTroPhimTat {
     }
 
     private void taoGiaoDien() {
-        add(taoPhanDauTrang(), BorderLayout.NORTH);
-        add(taoKhungBang(), BorderLayout.CENTER);
-    }
-
-    private JPanel taoPhanDauTrang() {
         JPanel pnlDau = new JPanel(new BorderLayout(0, 12));
         pnlDau.setOpaque(false);
 
@@ -108,8 +87,8 @@ public class DoiTraPanel extends JPanel implements HoTroPhimTat {
         pnlChu.add(UiTheme.taoNhan("Xử lý Đổi / Trả hàng (Hạn 7 ngày)", 22, Font.BOLD, UiTheme.TEXT_PRIMARY));
         pnlChu.add(Box.createVerticalStrut(4));
         pnlChu.add(UiTheme.taoNhan(
-                laQuanLy ? "Bước 3: Quản lý đối chiếu hóa đơn gốc, kiểm tra hàng nhận lại và phê duyệt cập nhật kho & điểm."
-                         : "Bước 1–2: Tra cứu hóa đơn trong 7 ngày, kiểm tra Serial/tình trạng hàng và gửi Quản lý duyệt.",
+                laQuanLy ? "Bước 3 (Quản lý): Đối chiếu phiếu đổi/trả do nhân viên gửi, kiểm tra thông tin và phê duyệt cập nhật kho & điểm."
+                         : "Bước 1–2 (Nhân viên): Tra cứu hóa đơn trong 7 ngày, kiểm tra Serial/tình trạng hàng và gửi Quản lý duyệt.",
                 13, Font.PLAIN, UiTheme.TEXT_MUTED));
         pnlTieuDe.add(pnlChu, BorderLayout.WEST);
 
@@ -121,6 +100,7 @@ public class DoiTraPanel extends JPanel implements HoTroPhimTat {
             btnTiepNhan.addActionListener(e -> DoiTraDialog.moChonHoaDon(this, doiTraBUS, this::lamMoiTuCSDL));
             pnlNut.add(btnTiepNhan);
         }
+
         JButton btnXemChiTiet = UiTheme.taoNutChinh(laQuanLy ? "Xem & Phê duyệt (Bước 3)" : "Xem chi tiết phiếu");
         JButton btnInPhieu = UiTheme.taoNutPhu("In phiếu");
         btnInPhieu.setToolTipText("Xem trước bản in A4 & in phiếu đổi/trả bằng JasperReports");
@@ -137,9 +117,9 @@ public class DoiTraPanel extends JPanel implements HoTroPhimTat {
 
         JPanel pnlQuyTrinh = new JPanel(new GridLayout(1, 3, 12, 0));
         pnlQuyTrinh.setOpaque(false);
-        pnlQuyTrinh.add(taoBuocCard("Bước 1 · Tiếp nhận (NV bán hàng)",
-                "Tra cứu HĐ gốc (≤ 7 ngày) bằng Mã HĐ / SĐT."));
-        pnlQuyTrinh.add(taoBuocCard("Bước 2 · Kiểm tra & Lập phiếu",
+        pnlQuyTrinh.add(taoBuocCard("Bước 1 · Tiếp nhận (Nhân viên)",
+                "Tra cứu HĐ gốc (≤ 7 ngày) bằng Mã HĐ / SĐT / Tên SP."));
+        pnlQuyTrinh.add(taoBuocCard("Bước 2 · Kiểm tra & Lập phiếu (Nhân viên)",
                 "Kiểm tra Serial, SL còn trả & dự tính hoàn tiền."));
         pnlQuyTrinh.add(taoBuocCard("Bước 3 · Phê duyệt (Quản lý)",
                 "Duyệt phiếu -> tự cập nhật kho bán/lỗi & điểm."));
@@ -156,10 +136,8 @@ public class DoiTraPanel extends JPanel implements HoTroPhimTat {
         pnlGiuaDau.add(Box.createVerticalStrut(10));
         pnlGiuaDau.add(pnlKpi);
         pnlDau.add(pnlGiuaDau, BorderLayout.CENTER);
-        return pnlDau;
-    }
+        add(pnlDau, BorderLayout.NORTH);
 
-    private JPanel taoKhungBang() {
         UiTheme.RoundedPanel pnlBang = new UiTheme.RoundedPanel(UiTheme.BG_SURFACE, UiTheme.BORDER, 12);
         pnlBang.setLayout(new BorderLayout(0, 12));
         pnlBang.setBorder(new EmptyBorder(14, 16, 14, 16));
@@ -186,7 +164,7 @@ public class DoiTraPanel extends JPanel implements HoTroPhimTat {
 
         cauHinhBang();
         pnlBang.add(UiTheme.bocScrollPane(tblPhieu), BorderLayout.CENTER);
-        return pnlBang;
+        add(pnlBang, BorderLayout.CENTER);
     }
 
     private void cauHinhOTimKiem() {
@@ -311,6 +289,7 @@ public class DoiTraPanel extends JPanel implements HoTroPhimTat {
                     || p.getTenNguoiDuyet().toLowerCase().contains(tuKhoa)
                     || p.getLyDo().toLowerCase().contains(tuKhoa)
                     || ngayLapStr.toLowerCase().contains(tuKhoa);
+
             if (khopTT && khopHuong && khopTK) {
                 dsPhieuHienThi.add(p);
                 BigDecimal hoan = p.getTongTienHoan();

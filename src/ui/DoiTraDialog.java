@@ -1,47 +1,20 @@
 package ui;
 
 import bus.DoiTraBUS;
-import dto.DongDoiTraDTO;
-import dto.DongHoaDonDoiTraDTO;
-import dto.HoaDonDoiTraDTO;
-import dto.PhieuDoiTraDTO;
-import enums.HinhThucXuLy;
-import enums.TinhTrangKhiDoiTra;
+import dto.*;
 import entity.KhachHang;
-import java.awt.BorderLayout;
-import java.awt.Component;
-import java.awt.Dimension;
-import java.awt.FlowLayout;
-import java.awt.Font;
-import java.awt.Window;
-import java.awt.event.FocusAdapter;
-import java.awt.event.FocusEvent;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
+import enums.*;
+import java.awt.*;
+import java.awt.event.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
-import javax.swing.Box;
-import javax.swing.BoxLayout;
-import javax.swing.JButton;
-import javax.swing.JCheckBox;
-import javax.swing.JComboBox;
-import javax.swing.JComponent;
-import javax.swing.JDialog;
-import javax.swing.JLabel;
-import javax.swing.JOptionPane;
-import javax.swing.JPanel;
-import javax.swing.JSpinner;
-import javax.swing.JTable;
-import javax.swing.JTextField;
-import javax.swing.SpinnerNumberModel;
-import javax.swing.SwingUtilities;
+import javax.swing.*;
 import javax.swing.border.EmptyBorder;
-import javax.swing.table.DefaultTableCellRenderer;
-import javax.swing.table.DefaultTableModel;
+import javax.swing.table.*;
 import net.sf.jasperreports.engine.JasperPrint;
 import report.InBaoCaoJasper;
 import ui.theme.UiTheme;
@@ -181,6 +154,7 @@ public final class DoiTraDialog {
             if (chiConHan && !conHan) {
                 continue;
             }
+
             String ngayMuaStr = hd.getNgayMua().format(NGAY_FMT);
             boolean khopDongSP = hd.getDanhSachDong().stream().anyMatch(d ->
                     d.getMaSP().toLowerCase().contains(key)
@@ -196,9 +170,7 @@ public final class DoiTraDialog {
                             || khopDongSP));
             if (khop) {
                 dsHienThi.add(hd);
-                int tongConTra = hd.getDanhSachDong().stream()
-                        .mapToInt(DongHoaDonDoiTraDTO::getSoLuongConLai)
-                        .sum();
+                int tongConTra = hd.getDanhSachDong().stream().mapToInt(DongHoaDonDoiTraDTO::getSoLuongConLai).sum();
                 String han;
                 if (!conHan) {
                     han = "Quá hạn (" + soNgay + " ngày)";
@@ -265,6 +237,7 @@ public final class DoiTraDialog {
 
         JButton btnGui = UiTheme.taoNutChinh("Gửi Quản lý duyệt (Bước 3)");
         FormLapPhieu f = new FormLapPhieu(hd, btnGui);
+
         JPanel pnl = new JPanel();
         pnl.setLayout(new BoxLayout(pnl, BoxLayout.Y_AXIS));
         pnl.setBackground(UiTheme.BG_SURFACE);
@@ -455,6 +428,7 @@ public final class DoiTraDialog {
                 lblTacDongKho.setText("Vui lòng chọn sản phẩm khác hoặc quay lại chọn hóa đơn khác.");
                 return;
             }
+
             lblTienHoanDuKien.setForeground(UiTheme.BRAND_EMERALD_DARK);
             HinhThucXuLy huong = (HinhThucXuLy) cmbHuongXuLy.getSelectedItem();
             TinhTrangKhiDoiTra tt = (TinhTrangKhiDoiTra) cmbTinhTrang.getSelectedItem();
@@ -486,6 +460,9 @@ public final class DoiTraDialog {
 
         pnl.add(taoBannerBuoc("BƯỚC 3 / 3 · ĐỐI CHIẾU THÔNG TIN & XÉT DUYỆT PHIẾU ĐỔI / TRẢ"), BorderLayout.NORTH);
 
+        String tenHuong = dinhDangHuongXuLy(p.getHuongXuLy());
+        String tenTinhTrang = dinhDangTinhTrangSP(p.getTinhTrangSP());
+
         JPanel pnlThongTin = UiTheme.taoBoxDoc();
         pnlThongTin.add(UiTheme.taoNhan("Phiếu " + p.getMaPhieu() + " (" + tenTrangThai + ")",
                 17, Font.BOLD, UiTheme.TEXT_PRIMARY));
@@ -497,9 +474,7 @@ public final class DoiTraDialog {
         pnlThongTin.add(UiTheme.taoNhan("Người duyệt: " + (p.getTenNguoiDuyet().isEmpty() ? "Chưa duyệt" : p.getTenNguoiDuyet()),
                 13, Font.PLAIN, UiTheme.TEXT_PRIMARY));
         pnlThongTin.add(UiTheme.taoNhan("Liên hệ: " + p.getTenLienHe() + " - " + p.getSdtLienHe(), 13, Font.PLAIN, UiTheme.TEXT_PRIMARY));
-        pnlThongTin.add(UiTheme.taoNhan(
-                "Hướng xử lý: " + dinhDangHuongXuLy(p.getHuongXuLy())
-                + " | Tình trạng: " + dinhDangTinhTrangSP(p.getTinhTrangSP()),
+        pnlThongTin.add(UiTheme.taoNhan("Hướng xử lý: " + tenHuong + " | Tình trạng: " + tenTinhTrang,
                 13, Font.BOLD, UiTheme.BRAND_EMERALD_DARK));
         pnlThongTin.add(Box.createVerticalStrut(8));
         pnlThongTin.add(UiTheme.taoNhan("Lý do: " + p.getLyDo(), 13, Font.PLAIN, UiTheme.TEXT_MUTED));
