@@ -5,10 +5,10 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Đối tượng Giỏ hàng dùng chung giữa 3 màn hình Bán hàng (Chọn SP -> Khách & KM -> Thanh toán).
- * Chỉ lưu trạng thái phiên bán hàng hiện tại, không chứa code Swing hay SQL.
+ * Đối tượng truyền trạng thái Giỏ hàng giữa 3 màn hình Bán hàng (Chọn SP → Khách & KM → Thanh toán).
+ * Chỉ lưu dữ liệu phiên bán hàng hiện tại, không chứa code Swing hay SQL.
  */
-public class GioHang {
+public class GioHangDTO {
     private final Map<String, Integer> soLuongMap = new LinkedHashMap<>();
     private final Map<String, String> serialMap = new LinkedHashMap<>();
     private KhachHang khachHang;

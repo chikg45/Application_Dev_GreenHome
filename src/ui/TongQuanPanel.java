@@ -1,7 +1,7 @@
 package ui;
 
 import bus.ThongKeBUS;
-import dto.TongQuanDTO;
+import dto.ThongKeDTO;
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -222,7 +222,7 @@ public class TongQuanPanel extends JPanel {
 
         Thread luongTai = new Thread(() -> {
             try {
-                TongQuanDTO dto = thongKeBUS.taiTongQuan(maNV, laQuanLy);
+                ThongKeDTO.TongQuan dto = thongKeBUS.taiTongQuan(maNV, laQuanLy);
                 SwingUtilities.invokeLater(() -> {
                     capNhatGiaoDienTongQuan(dto);
                     dangTaiDuLieu = false;
@@ -238,7 +238,7 @@ public class TongQuanPanel extends JPanel {
         luongTai.start();
     }
 
-    private void capNhatGiaoDienTongQuan(TongQuanDTO dto) {
+    private void capNhatGiaoDienTongQuan(ThongKeDTO.TongQuan dto) {
         lblKpiDoanhThu.setText(UiTheme.dinhDangTien(dto.getTienBan7Ngay()));
         lblKpiTienHoan.setText(UiTheme.dinhDangTien(dto.getTienHoan7Ngay()));
         lblKpiThuan.setText(UiTheme.dinhDangTien(dto.getDoanhThuThuan7Ngay()));

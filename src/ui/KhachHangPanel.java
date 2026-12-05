@@ -345,7 +345,7 @@ public class KhachHangPanel extends JPanel implements HoTroPhimTat {
                 UiTheme.hienThiThongBao(dlg, "Chọn một hóa đơn để xem chi tiết.");
                 return;
             }
-            HoaDonDialog.moChiTiet(dlg, String.valueOf(mdlLichSu.getValueAt(r, 0)));
+            HoaDonPanel.moChiTiet(dlg, String.valueOf(mdlLichSu.getValueAt(r, 0)));
         });
         btnDong.addActionListener(e -> dlg.dispose());
         pnlNut.add(btnXemHD);

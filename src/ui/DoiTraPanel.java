@@ -1,7 +1,7 @@
 package ui;
 
 import bus.DoiTraBUS;
-import dto.PhieuDoiTraDTO;
+import dto.DoiTraDTO;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
@@ -43,8 +43,8 @@ public class DoiTraPanel extends JPanel implements HoTroPhimTat {
 
     private final boolean laQuanLy;
     private final DoiTraBUS doiTraBUS;
-    private final List<PhieuDoiTraDTO> dsTatCaPhieu = new ArrayList<>();
-    private final List<PhieuDoiTraDTO> dsPhieuHienThi = new ArrayList<>();
+    private final List<DoiTraDTO.Phieu> dsTatCaPhieu = new ArrayList<>();
+    private final List<DoiTraDTO.Phieu> dsPhieuHienThi = new ArrayList<>();
 
     private final JTextField txtTimKiem = new JTextField();
     private final JComboBox<String> cmbTinhTrangSP = new JComboBox<>(
@@ -290,7 +290,7 @@ public class DoiTraPanel extends JPanel implements HoTroPhimTat {
         int cho = 0;
         int duyet = 0;
         int tuChoi = 0;
-        for (PhieuDoiTraDTO p : dsTatCaPhieu) {
+        for (DoiTraDTO.Phieu p : dsTatCaPhieu) {
             if ("CHO_DUYET".equals(p.getTrangThai())) cho++;
             else if ("DA_DUYET".equals(p.getTrangThai())) duyet++;
             else tuChoi++;
@@ -308,7 +308,7 @@ public class DoiTraPanel extends JPanel implements HoTroPhimTat {
         mdlBang.setRowCount(0);
         dsPhieuHienThi.clear();
 
-        for (PhieuDoiTraDTO p : dsTatCaPhieu) {
+        for (DoiTraDTO.Phieu p : dsTatCaPhieu) {
             String tenTrangThai = tenTrangThai(p.getTrangThai());
             String tenTinhTrang = tenTinhTrangSP(p.getTinhTrangSP());
             String tenHuong = tenHuongXuLy(p.getHuongXuLy());
@@ -379,7 +379,7 @@ public class DoiTraPanel extends JPanel implements HoTroPhimTat {
             UiTheme.hienThiThongBao(this, "Vui lòng chọn một phiếu đổi/trả trên bảng.");
             return;
         }
-        PhieuDoiTraDTO p = dsPhieuHienThi.get(modelRow);
+        DoiTraDTO.Phieu p = dsPhieuHienThi.get(modelRow);
         DoiTraDialog.moChiTietPhieu(this, doiTraBUS, p, laQuanLy, tenTrangThai(p.getTrangThai()), this::lamMoiTuCSDL);
     }
 
@@ -394,7 +394,7 @@ public class DoiTraPanel extends JPanel implements HoTroPhimTat {
             UiTheme.hienThiThongBao(this, "Vui lòng chọn một phiếu đổi/trả trên bảng để in.");
             return;
         }
-        PhieuDoiTraDTO p = dsPhieuHienThi.get(modelRow);
+        DoiTraDTO.Phieu p = dsPhieuHienThi.get(modelRow);
         try {
             JasperPrint banIn = InBaoCaoJasper.taoBanInPhieuDoiTra(p, tenTrangThai(p.getTrangThai()));
             InBaoCaoJasper.xemTruocVaIn(this, "Phiếu đổi/trả " + p.getMaPhieu(), banIn);

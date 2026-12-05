@@ -3,7 +3,6 @@ package bus;
 import dao.BanHangDAO;
 import dao.KhachHangDAO;
 import dto.BaoGiaDTO;
-import dto.DongBaoGiaDTO;
 import entity.ChiTietDonHang;
 import entity.ChiTietHoaDon;
 import entity.DonHang;
@@ -265,7 +264,7 @@ public class BanHangBUS {
         BigDecimal tongTienHangTruocGiam = kiemTraGioHangVaTinhTongGoc(spMap, gioHang);
 
         TrangThaiMaKM trangThaiMa = new TrangThaiMaKM(code.isEmpty());
-        List<DongBaoGiaDTO> danhSachDong = new ArrayList<>();
+        List<BaoGiaDTO.DongBaoGia> danhSachDong = new ArrayList<>();
         BigDecimal tongTienHang = tien(0);
         BigDecimal tongGiamKM = tien(0);
 
@@ -277,7 +276,7 @@ public class BanHangBUS {
                     tongTienHangTruocGiam, thoiDiem, trangThaiMa);
 
             BigDecimal giamDong = kmTotNhat.giamMoiSP.multiply(BigDecimal.valueOf(soLuong));
-            DongBaoGiaDTO dong = new DongBaoGiaDTO(maSP, sp.getTenSP(), soLuong, gia,
+            BaoGiaDTO.DongBaoGia dong = new BaoGiaDTO.DongBaoGia(maSP, sp.getTenSP(), soLuong, gia,
                     giamDong, tien(0), kmTotNhat.maKM);
             danhSachDong.add(dong);
             tongTienHang = tongTienHang.add(dong.getTongTienHang());
@@ -294,7 +293,7 @@ public class BanHangBUS {
         int diemSuDung = dungDiem
                 ? Math.min(kh.getDiemTichLuy(), tienSauKM.divideToIntegralValue(BigDecimal.valueOf(1000)).intValue())
                 : 0;
-        List<DongBaoGiaDTO> danhSachDaPhanBo = phanBoGiamDiemTheoDong(danhSachDong, tienSauKM, diemSuDung);
+        List<BaoGiaDTO.DongBaoGia> danhSachDaPhanBo = phanBoGiamDiemTheoDong(danhSachDong, tienSauKM, diemSuDung);
 
         BigDecimal tienCanTra = tienSauKM.subtract(BigDecimal.valueOf(diemSuDung).multiply(BigDecimal.valueOf(1000)));
         int diemDuocCong = (kh == null) ? 0 : kh.tinhDiemCongThem(tienCanTra.doubleValue());
@@ -381,17 +380,17 @@ public class BanHangBUS {
         return null;
     }
 
-    private static List<DongBaoGiaDTO> phanBoGiamDiemTheoDong(List<DongBaoGiaDTO> danhSachDong,
+    private static List<BaoGiaDTO.DongBaoGia> phanBoGiamDiemTheoDong(List<BaoGiaDTO.DongBaoGia> danhSachDong,
                                                               BigDecimal tienSauKM, int diemSuDung) {
         BigDecimal tienGiamConLai = BigDecimal.valueOf(diemSuDung).multiply(BigDecimal.valueOf(1000)).setScale(2);
         BigDecimal tongTrongSoConLai = tienSauKM;
-        List<DongBaoGiaDTO> ketQua = new ArrayList<>();
-        for (DongBaoGiaDTO d : danhSachDong) {
+        List<BaoGiaDTO.DongBaoGia> ketQua = new ArrayList<>();
+        for (BaoGiaDTO.DongBaoGia d : danhSachDong) {
             BigDecimal trongSo = d.getTienThucTra();
             BigDecimal giamDiemDong = (tongTrongSoConLai.signum() == 0)
                     ? tien(0)
                     : tienGiamConLai.multiply(trongSo).divide(tongTrongSoConLai, 2, RoundingMode.DOWN);
-            ketQua.add(new DongBaoGiaDTO(
+            ketQua.add(new BaoGiaDTO.DongBaoGia(
                     d.getMaSP(), d.getTenSP(), d.getSoLuong(), d.getDonGia(),
                     d.getGiamKhuyenMai(), giamDiemDong, d.getMaKM()));
             tienGiamConLai = tienGiamConLai.subtract(giamDiemDong);
@@ -522,7 +521,7 @@ public class BanHangBUS {
         }
 
         Map<String, SanPham> spMap = lapBanDoSanPham(dsSP);
-        for (DongBaoGiaDTO dong : baoGiaThucTe.getDanhSachDong()) {
+        for (BaoGiaDTO.DongBaoGia dong : baoGiaThucTe.getDanhSachDong()) {
             SanPham sp = spMap.get(dong.getMaSP());
             KhuyenMai kmApDung = timKhuyenMaiTrongSanPham(sp, dong.getMaKM());
             String serial = serials == null ? "" : serials.getOrDefault(dong.getMaSP(), "").trim();
@@ -575,13 +574,13 @@ public class BanHangBUS {
             throw new IllegalStateException(thongBao);
         }
 
-        Map<String, DongBaoGiaDTO> mapDong = new HashMap<>();
-        for (DongBaoGiaDTO d : baoGia.getDanhSachDong()) {
+        Map<String, BaoGiaDTO.DongBaoGia> mapDong = new HashMap<>();
+        for (BaoGiaDTO.DongBaoGia d : baoGia.getDanhSachDong()) {
             mapDong.put(d.getMaSP(), d);
         }
 
         for (ChiTietHoaDon ct : hoaDonDaLuu.getDanhSachChiTietHoaDon()) {
-            DongBaoGiaDTO d = mapDong.remove(ct.getSanPham().getMaSP());
+            BaoGiaDTO.DongBaoGia d = mapDong.remove(ct.getSanPham().getMaSP());
             if (d == null
                     || d.getSoLuong() != ct.getSoLuong()
                     || d.getDonGia().compareTo(BigDecimal.valueOf(ct.getDonGia()).setScale(2, RoundingMode.HALF_UP)) != 0

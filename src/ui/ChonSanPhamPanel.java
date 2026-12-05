@@ -2,8 +2,7 @@ package ui;
 
 import bus.BanHangBUS;
 import dto.BaoGiaDTO;
-import dto.DongBaoGiaDTO;
-import dto.GioHang;
+import dto.GioHangDTO;
 import entity.SanPham;
 import enums.DanhMucSP;
 import enums.TinhTrangSP;
@@ -44,9 +43,9 @@ import ui.theme.UiTheme;
 /**
  * Màn hình 1 của quy trình Bán hàng: Quét mã vạch, chọn sản phẩm và nhập SL trực tiếp trên giỏ hàng.
  */
-public class PnlChonSanPham extends JPanel {
+public class ChonSanPhamPanel extends JPanel {
 
-    private final GioHang gioHang;
+    private final GioHangDTO gioHang;
     private final List<SanPham> dsTatCaSanPham;
     private final Runnable khiTiepTuc;
     private final List<SanPham> dsSanPhamHienThi = new ArrayList<>();
@@ -73,7 +72,7 @@ public class PnlChonSanPham extends JPanel {
 
     private boolean dangCapNhatBang;
 
-    public PnlChonSanPham(GioHang gioHang, List<SanPham> dsTatCaSanPham, Runnable khiTiepTuc) {
+    public ChonSanPhamPanel(GioHangDTO gioHang, List<SanPham> dsTatCaSanPham, Runnable khiTiepTuc) {
         this.gioHang = gioHang;
         this.dsTatCaSanPham = dsTatCaSanPham;
         this.khiTiepTuc = khiTiepTuc;
@@ -511,7 +510,7 @@ public class PnlChonSanPham extends JPanel {
             }
             BaoGiaDTO bg = BanHangBUS.tinhGia(dsTatCaSanPham, gioHang.getSoLuongMap(),
                     gioHang.getKhachHang(), "", false, LocalDateTime.now());
-            for (DongBaoGiaDTO d : bg.getDanhSachDong()) {
+            for (BaoGiaDTO.DongBaoGia d : bg.getDanhSachDong()) {
                 BigDecimal tongGiam = d.getGiamKhuyenMai().add(d.getGiamDiem());
                 mdlGioHang.addRow(new Object[]{
                     d.getMaSP(), d.getTenSP(), d.getSoLuong(), gioHang.laySerial(d.getMaSP()),

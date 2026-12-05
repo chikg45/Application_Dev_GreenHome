@@ -1,7 +1,7 @@
 package ui;
 
 import bus.BanHangBUS;
-import dto.GioHang;
+import dto.GioHangDTO;
 import entity.KhachHang;
 import entity.SanPham;
 import java.awt.BorderLayout;
@@ -22,14 +22,14 @@ import util.HoTroPhimTat;
  * Khung chứa 3 màn hình Bán hàng tại quầy bằng CardLayout (UC001 - Studio Light Mode):
  * Bước 1: Chọn sản phẩm -> Bước 2: Khách hàng & Khuyến mãi -> Bước 3: Thanh toán.
  */
-public class PnlBanHang extends JPanel implements HoTroPhimTat {
+public class BanHangPanel extends JPanel implements HoTroPhimTat {
 
     private static final String CARD_CHON_SP = "BUOC_1";
     private static final String CARD_KHACH_KM = "BUOC_2";
     private static final String CARD_THANH_TOAN = "BUOC_3";
 
     private final BanHangBUS banHangBUS = new BanHangBUS();
-    private final GioHang gioHang = new GioHang();
+    private final GioHangDTO gioHang = new GioHangDTO();
     private final List<SanPham> dsTatCaSanPham = new ArrayList<>();
     private final List<KhachHang> dsTatCaKhachHang = new ArrayList<>();
 
@@ -39,20 +39,20 @@ public class PnlBanHang extends JPanel implements HoTroPhimTat {
     private final JLabel lblBuoc2 = UiTheme.taoNhan("2. Khách hàng & Khuyến mãi", 13, Font.PLAIN, UiTheme.TEXT_MUTED);
     private final JLabel lblBuoc3 = UiTheme.taoNhan("3. Thanh toán", 13, Font.PLAIN, UiTheme.TEXT_MUTED);
 
-    private final PnlChonSanPham pnlChonSanPham;
-    private final PnlKhachHangKhuyenMai pnlKhachHangKhuyenMai;
-    private final PnlThanhToan pnlThanhToan;
+    private final ChonSanPhamPanel pnlChonSanPham;
+    private final KhachHangKhuyenMaiPanel pnlKhachHangKhuyenMai;
+    private final ThanhToanPanel pnlThanhToan;
     private String buocHienTai = CARD_CHON_SP;
 
-    public PnlBanHang() {
+    public BanHangPanel() {
         setLayout(new BorderLayout(0, 12));
         setBackground(UiTheme.BG_APP);
         setBorder(new EmptyBorder(18, 22, 18, 22));
 
-        pnlChonSanPham = new PnlChonSanPham(gioHang, dsTatCaSanPham, this::moBuoc2);
-        pnlKhachHangKhuyenMai = new PnlKhachHangKhuyenMai(
+        pnlChonSanPham = new ChonSanPhamPanel(gioHang, dsTatCaSanPham, this::moBuoc2);
+        pnlKhachHangKhuyenMai = new KhachHangKhuyenMaiPanel(
                 banHangBUS, gioHang, dsTatCaSanPham, dsTatCaKhachHang, this::moBuoc1, this::moBuoc3);
-        pnlThanhToan = new PnlThanhToan(banHangBUS, gioHang, this::moBuoc2, this::xuLyThanhToanXong);
+        pnlThanhToan = new ThanhToanPanel(banHangBUS, gioHang, this::moBuoc2, this::xuLyThanhToanXong);
 
         taoGiaoDien();
         lamMoiDuLieu();
@@ -211,7 +211,7 @@ public class PnlBanHang extends JPanel implements HoTroPhimTat {
     }
 
     private void xuLyThanhToanXong(String maHD) {
-        HoaDonDialog.moChiTiet(this, maHD);
+        HoaDonPanel.moChiTiet(this, maHD);
         lamMoiToanBoDon();
     }
 

@@ -1,9 +1,7 @@
 package ui;
 
 import bus.ThongKeBUS;
-import dto.BaoCaoThongKeDTO;
-import dto.DuLieuThongKeDTO;
-import dto.KpiDTO;
+import dto.ThongKeDTO;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
@@ -45,7 +43,7 @@ public class ThongKePanel extends JPanel implements HoTroPhimTat {
     private static final String[] DANH_SACH_TAB = {"Doanh thu", "Sản phẩm", "Khách hàng", "Đổi / trả"};
 
     private final ThongKeBUS thongKeBUS;
-    private DuLieuThongKeDTO duLieu = new DuLieuThongKeDTO(List.of(), List.of());
+    private ThongKeDTO.DuLieu duLieu = new ThongKeDTO.DuLieu(List.of(), List.of());
     private String tabHienTai = "Doanh thu";
 
     private final JComboBox<String> cmbKhoangNhanh = new JComboBox<>(
@@ -229,16 +227,16 @@ public class ThongKePanel extends JPanel implements HoTroPhimTat {
 
     private void capNhatHienThi() {
         String nhom = String.valueOf(cmbNhom.getSelectedItem());
-        BaoCaoThongKeDTO baoCao = thongKeBUS.tongHop(duLieu, tabHienTai, nhom);
+        ThongKeDTO.BaoCao baoCao = thongKeBUS.tongHop(duLieu, tabHienTai, nhom);
 
         lblTieuDeBieuDo.setText(baoCao.getTieuDe());
         lblGhiChu.setText(baoCao.getGhiChu());
 
         pnlKpi.removeAll();
         Color[] mauKpi = layMauKpiTheoTab();
-        List<KpiDTO> kpis = baoCao.getDanhSachKpi();
+        List<ThongKeDTO.Kpi> kpis = baoCao.getDanhSachKpi();
         for (int i = 0; i < kpis.size(); i++) {
-            KpiDTO kpi = kpis.get(i);
+            ThongKeDTO.Kpi kpi = kpis.get(i);
             JLabel lblVal = UiTheme.taoNhan(kpi.getGiaTri(), 20, Font.BOLD, mauKpi[i % mauKpi.length]);
             pnlKpi.add(UiTheme.taoTheKpi(kpi.getTen(), lblVal, kpi.getMoTa(), mauKpi[i % mauKpi.length]));
         }

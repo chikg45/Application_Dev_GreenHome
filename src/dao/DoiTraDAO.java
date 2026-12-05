@@ -1,10 +1,7 @@
 package dao;
 
 import connectDB.ConnectDB;
-import dto.DongDoiTraDTO;
-import dto.DongHoaDonDoiTraDTO;
-import dto.HoaDonDoiTraDTO;
-import dto.PhieuDoiTraDTO;
+import dto.DoiTraDTO;
 import entity.ChiTietHoaDon;
 import entity.ChiTietPhieuDoiTra;
 import entity.HoaDon;
@@ -39,8 +36,8 @@ import java.util.Objects;
 public class DoiTraDAO {
 
     /** Lấy danh sách hóa đơn gốc phục vụ tra cứu khi tiếp nhận đổi/trả. */
-    public List<HoaDonDoiTraDTO> layDanhSachHoaDon() {
-        Map<String, HoaDonDoiTraDTO> mapHD = new LinkedHashMap<>();
+    public List<DoiTraDTO.HoaDonGoc> layDanhSachHoaDon() {
+        Map<String, DoiTraDTO.HoaDonGoc> mapHD = new LinkedHashMap<>();
         String sql = "SELECT h.maHD, h.ngayLap, COALESCE(h.diemSuDung, 0) AS diemSuDung, k.tenKH, k.sdtKH, "
                 + "ct.idChiTietHD, ct.maSP, s.tenSP, ct.soLuong, ct.donGia, ct.soTienGiam, ct.serialIMEI, "
                 + "COALESCE((SELECT SUM(dt.soLuong) FROM dbo.ChiTietPhieuDoiTra dt "
@@ -59,9 +56,9 @@ public class DoiTraDAO {
                  ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     String maHD = rs.getString("maHD");
-                    HoaDonDoiTraDTO hd = mapHD.get(maHD);
+                    DoiTraDTO.HoaDonGoc hd = mapHD.get(maHD);
                     if (hd == null) {
-                        hd = new HoaDonDoiTraDTO(
+                        hd = new DoiTraDTO.HoaDonGoc(
                                 maHD,
                                 rs.getString("tenKH"),
                                 rs.getString("sdtKH"),
@@ -77,7 +74,7 @@ public class DoiTraDAO {
                     BigDecimal giaThucTra = donGiaGoc.subtract(
                             giam.divide(BigDecimal.valueOf(soLuong), 2, RoundingMode.HALF_UP));
 
-                    hd.getDanhSachDong().add(new DongHoaDonDoiTraDTO(
+                    hd.getDanhSachDong().add(new DoiTraDTO.DongHoaDon(
                             rs.getInt("idChiTietHD"),
                             rs.getString("maSP"),
                             rs.getString("tenSP"),
@@ -95,7 +92,7 @@ public class DoiTraDAO {
     }
 
     /** Lấy danh sách toàn bộ phiếu đổi/trả. */
-    public List<PhieuDoiTraDTO> layDanhSachPhieu() {
+    public List<DoiTraDTO.Phieu> layDanhSachPhieu() {
         Map<String, PhieuTam> mapPhieu = new LinkedHashMap<>();
         String sql = "SELECT p.maPhieuDoiTra, p.maHD, p.maNV, p.ngayLap, p.trangThaiDuyet, "
                 + "p.tenLienHe, p.sdtLienHe, p.hienTrang, p.phuKien, p.maNVDuyet, "
@@ -161,7 +158,7 @@ public class DoiTraDAO {
             return;
         }
         int sl = rs.getInt("soLuong");
-        tam.chiTiet.add(new DongDoiTraDTO(idChiTiet, sl));
+        tam.chiTiet.add(new DoiTraDTO.DongYeuCau(idChiTiet, sl));
         if (tam.lyDo == null) {
             tam.lyDo = Objects.toString(rs.getString("lyDo"), "");
         }
@@ -190,8 +187,8 @@ public class DoiTraDAO {
         }
     }
 
-    private List<PhieuDoiTraDTO> chuyenSangDanhSachDTO(Map<String, PhieuTam> mapPhieu) {
-        List<PhieuDoiTraDTO> ketQua = new ArrayList<>();
+    private List<DoiTraDTO.Phieu> chuyenSangDanhSachDTO(Map<String, PhieuTam> mapPhieu) {
+        List<DoiTraDTO.Phieu> ketQua = new ArrayList<>();
         for (PhieuTam t : mapPhieu.values()) {
             BigDecimal tongHoan = t.tongTienHoan.setScale(2, RoundingMode.HALF_UP);
             int diemHoanLai = 0;
@@ -205,7 +202,7 @@ public class DoiTraDAO {
                                 .min(BigDecimal.valueOf(t.diemSuDungHD))
                                 .intValue();
             }
-            ketQua.add(new PhieuDoiTraDTO(
+            ketQua.add(new DoiTraDTO.Phieu(
                     t.maPhieu, t.maHD, t.maNV, t.tenNguoiLap, t.tenNguoiDuyet,
                     t.tenLienHe, t.sdtLienHe, Objects.toString(t.lyDo, ""),
                     t.hienTrang, t.phuKien,
@@ -627,6 +624,6 @@ public class DoiTraDAO {
         BigDecimal giaTriHoanGoc = BigDecimal.ZERO;
         BigDecimal tongTienHoan = BigDecimal.ZERO;
         StringBuilder tomTatSanPham = new StringBuilder();
-        List<DongDoiTraDTO> chiTiet = new ArrayList<>();
+        List<DoiTraDTO.DongYeuCau> chiTiet = new ArrayList<>();
     }
 }

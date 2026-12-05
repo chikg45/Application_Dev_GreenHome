@@ -2,7 +2,7 @@ package ui;
 
 import bus.BanHangBUS;
 import dto.BaoGiaDTO;
-import dto.GioHang;
+import dto.GioHangDTO;
 import entity.KhachHang;
 import entity.SanPham;
 import java.awt.BorderLayout;
@@ -29,10 +29,10 @@ import ui.theme.UiTheme;
 /**
  * Màn hình 2 của quy trình Bán hàng: Tìm khách (để trống mặc định Khách vãng lai), áp mã khuyến mãi và dùng điểm.
  */
-public class PnlKhachHangKhuyenMai extends JPanel {
+public class KhachHangKhuyenMaiPanel extends JPanel {
 
     private final BanHangBUS banHangBUS;
-    private final GioHang gioHang;
+    private final GioHangDTO gioHang;
     private final List<SanPham> dsTatCaSanPham;
     private final List<KhachHang> dsTatCaKhachHang;
     private final Runnable khiQuayLai;
@@ -52,7 +52,7 @@ public class PnlKhachHangKhuyenMai extends JPanel {
 
     private boolean dangCapNhatO;
 
-    public PnlKhachHangKhuyenMai(BanHangBUS banHangBUS, GioHang gioHang,
+    public KhachHangKhuyenMaiPanel(BanHangBUS banHangBUS, GioHangDTO gioHang,
                                  List<SanPham> dsTatCaSanPham, List<KhachHang> dsTatCaKhachHang,
                                  Runnable khiQuayLai, Runnable khiTiepTuc) {
         this.banHangBUS = banHangBUS;
@@ -222,7 +222,7 @@ public class PnlKhachHangKhuyenMai extends JPanel {
         return pnlDong;
     }
 
-    /** Nạp trạng thái hiện tại của GioHang mỗi khi chuyển sang Màn hình 2. */
+    /** Nạp trạng thái hiện tại của GioHangDTO mỗi khi chuyển sang Màn hình 2. */
     public void taiLaiHienThi() {
         KhachHang kh = gioHang.getKhachHang();
         if (kh == null) {

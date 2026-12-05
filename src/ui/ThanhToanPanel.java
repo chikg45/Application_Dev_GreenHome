@@ -2,7 +2,7 @@ package ui;
 
 import bus.BanHangBUS;
 import dto.BaoGiaDTO;
-import dto.GioHang;
+import dto.GioHangDTO;
 import entity.KhachHang;
 import enums.PhuongThucThanhToan;
 import java.awt.BorderLayout;
@@ -51,10 +51,10 @@ import util.PhienDangNhap;
 /**
  * Màn hình 3 của quy trình Bán hàng: Chọn hình thức thanh toán, nhập tiền thực tế và xuất hóa đơn.
  */
-public class PnlThanhToan extends JPanel {
+public class ThanhToanPanel extends JPanel {
 
     private final BanHangBUS banHangBUS;
-    private final GioHang gioHang;
+    private final GioHangDTO gioHang;
     private final Runnable khiQuayLai;
     private final java.util.function.Consumer<String> khiThanhToanXong;
 
@@ -86,7 +86,7 @@ public class PnlThanhToan extends JPanel {
 
     private final JButton btnXacNhan = UiTheme.taoNutXanhLa("Xác nhận thanh toán");
 
-    public PnlThanhToan(BanHangBUS banHangBUS, GioHang gioHang,
+    public ThanhToanPanel(BanHangBUS banHangBUS, GioHangDTO gioHang,
                         Runnable khiQuayLai, java.util.function.Consumer<String> khiThanhToanXong) {
         this.banHangBUS = banHangBUS;
         this.gioHang = gioHang;

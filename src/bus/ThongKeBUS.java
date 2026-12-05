@@ -2,12 +2,7 @@ package bus;
 
 import dao.NhanVienDAO;
 import dao.ThongKeDAO;
-import dto.BaoCaoThongKeDTO;
-import dto.DongBanThongKeDTO;
-import dto.DuLieuThongKeDTO;
-import dto.KpiDTO;
-import dto.PhieuTraThongKeDTO;
-import dto.TongQuanDTO;
+import dto.ThongKeDTO;
 import entity.KhachHang;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -15,7 +10,6 @@ import java.text.NumberFormat;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -36,7 +30,7 @@ public class ThongKeBUS {
     private final NhanVienDAO nhanVienDAO = new NhanVienDAO();
 
     /** Tải dữ liệu thống kê từ CSDL trong khoảng thời gian (chỉ Quản lý). */
-    public DuLieuThongKeDTO taiDuLieu(String maNV, LocalDate tuNgay, LocalDate denNgay) {
+    public ThongKeDTO.DuLieu taiDuLieu(String maNV, LocalDate tuNgay, LocalDate denNgay) {
         if (tuNgay == null || denNgay == null || tuNgay.isAfter(denNgay)) {
             throw new IllegalArgumentException("Khoảng thời gian không hợp lệ (Từ ngày phải <= Đến ngày).");
         }
@@ -47,7 +41,7 @@ public class ThongKeBUS {
     }
 
     /** Tải số liệu thực 7 ngày gần nhất cho màn hình Tổng quan (Dashboard). */
-    public TongQuanDTO taiTongQuan(String maNV, boolean laQuanLy) {
+    public ThongKeDTO.TongQuan taiTongQuan(String maNV, boolean laQuanLy) {
         return thongKeDAO.taiTongQuan(maNV, laQuanLy);
     }
 
@@ -59,7 +53,7 @@ public class ThongKeBUS {
     }
 
     /** Tổng hợp số liệu báo cáo theo tab (Doanh thu / Sản phẩm / Khách hàng / Đổi trả). */
-    public BaoCaoThongKeDTO tongHop(DuLieuThongKeDTO duLieu, String tab, String nhomThoiGian) {
+    public ThongKeDTO.BaoCao tongHop(ThongKeDTO.DuLieu duLieu, String tab, String nhomThoiGian) {
         Map<String, NhomTongHop> theoHoaDon = new LinkedHashMap<>();
         Map<String, NhomTongHop> theoSanPham = new LinkedHashMap<>();
         Map<String, NhomTongHop> theoKhachHang = new LinkedHashMap<>();
@@ -68,7 +62,7 @@ public class ThongKeBUS {
         BigDecimal tongHoanDuyet = BigDecimal.ZERO;
         long tongSoLuong = 0;
 
-        for (DongBanThongKeDTO d : duLieu.getDanhSachBan()) {
+        for (ThongKeDTO.DongBan d : duLieu.getDanhSachBan()) {
             tongDoanhThu = tongDoanhThu.add(d.getTien());
             tongSoLuong += d.getSoLuong();
 
@@ -82,7 +76,7 @@ public class ThongKeBUS {
             nhomKH.congThem(d);
         }
 
-        for (PhieuTraThongKeDTO p : duLieu.getDanhSachTra()) {
+        for (ThongKeDTO.PhieuTra p : duLieu.getDanhSachTra()) {
             if ("DA_DUYET".equals(p.getTrangThai())) {
                 tongHoanDuyet = tongHoanDuyet.add(p.getTienHoan());
             }
@@ -100,16 +94,16 @@ public class ThongKeBUS {
         return taoBaoCaoDoiTra(duLieu.getDanhSachTra(), tongHoanDuyet);
     }
 
-    private BaoCaoThongKeDTO taoBaoCaoDoanhThu(Map<String, NhomTongHop> theoHoaDon,
+    private ThongKeDTO.BaoCao taoBaoCaoDoanhThu(Map<String, NhomTongHop> theoHoaDon,
                                                BigDecimal tongDoanhThu,
                                                BigDecimal tongHoanDuyet,
                                                long tongSoLuong,
                                                String nhomThoiGian) {
-        List<KpiDTO> kpis = new ArrayList<>();
-        kpis.add(new KpiDTO("Tổng bán hàng", dinhDangTien(tongDoanhThu), theoHoaDon.size() + " hóa đơn đã thanh toán"));
-        kpis.add(new KpiDTO("Hoàn tiền đã duyệt", dinhDangTien(tongHoanDuyet), "Phiếu đã duyệt, hoàn tiền"));
-        kpis.add(new KpiDTO("Doanh thu thuần", dinhDangTien(tongDoanhThu.subtract(tongHoanDuyet)), "Doanh thu - Tiền hoàn"));
-        kpis.add(new KpiDTO("Sản phẩm đã bán", String.valueOf(tongSoLuong), "Tổng số lượng bán ra"));
+        List<ThongKeDTO.Kpi> kpis = new ArrayList<>();
+        kpis.add(new ThongKeDTO.Kpi("Tổng bán hàng", dinhDangTien(tongDoanhThu), theoHoaDon.size() + " hóa đơn đã thanh toán"));
+        kpis.add(new ThongKeDTO.Kpi("Hoàn tiền đã duyệt", dinhDangTien(tongHoanDuyet), "Phiếu đã duyệt, hoàn tiền"));
+        kpis.add(new ThongKeDTO.Kpi("Doanh thu thuần", dinhDangTien(tongDoanhThu.subtract(tongHoanDuyet)), "Doanh thu - Tiền hoàn"));
+        kpis.add(new ThongKeDTO.Kpi("Sản phẩm đã bán", String.valueOf(tongSoLuong), "Tổng số lượng bán ra"));
 
         String[] cot = {"Ngày", "Mã hóa đơn", "Khách hàng", "Số lượng", "Tiền bán"};
         List<String[]> danhSachDong = new ArrayList<>();
@@ -147,25 +141,22 @@ public class ThongKeBUS {
             bieuDo.put(nhan, entry.getValue().longValue());
         }
 
-        return new BaoCaoThongKeDTO(kpis, "Doanh thu bán hàng theo thời gian", cot, danhSachDong,
+        return new ThongKeDTO.BaoCao(kpis, "Doanh thu bán hàng theo thời gian", cot, danhSachDong,
                 bieuDo, true, "Số liệu tổng hợp từ hóa đơn và phiếu đổi/trả đã duyệt trong SQL Server.");
     }
 
-    private BaoCaoThongKeDTO taoBaoCaoSanPham(Map<String, NhomTongHop> theoSanPham,
+    private ThongKeDTO.BaoCao taoBaoCaoSanPham(Map<String, NhomTongHop> theoSanPham,
                                               int soHoaDon, BigDecimal tongDoanhThu, long tongSoLuong) {
-        List<KpiDTO> kpis = new ArrayList<>();
-        kpis.add(new KpiDTO("Mẫu hàng đã bán", String.valueOf(theoSanPham.size()), "Phân biệt theo mã sản phẩm"));
-        kpis.add(new KpiDTO("Số lượng bán", String.valueOf(tongSoLuong), "Tổng số đơn vị"));
-        kpis.add(new KpiDTO("Doanh thu sản phẩm", dinhDangTien(tongDoanhThu), "Sau khuyến mãi và điểm"));
-        kpis.add(new KpiDTO("Số hóa đơn", String.valueOf(soHoaDon), "Hóa đơn đã thanh toán"));
+        List<ThongKeDTO.Kpi> kpis = new ArrayList<>();
+        kpis.add(new ThongKeDTO.Kpi("Mẫu hàng đã bán", String.valueOf(theoSanPham.size()), "Phân biệt theo mã sản phẩm"));
+        kpis.add(new ThongKeDTO.Kpi("Số lượng bán", String.valueOf(tongSoLuong), "Tổng số đơn vị"));
+        kpis.add(new ThongKeDTO.Kpi("Doanh thu sản phẩm", dinhDangTien(tongDoanhThu), "Sau khuyến mãi và điểm"));
+        kpis.add(new ThongKeDTO.Kpi("Số hóa đơn", String.valueOf(soHoaDon), "Hóa đơn đã thanh toán"));
 
         List<NhomTongHop> sapXep = new ArrayList<>(theoSanPham.values());
-        sapXep.sort(new Comparator<NhomTongHop>() {
-            @Override
-            public int compare(NhomTongHop a, NhomTongHop b) {
-                int cmp = Long.compare(b.soLuong, a.soLuong);
-                return cmp != 0 ? cmp : a.ma.compareTo(b.ma);
-            }
+        sapXep.sort((a, b) -> {
+            int cmp = Long.compare(b.soLuong, a.soLuong);
+            return cmp != 0 ? cmp : a.ma.compareTo(b.ma);
         });
 
         String[] cot = {"Mã SP", "Sản phẩm", "Số lượng", "Doanh thu", "Số hóa đơn"};
@@ -180,11 +171,11 @@ public class ThongKeBUS {
             }
         }
 
-        return new BaoCaoThongKeDTO(kpis, "Top sản phẩm bán chạy theo số lượng", cot, danhSachDong,
+        return new ThongKeDTO.BaoCao(kpis, "Top sản phẩm bán chạy theo số lượng", cot, danhSachDong,
                 bieuDo, false, "Sắp xếp theo số lượng bán giảm dần.");
     }
 
-    private BaoCaoThongKeDTO taoBaoCaoKhachHang(Map<String, NhomTongHop> theoKhachHang) {
+    private ThongKeDTO.BaoCao taoBaoCaoKhachHang(Map<String, NhomTongHop> theoKhachHang) {
         List<NhomTongHop> thanhVien = new ArrayList<>();
         int soHoaDonTV = 0;
         BigDecimal tongChiTieuTV = BigDecimal.ZERO;
@@ -215,20 +206,17 @@ public class ThongKeBUS {
                 ? "Chiếm " + tyTrongVL.toPlainString() + "% tổng bán hàng"
                 : "Chưa có giao dịch";
 
-        List<KpiDTO> kpis = new ArrayList<>();
-        kpis.add(new KpiDTO("Khách thành viên", String.valueOf(thanhVien.size()),
+        List<ThongKeDTO.Kpi> kpis = new ArrayList<>();
+        kpis.add(new ThongKeDTO.Kpi("Khách thành viên", String.valueOf(thanhVien.size()),
                 soHoaDonTV + " hóa đơn thành viên"));
-        kpis.add(new KpiDTO("Doanh thu thành viên", dinhDangTien(tongChiTieuTV), moTaTyTrongTV));
-        kpis.add(new KpiDTO("Lượt khách vãng lai", String.valueOf(soHoaDonVL),
+        kpis.add(new ThongKeDTO.Kpi("Doanh thu thành viên", dinhDangTien(tongChiTieuTV), moTaTyTrongTV));
+        kpis.add(new ThongKeDTO.Kpi("Lượt khách vãng lai", String.valueOf(soHoaDonVL),
                 "Tính theo lượt hóa đơn (không gộp Top KH)"));
-        kpis.add(new KpiDTO("Doanh thu vãng lai", dinhDangTien(tongChiTieuVL), moTaTyTrongVL));
+        kpis.add(new ThongKeDTO.Kpi("Doanh thu vãng lai", dinhDangTien(tongChiTieuVL), moTaTyTrongVL));
 
-        thanhVien.sort(new Comparator<NhomTongHop>() {
-            @Override
-            public int compare(NhomTongHop a, NhomTongHop b) {
-                int cmp = b.tien.compareTo(a.tien);
-                return cmp != 0 ? cmp : a.ma.compareTo(b.ma);
-            }
+        thanhVien.sort((a, b) -> {
+            int cmp = b.tien.compareTo(a.tien);
+            return cmp != 0 ? cmp : a.ma.compareTo(b.ma);
         });
 
         String[] cot = {"Mã KH", "Khách hàng", "Số hóa đơn", "Tổng chi tiêu"};
@@ -246,7 +234,7 @@ public class ThongKeBUS {
         String ghiChu = "Tách riêng thành viên & vãng lai (" + KhachHang.MA_KHACH_VANG_LAI + "): "
                 + dinhDangTien(tongChiTieuTV) + " + " + dinhDangTien(tongChiTieuVL)
                 + " = " + dinhDangTien(tongBanHang) + " (khớp 100% Tab Doanh thu).";
-        return new BaoCaoThongKeDTO(kpis, "Top khách hàng thành viên theo tổng chi tiêu giảm dần",
+        return new ThongKeDTO.BaoCao(kpis, "Top khách hàng thành viên theo tổng chi tiêu giảm dần",
                 cot, danhSachDong, bieuDo, true, ghiChu);
     }
 
@@ -257,13 +245,13 @@ public class ThongKeBUS {
         return phan.multiply(BigDecimal.valueOf(100)).divide(tong, 1, RoundingMode.HALF_UP);
     }
 
-    private BaoCaoThongKeDTO taoBaoCaoDoiTra(List<PhieuTraThongKeDTO> dsTra, BigDecimal tongHoanDuyet) {
+    private ThongKeDTO.BaoCao taoBaoCaoDoiTra(List<ThongKeDTO.PhieuTra> dsTra, BigDecimal tongHoanDuyet) {
         long choDuyet = 0;
         long daDuyet = 0;
         long tuChoi = 0;
         List<String[]> danhSachDong = new ArrayList<>();
 
-        for (PhieuTraThongKeDTO p : dsTra) {
+        for (ThongKeDTO.PhieuTra p : dsTra) {
             String trangThaiHienThi;
             if ("CHO_DUYET".equals(p.getTrangThai())) {
                 choDuyet++;
@@ -281,11 +269,11 @@ public class ThongKeBUS {
             });
         }
 
-        List<KpiDTO> kpis = new ArrayList<>();
-        kpis.add(new KpiDTO("Chờ duyệt", String.valueOf(choDuyet), "Yêu cầu chưa xét duyệt"));
-        kpis.add(new KpiDTO("Đã duyệt", String.valueOf(daDuyet), "Phiếu đã được Quản lý duyệt"));
-        kpis.add(new KpiDTO("Từ chối", String.valueOf(tuChoi), "Phiếu bị từ chối"));
-        kpis.add(new KpiDTO("Hoàn tiền đã duyệt", dinhDangTien(tongHoanDuyet), "Tổng tiền hoàn đã duyệt"));
+        List<ThongKeDTO.Kpi> kpis = new ArrayList<>();
+        kpis.add(new ThongKeDTO.Kpi("Chờ duyệt", String.valueOf(choDuyet), "Yêu cầu chưa xét duyệt"));
+        kpis.add(new ThongKeDTO.Kpi("Đã duyệt", String.valueOf(daDuyet), "Phiếu đã được Quản lý duyệt"));
+        kpis.add(new ThongKeDTO.Kpi("Từ chối", String.valueOf(tuChoi), "Phiếu bị từ chối"));
+        kpis.add(new ThongKeDTO.Kpi("Hoàn tiền đã duyệt", dinhDangTien(tongHoanDuyet), "Tổng tiền hoàn đã duyệt"));
 
         Map<String, Long> bieuDo = new LinkedHashMap<>();
         bieuDo.put("Chờ duyệt", choDuyet);
@@ -293,7 +281,7 @@ public class ThongKeBUS {
         bieuDo.put("Từ chối", tuChoi);
 
         String[] cot = {"Mã phiếu", "Ngày lập", "Trạng thái", "Giá trị yêu cầu hoàn"};
-        return new BaoCaoThongKeDTO(kpis, "Thống kê phiếu đổi/trả theo trạng thái", cot, danhSachDong,
+        return new ThongKeDTO.BaoCao(kpis, "Thống kê phiếu đổi/trả theo trạng thái", cot, danhSachDong,
                 bieuDo, false, "Tổng hợp các phiếu đổi/trả trong khoảng thời gian đã chọn.");
     }
 
@@ -317,7 +305,7 @@ public class ThongKeBUS {
         BigDecimal tien = BigDecimal.ZERO;
         Set<String> hoaDons = new HashSet<>();
 
-        void congThem(DongBanThongKeDTO d) {
+        void congThem(ThongKeDTO.DongBan d) {
             soLuong += d.getSoLuong();
             tien = tien.add(d.getTien());
             hoaDons.add(d.getMaHD());

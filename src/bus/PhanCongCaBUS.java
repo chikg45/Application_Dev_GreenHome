@@ -1,6 +1,5 @@
 package bus;
 
-import dao.CaLamViecDAO;
 import dao.NhanVienDAO;
 import dao.PhanCongCaDAO;
 import entity.CaLamViec;
@@ -17,7 +16,6 @@ import java.util.Objects;
 public class PhanCongCaBUS {
     private final String maDangNhap;
     private final PhanCongCaDAO dao = new PhanCongCaDAO();
-    private final CaLamViecDAO caDAO = new CaLamViecDAO();
     private final NhanVienDAO nhanVienDAO = new NhanVienDAO();
 
     /** Khởi tạo với mã nhân viên đăng nhập. */
@@ -27,7 +25,7 @@ public class PhanCongCaBUS {
 
     /** Lấy danh sách toàn bộ ca làm việc cố định. */
     public List<CaLamViec> layDanhSachCa() {
-        return caDAO.layTatCa();
+        return dao.layTatCaCaLamViec();
     }
 
     /** Đếm số ca được phân công cho nhân viên trong tuần (từ thứ Hai). */
@@ -98,7 +96,7 @@ public class PhanCongCaBUS {
             throw new IllegalArgumentException(
                     "Không thể phân ca cho nhân viên đã nghỉ hoặc tài khoản bị khóa.");
         }
-        CaLamViec caMoi = caDAO.timTheoMa(maCa);
+        CaLamViec caMoi = dao.timCaLamViecTheoMa(maCa);
         if (caMoi == null) {
             throw new IllegalArgumentException("Ca làm việc không tồn tại.");
         }

@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Lớp truy cập dữ liệu cho bảng dbo.PhanCongCa.
+ * Lớp truy cập dữ liệu cho phân công ca làm việc (dbo.PhanCongCa & dbo.CaLamViec).
  */
 public class PhanCongCaDAO {
 
@@ -27,6 +27,48 @@ public class PhanCongCaDAO {
             + "FROM dbo.PhanCongCa pc "
             + "JOIN dbo.NhanVien nv ON pc.maNV = nv.maNV "
             + "JOIN dbo.CaLamViec ca ON pc.maCa = ca.maCa ";
+
+    /** Lấy toàn bộ danh sách ca làm việc cố định sắp xếp theo giờ bắt đầu. */
+    public List<CaLamViec> layTatCaCaLamViec() {
+        List<CaLamViec> danhSach = new ArrayList<>();
+        String sql = "SELECT maCa, tenCa, gioBatDau, gioKetThuc FROM dbo.CaLamViec ORDER BY gioBatDau";
+        try {
+            Connection conn = ConnectDB.getInstance().getConnection();
+            try (PreparedStatement ps = conn.prepareStatement(sql);
+                 ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    danhSach.add(docCaLamViec(rs));
+                }
+            }
+            return danhSach;
+        } catch (SQLException ex) {
+            throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(ex), ex);
+        }
+    }
+
+    /** Tìm ca làm việc cố định theo mã ca. */
+    public CaLamViec timCaLamViecTheoMa(String maCa) {
+        String sql = "SELECT maCa, tenCa, gioBatDau, gioKetThuc FROM dbo.CaLamViec WHERE maCa = ?";
+        try {
+            Connection conn = ConnectDB.getInstance().getConnection();
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setString(1, maCa);
+                try (ResultSet rs = ps.executeQuery()) {
+                    return rs.next() ? docCaLamViec(rs) : null;
+                }
+            }
+        } catch (SQLException ex) {
+            throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(ex), ex);
+        }
+    }
+
+    private CaLamViec docCaLamViec(ResultSet rs) throws SQLException {
+        return new CaLamViec(
+                rs.getString("maCa"),
+                rs.getString("tenCa"),
+                rs.getTime("gioBatDau").toLocalTime(),
+                rs.getTime("gioKetThuc").toLocalTime());
+    }
 
     /** Lấy lịch phân công ca đang hiệu lực trong khoảng ngày (lọc theo maNVLoc nếu có). */
     public List<PhanCongCa> layLich(LocalDate tuNgay, LocalDate denNgay, String maNVLoc) {

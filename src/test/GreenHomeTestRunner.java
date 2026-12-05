@@ -9,13 +9,9 @@ import bus.NhanVienBUS;
 import bus.PhanCongCaBUS;
 import bus.SanPhamBUS;
 import bus.ThongKeBUS;
-import dto.BaoCaoThongKeDTO;
+import dto.ThongKeDTO;
 import dto.BaoGiaDTO;
-import dto.DongBanThongKeDTO;
-import dto.DongHoaDonDoiTraDTO;
-import dto.DuLieuThongKeDTO;
-import dto.PhieuDoiTraDTO;
-import dto.PhieuTraThongKeDTO;
+import dto.DoiTraDTO;
 import entity.CaLamViec;
 import entity.ChiTietDonHang;
 import entity.ChiTietHoaDon;
@@ -479,11 +475,11 @@ public class GreenHomeTestRunner {
         kiemTra("T33 Normal - ThongKeBUS.tongHop() tổng hợp doanh thu thuần (Bán hàng - Hoàn tiền)", () -> {
             ThongKeBUS tkBus = new ThongKeBUS();
             LocalDate homNay = LocalDate.now();
-            DuLieuThongKeDTO duLieu = new DuLieuThongKeDTO(
-                    List.of(new DongBanThongKeDTO("HD00000001", homNay, "KH00000001", "Trần Hoàng",
+            ThongKeDTO.DuLieu duLieu = new ThongKeDTO.DuLieu(
+                    List.of(new ThongKeDTO.DongBan("HD00000001", homNay, "KH00000001", "Trần Hoàng",
                             "SP000001", "Smart Tivi", 1, new BigDecimal("10000000"))),
-                    List.of(new PhieuTraThongKeDTO("DT00000001", homNay, "DA_DUYET", new BigDecimal("2000000"))));
-            BaoCaoThongKeDTO baoCao = tkBus.tongHop(duLieu, "Doanh thu", "Theo ngày");
+                    List.of(new ThongKeDTO.PhieuTra("DT00000001", homNay, "DA_DUYET", new BigDecimal("2000000"))));
+            ThongKeDTO.BaoCao baoCao = tkBus.tongHop(duLieu, "Doanh thu", "Theo ngày");
             xacNhanBang("Doanh thu bán hàng theo thời gian", baoCao.getTieuDe(), "Tiêu đề báo cáo");
             xacNhanBang("8.000.000 đ", baoCao.getDanhSachKpi().get(2).getGiaTri(), "Doanh thu thuần = 10tr - 2tr");
         });
@@ -593,7 +589,7 @@ public class GreenHomeTestRunner {
         });
 
         kiemTra("T43 Normal - DoiTraBUS dự tính Bước 2 tiền hoàn (DT-05) & điểm hoàn lại (TD-06) + SL còn lại", () -> {
-            DongHoaDonDoiTraDTO dong = new DongHoaDonDoiTraDTO(1, "SP0001", "Smart TV", 3,
+            DoiTraDTO.DongHoaDon dong = new DoiTraDTO.DongHoaDon(1, "SP0001", "Smart TV", 3,
                     new BigDecimal("5000000.00"), new BigDecimal("4500000.00"), "SN-OLED-9988", 1);
             xacNhanBang(2, dong.getSoLuongConLai(), "3 đã mua - 1 đã yêu cầu = 2 còn lại");
             xacNhanBang("SN-OLED-9988", dong.getSerialIMEI(), "Giữ đúng Serial/IMEI gốc");
@@ -646,7 +642,7 @@ public class GreenHomeTestRunner {
             HoaDon hdCu = new HoaDon("HD00000069", LocalDateTime.now(), PhuongThucThanhToan.CHUYEN_KHOAN, khVangLai, nv, null);
             new ChiTietHoaDon(1, 12_000_000, "", 0, sp, hdCu, null);
 
-            PhieuDoiTraDTO phieuDT = new PhieuDoiTraDTO(
+            DoiTraDTO.Phieu phieuDT = new DoiTraDTO.Phieu(
                     "DT00000009", "HD00000088", "NV0001", "Nguyễn Văn A", "Trần Minh Quân",
                     "Khách vãng lai", KhachHang.SDT_KHACH_VANG_LAI,
                     "Màn hình xuất hiện sọc dọc màu xanh sau 2 ngày sử dụng bình thường tại gia đình, đã kiểm tra nguồn điện ổn định.",
@@ -903,18 +899,18 @@ public class GreenHomeTestRunner {
         kiemTra("T57 Normal + Boundary - ThongKeBUS tab Khách hàng tách 2 phân khúc Thành viên & Vãng lai (khớp 100% doanh thu)", () -> {
             ThongKeBUS tkBus = new ThongKeBUS();
             LocalDate homNay = LocalDate.now();
-            DuLieuThongKeDTO duLieu = new DuLieuThongKeDTO(
+            ThongKeDTO.DuLieu duLieu = new ThongKeDTO.DuLieu(
                     List.of(
-                            new DongBanThongKeDTO("HD00000001", homNay, KhachHang.MA_KHACH_VANG_LAI, "Khách vãng lai",
+                            new ThongKeDTO.DongBan("HD00000001", homNay, KhachHang.MA_KHACH_VANG_LAI, "Khách vãng lai",
                                     "SP000001", "Smart Tivi", 1, new BigDecimal("20000000")),
-                            new DongBanThongKeDTO("HD00000003", homNay, KhachHang.MA_KHACH_VANG_LAI, "Khách vãng lai",
+                            new ThongKeDTO.DongBan("HD00000003", homNay, KhachHang.MA_KHACH_VANG_LAI, "Khách vãng lai",
                                     "SP000002", "Máy lạnh", 1, new BigDecimal("10000000")),
-                            new DongBanThongKeDTO("HD00000002", homNay, "KH00000001", "Trần Hoàng",
+                            new ThongKeDTO.DongBan("HD00000002", homNay, "KH00000001", "Trần Hoàng",
                                     "SP000001", "Smart Tivi", 1, new BigDecimal("10000000"))),
                     Collections.emptyList());
 
-            BaoCaoThongKeDTO bcDoanhThu = tkBus.tongHop(duLieu, "Doanh thu", "Theo ngày");
-            BaoCaoThongKeDTO baoCao = tkBus.tongHop(duLieu, "Khách hàng", "Theo ngày");
+            ThongKeDTO.BaoCao bcDoanhThu = tkBus.tongHop(duLieu, "Doanh thu", "Theo ngày");
+            ThongKeDTO.BaoCao baoCao = tkBus.tongHop(duLieu, "Khách hàng", "Theo ngày");
 
             xacNhanBang(1, baoCao.getDanhSachDong().size(), "Bảng Top KH chỉ giữ 1 khách thành viên (loại VL00000000)");
             xacNhanBang("KH00000001", baoCao.getDanhSachDong().get(0)[0], "Đúng mã khách thành viên");
@@ -927,16 +923,16 @@ public class GreenHomeTestRunner {
             xacNhanDung(baoCao.getGhiChu().contains(bcDoanhThu.getDanhSachKpi().get(0).getGiaTri()),
                     "Ghi chú đối khớp 100% tổng bán hàng với Tab Doanh thu (40.000.000 đ)");
 
-            DuLieuThongKeDTO chiVangLai = new DuLieuThongKeDTO(
-                    List.of(new DongBanThongKeDTO("HD00000009", homNay, KhachHang.MA_KHACH_VANG_LAI, "Khách vãng lai",
+            ThongKeDTO.DuLieu chiVangLai = new ThongKeDTO.DuLieu(
+                    List.of(new ThongKeDTO.DongBan("HD00000009", homNay, KhachHang.MA_KHACH_VANG_LAI, "Khách vãng lai",
                             "SP000001", "Smart Tivi", 1, new BigDecimal("15000000"))),
                     Collections.emptyList());
-            BaoCaoThongKeDTO bcChiVL = tkBus.tongHop(chiVangLai, "Khách hàng", "Theo ngày");
+            ThongKeDTO.BaoCao bcChiVL = tkBus.tongHop(chiVangLai, "Khách hàng", "Theo ngày");
             xacNhanBang(0, bcChiVL.getDanhSachDong().size(), "100% vãng lai -> bảng Top thành viên trống");
             xacNhanBang("15.000.000 đ", bcChiVL.getDanhSachKpi().get(3).getGiaTri(), "Doanh thu vãng lai vẫn hiện đủ 15tr");
             xacNhanDung(bcChiVL.getDanhSachKpi().get(3).getMoTa().contains("100.0%"), "Tỷ trọng vãng lai = 100.0%");
 
-            BaoCaoThongKeDTO bcRong = tkBus.tongHop(new DuLieuThongKeDTO(List.of(), List.of()), "Khách hàng", "Theo ngày");
+            ThongKeDTO.BaoCao bcRong = tkBus.tongHop(new ThongKeDTO.DuLieu(List.of(), List.of()), "Khách hàng", "Theo ngày");
             xacNhanBang("0 đ", bcRong.getDanhSachKpi().get(1).getGiaTri(), "Kỳ rỗng không lỗi chia 0");
         });
 

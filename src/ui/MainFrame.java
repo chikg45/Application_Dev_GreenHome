@@ -383,7 +383,7 @@ public class MainFrame extends JFrame {
     private JPanel taoTrang(String ten) {
         return switch (ten) {
             case "Tổng quan" -> taoTrangTongQuan();
-            case "Bán hàng" -> new PnlBanHang();
+            case "Bán hàng" -> new BanHangPanel();
             case "Hóa đơn" -> new HoaDonPanel();
             case "Khách hàng" -> new KhachHangPanel();
             case "Sản phẩm" -> new SanPhamPanel(laQuanLy);
@@ -420,7 +420,7 @@ public class MainFrame extends JFrame {
                 // Chỉ tải lại dữ liệu khi quay lại tab đã mở trước đó (tránh truy vấn 2 lần lúc mới mở)
                 JPanel page = pnlTrangMap.get(name);
                 if (page instanceof TongQuanPanel tq) tq.taiDuLieuTongQuan();
-                else if (page instanceof PnlBanHang bh) bh.lamMoiDuLieu();
+                else if (page instanceof BanHangPanel bh) bh.lamMoiDuLieu();
                 else if (page instanceof HoaDonPanel hd) hd.lamMoiTuCSDL();
                 else if (page instanceof ThuongHieuPanel th) th.lamMoiTuCSDL();
                 else if (page instanceof NhanVienPanel nv) nv.lamMoiTuCSDL();

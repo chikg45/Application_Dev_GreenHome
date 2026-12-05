@@ -1,9 +1,7 @@
 package bus;
 
 import dao.DoiTraDAO;
-import dto.DongDoiTraDTO;
-import dto.HoaDonDoiTraDTO;
-import dto.PhieuDoiTraDTO;
+import dto.DoiTraDTO;
 import entity.ChiTietHoaDon;
 import entity.ChiTietPhieuDoiTra;
 import entity.HoaDon;
@@ -98,12 +96,12 @@ public class DoiTraBUS {
     }
 
     /** Lấy danh sách hóa đơn gốc phục vụ tra cứu lập phiếu. */
-    public List<HoaDonDoiTraDTO> layDanhSachHoaDon() {
+    public List<DoiTraDTO.HoaDonGoc> layDanhSachHoaDon() {
         return doiTraDAO.layDanhSachHoaDon();
     }
 
     /** Lấy danh sách toàn bộ phiếu đổi/trả. */
-    public List<PhieuDoiTraDTO> layDanhSachPhieu() {
+    public List<DoiTraDTO.Phieu> layDanhSachPhieu() {
         return doiTraDAO.layDanhSachPhieu();
     }
 
@@ -112,7 +110,7 @@ public class DoiTraBUS {
                            String tenLienHe, String sdt, String lyDo,
                            String hienTrang, String phuKien,
                            String huongXuLy, String tinhTrangSP,
-                           List<DongDoiTraDTO> dongs) {
+                           List<DoiTraDTO.DongYeuCau> dongs) {
         kiemTraVaiTro(maNV, false);
         kiemTraThongTinPhieu(maHD, tenLienHe, sdt, lyDo, hienTrang, phuKien, huongXuLy, tinhTrangSP, dongs);
 
@@ -139,7 +137,7 @@ public class DoiTraBUS {
         List<ChiTietPhieuDoiTra> danhSachChiTiet = new ArrayList<>();
         Set<Integer> daChon = new HashSet<>();
 
-        for (DongDoiTraDTO dong : dongs) {
+        for (DoiTraDTO.DongYeuCau dong : dongs) {
             if (dong.getSoLuong() <= 0 || !daChon.add(dong.getIdChiTietHD())) {
                 throw new IllegalArgumentException(
                         "Số lượng đổi/trả phải > 0 và mỗi dòng hóa đơn chỉ chọn 1 lần.");
@@ -239,7 +237,7 @@ public class DoiTraBUS {
     private void kiemTraThongTinPhieu(String maHD, String tenLienHe, String sdt, String lyDo,
                                      String hienTrang, String phuKien,
                                      String huongXuLy, String tinhTrangSP,
-                                     List<DongDoiTraDTO> dongs) {
+                                     List<DoiTraDTO.DongYeuCau> dongs) {
         if (maHD == null || !maHD.matches("HD[0-9]{8}")) {
             throw new IllegalArgumentException("Mã hóa đơn gốc không hợp lệ.");
         }

@@ -1,7 +1,7 @@
 package report;
 
 import bus.BanHangBUS;
-import dto.PhieuDoiTraDTO;
+import dto.DoiTraDTO;
 import entity.ChiTietHoaDon;
 import entity.HoaDon;
 import entity.KhachHang;
@@ -70,8 +70,8 @@ public final class InBaoCaoJasper {
         }
     }
 
-    /** Tạo đối tượng JasperPrint cho Phiếu đổi/trả hàng từ DTO PhieuDoiTraDTO. */
-    public static JasperPrint taoBanInPhieuDoiTra(PhieuDoiTraDTO phieu, String tenTrangThai) {
+    /** Tạo đối tượng JasperPrint cho Phiếu đổi/trả hàng từ DTO DoiTraDTO.Phieu. */
+    public static JasperPrint taoBanInPhieuDoiTra(DoiTraDTO.Phieu phieu, String tenTrangThai) {
         if (phieu == null) {
             throw new IllegalArgumentException("Phiếu đổi/trả không được null.");
         }
@@ -234,7 +234,7 @@ public final class InBaoCaoJasper {
         return ketQua;
     }
 
-    private static Map<String, Object> taoThamSoPhieuDoiTra(PhieuDoiTraDTO phieu, String tenTrangThai) {
+    private static Map<String, Object> taoThamSoPhieuDoiTra(DoiTraDTO.Phieu phieu, String tenTrangThai) {
         Map<String, Object> p = new HashMap<>();
         p.put(JRParameter.REPORT_LOCALE, LOCALE_VI);
 
@@ -242,8 +242,14 @@ public final class InBaoCaoJasper {
         String sdt = KhachHang.SDT_KHACH_VANG_LAI.equals(phieu.getSdtLienHe()) ? "-" : phieu.getSdtLienHe();
         String tenLienHe = "Vãng lai".equalsIgnoreCase(phieu.getTenLienHe())
                 ? "Khách vãng lai" : phieu.getTenLienHe();
-        String huong = "HOAN_TIEN".equals(phieu.getHuongXuLy())
-                ? "Trả hàng & hoàn tiền (DT-05)" : "Đổi sản phẩm tương đương";
+        String huong;
+        if ("HOAN_TIEN".equals(phieu.getHuongXuLy())) {
+            huong = "Trả hàng & hoàn tiền (DT-05)";
+        } else if ("BAO_HANH".equals(phieu.getHuongXuLy())) {
+            huong = "Bảo hành";
+        } else {
+            huong = "Đổi sản phẩm tương đương";
+        }
 
         p.put("maPhieu", phieu.getMaPhieu());
         p.put("ngayLap", phieu.getNgayLap().format(DINH_DANG_GIO));
@@ -258,7 +264,7 @@ public final class InBaoCaoJasper {
         return p;
     }
 
-    private static List<DongDoiTraIn> taoDanhSachDongDoiTra(PhieuDoiTraDTO phieu) {
+    private static List<DongDoiTraIn> taoDanhSachDongDoiTra(DoiTraDTO.Phieu phieu) {
         List<DongDoiTraIn> ketQua = new ArrayList<>();
         String sp = phieu.getTomTatSanPham().isEmpty() ? "(Xem theo hóa đơn gốc)" : phieu.getTomTatSanPham();
         ketQua.add(new DongDoiTraIn("Sản phẩm & Serial/IMEI", sp));
@@ -277,5 +283,46 @@ public final class InBaoCaoJasper {
             return "Lỗi kỹ thuật (nhập kho hàng lỗi)";
         }
         return "Hư hỏng (nhập kho hàng lỗi)";
+    }
+
+    /** Bean đại diện 1 dòng sản phẩm trên mẫu HoaDon.jrxml (dùng cho JRBeanCollectionDataSource). */
+    public static class DongHoaDonIn {
+        private final int stt;
+        private final String sanPhamVaSerial;
+        private final int soLuong;
+        private final BigDecimal donGia;
+        private final BigDecimal giamGia;
+        private final BigDecimal thanhTien;
+
+        public DongHoaDonIn(int stt, String sanPhamVaSerial, int soLuong,
+                            BigDecimal donGia, BigDecimal giamGia, BigDecimal thanhTien) {
+            this.stt = stt;
+            this.sanPhamVaSerial = sanPhamVaSerial;
+            this.soLuong = soLuong;
+            this.donGia = donGia;
+            this.giamGia = giamGia;
+            this.thanhTien = thanhTien;
+        }
+
+        public int getStt() { return stt; }
+        public String getSanPhamVaSerial() { return sanPhamVaSerial; }
+        public int getSoLuong() { return soLuong; }
+        public BigDecimal getDonGia() { return donGia; }
+        public BigDecimal getGiamGia() { return giamGia; }
+        public BigDecimal getThanhTien() { return thanhTien; }
+    }
+
+    /** Bean đại diện 1 dòng kiểm định trên mẫu PhieuDoiTra.jrxml (dùng cho JRBeanCollectionDataSource). */
+    public static class DongDoiTraIn {
+        private final String mucKiemDinh;
+        private final String noiDung;
+
+        public DongDoiTraIn(String mucKiemDinh, String noiDung) {
+            this.mucKiemDinh = mucKiemDinh;
+            this.noiDung = noiDung;
+        }
+
+        public String getMucKiemDinh() { return mucKiemDinh; }
+        public String getNoiDung() { return noiDung; }
     }
 }

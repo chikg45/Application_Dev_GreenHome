@@ -1,10 +1,7 @@
 package dao;
 
 import connectDB.ConnectDB;
-import dto.DongBanThongKeDTO;
-import dto.DuLieuThongKeDTO;
-import dto.PhieuTraThongKeDTO;
-import dto.TongQuanDTO;
+import dto.ThongKeDTO;
 import exception.LoiDuLieu;
 import java.math.BigDecimal;
 import java.sql.Connection;
@@ -30,10 +27,10 @@ public class ThongKeDAO {
     private static final DateTimeFormatter NGAY_DAY_DU = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     /** Tải dữ liệu bán hàng và đổi/trả trong khoảng [tuNgay, denNgay]. */
-    public DuLieuThongKeDTO tai(LocalDate tuNgay, LocalDate denNgay) {
+    public ThongKeDTO.DuLieu tai(LocalDate tuNgay, LocalDate denNgay) {
         try {
             Connection conn = ConnectDB.getInstance().getConnection();
-            List<DongBanThongKeDTO> dsBan = new ArrayList<>();
+            List<ThongKeDTO.DongBan> dsBan = new ArrayList<>();
             String sqlBan = "SELECT h.maHD, h.ngayLap, h.maKH, k.tenKH, ct.maSP, s.tenSP, "
                     + "ct.soLuong, (ct.soLuong * ct.donGia - ct.soTienGiam) AS tien "
                     + "FROM dbo.HoaDon h "
@@ -46,7 +43,7 @@ public class ThongKeDAO {
                 ganKhoangNgay(ps, tuNgay, denNgay);
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
-                        dsBan.add(new DongBanThongKeDTO(
+                        dsBan.add(new ThongKeDTO.DongBan(
                                 rs.getString("maHD"),
                                 rs.getTimestamp("ngayLap").toLocalDateTime().toLocalDate(),
                                 rs.getString("maKH"),
@@ -59,7 +56,7 @@ public class ThongKeDAO {
                 }
             }
 
-            List<PhieuTraThongKeDTO> dsTra = new ArrayList<>();
+            List<ThongKeDTO.PhieuTra> dsTra = new ArrayList<>();
             String sqlTra = "SELECT p.maPhieuDoiTra, p.ngayLap, p.trangThaiDuyet, "
                     + "COALESCE(SUM(CASE WHEN dt.hinhThucXuLy = 'HOAN_TIEN' "
                     + "THEN dt.soLuong * dt.donGia ELSE 0 END), 0) AS tienHoan "
@@ -72,7 +69,7 @@ public class ThongKeDAO {
                 ganKhoangNgay(ps, tuNgay, denNgay);
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
-                        dsTra.add(new PhieuTraThongKeDTO(
+                        dsTra.add(new ThongKeDTO.PhieuTra(
                                 rs.getString("maPhieuDoiTra"),
                                 rs.getTimestamp("ngayLap").toLocalDateTime().toLocalDate(),
                                 rs.getString("trangThaiDuyet").trim(),
@@ -80,14 +77,14 @@ public class ThongKeDAO {
                     }
                 }
             }
-            return new DuLieuThongKeDTO(dsBan, dsTra);
+            return new ThongKeDTO.DuLieu(dsBan, dsTra);
         } catch (SQLException ex) {
             throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(ex), ex);
         }
     }
 
     /** Tải dữ liệu thực cho màn hình Tổng quan (Dashboard) trong 7 ngày gần nhất. */
-    public TongQuanDTO taiTongQuan(String maNV, boolean laQuanLy) {
+    public ThongKeDTO.TongQuan taiTongQuan(String maNV, boolean laQuanLy) {
         LocalDate homNay = LocalDate.now();
         LocalDate tuNgay = homNay.minusDays(6);
         Map<String, Long> bieuDo = khoiTaoBieuDo7Ngay(tuNgay);
@@ -101,7 +98,7 @@ public class ThongKeDAO {
             List<String[]> giaoDichGanDay = docGiaoDichGanDay(conn, maNV, laQuanLy);
             List<String[]> lichSapToi = docLichSapToi(conn, homNay, maNV, laQuanLy);
 
-            return new TongQuanDTO(doanhThu.tienBan, tienHoan, doanhThu.soGiaoDich,
+            return new ThongKeDTO.TongQuan(doanhThu.tienBan, tienHoan, doanhThu.soGiaoDich,
                     soPhieuChoDuyet, soSapHet, soHetHang, bieuDo, giaoDichGanDay, lichSapToi);
         } catch (SQLException ex) {
             throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(ex), ex);

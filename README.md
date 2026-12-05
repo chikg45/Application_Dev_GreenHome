@@ -31,7 +31,7 @@
 
 | Thành phần | Công nghệ / Thư viện trong dự án | Vai trò |
 | :--- | :--- | :--- |
-| **Ngôn ngữ & Giao diện** | Java 17 (`JavaSE-17`), Java Swing (`Studio Light Mode`) | Giao diện desktop mượt, chuẩn màu `UiTheme` / `LightTheme`, hỗ trợ phím tắt toàn cục & hoàn tác `Ctrl + Z` |
+| **Ngôn ngữ & Giao diện** | Java 17 (`JavaSE-17`), Java Swing (`Studio Light Mode`) | Giao diện desktop mượt, chuẩn màu `UiTheme`, hỗ trợ phím tắt toàn cục & hoàn tác `Ctrl + Z` |
 | **Cơ sở dữ liệu** | Microsoft SQL Server (`QuanLyBanHang`), `mssql-jdbc-13.2.0.jre11.jar` | 17 bảng chuẩn 3NF, 3 `SEQUENCE`, 10 chỉ mục `IX_GH_*`, `READ_COMMITTED_SNAPSHOT ON` |
 | **In ấn & Báo cáo** | JasperReports `6.21.3` + 5 thư viện phụ thuộc trong `lib/` | Xuất & xem trước PDF cho `HoaDon.jrxml` và `PhieuDoiTra.jrxml` |
 | **Thanh toán & Quét mã** | Tiền mặt, **VietQR** (Timo `963388`) & Quét mã LAN/Webcam (`DichVuQuetMaDienThoai`) | Tạo mã QR `compact2` tự điền số tiền và ghép nối camera điện thoại/webcam quét mã vạch |
@@ -45,10 +45,10 @@
 
 ```mermaid
 flowchart LR
-    UI["Tầng Giao diện (src/ui, ui/theme)\n26 file — Chỉ gọi BUS"] --> BUS["Tầng Nghiệp vụ (src/bus, report)\n14 file — Validate, Phân quyền, Quy tắc"]
-    BUS --> DAO["Tầng Dữ liệu (src/dao)\n13 file — PreparedStatement & Transaction"]
+    UI["Tầng Giao diện (src/ui, ui/theme)\n25 file — Chỉ gọi BUS"] --> BUS["Tầng Nghiệp vụ (src/bus, report)\n12 file — Validate, Phân quyền, Quy tắc"]
+    BUS --> DAO["Tầng Dữ liệu (src/dao)\n11 file — 1-1 với BUS, PreparedStatement & Transaction"]
     DAO --> DB["ConnectDB (Singleton)\nSQL Server: QuanLyBanHang"]
-    MODEL["Miền dữ liệu dùng chung\nentity (15) · dto (14) · enums (9) · util (4) · exception (1)"] -.-> UI
+    MODEL["Miền dữ liệu dùng chung\nentity (15) · dto (5) · enums (9) · util (7) · exception (1)"] -.-> UI
     MODEL -.-> BUS
     MODEL -.-> DAO
 ```
@@ -58,33 +58,33 @@ flowchart LR
 - `bus/` chứa toàn bộ kiểm tra hợp lệ, tính toán nghiệp vụ và phân quyền — **không** chứa câu SQL hay component Swing.
 - `dao/` làm việc trực tiếp với SQL Server thông qua `ConnectDB.getInstance()`, dùng `PreparedStatement`, `try-with-resources`, `TRANSACTION_SERIALIZABLE` (cho Thanh toán / Đổi trả), `ConnectDB.rollbackAnToan()` và `ConnectDB.khoiPhucMacDinh()`.
 
-### Cây thư mục dự án (`104` file `.java` trong `12` package)
+### Cây thư mục dự án (`88` file `.java` trong `12` package)
 
 ```text
 Application_Dev_GreenHome-develop/
 ├── .github/
-│   ├── CODEOWNERS                      # Khung phân công sở hữu file theo từng phân hệ
+│   ├── CODEOWNERS                      # Phân công sở hữu file chuẩn cho 4 thành viên (T.Tai, Quý, Khoa, C.Tai)
 │   └── PULL_REQUEST_TEMPLATE.md        # Checklist tự kiểm tra khi mở Pull Request
 ├── .gitignore                          # Chặn bin/, *.class, config/db.properties, file rác
 ├── config/
 │   └── db.properties.example           # Mẫu cấu hình kết nối JDBC (sao chép thành db.properties cục bộ)
 ├── database/
-│   └── QuanLyBanHang_GreenHome.sql     # File SQL hợp nhất duy nhất (17 bảng, 10 index, 3 SEQUENCE, 50 SP)
+│   └── QuanLyBanHang_GreenHome.sql     # File SQL hợp nhất duy nhất (17 bảng, 2 ca cố định, 10 index, 3 SEQUENCE, 50 SP)
 ├── lib/                                # 7 file JAR (mssql-jdbc 13.2.0, jasperreports 6.21.3, ...)
-├── resources/reports/
-│   ├── HoaDon.jrxml                    # Mẫu in hóa đơn bán hàng (có tách giảm KM & trừ điểm)
-│   └── PhieuDoiTra.jrxml               # Mẫu in phiếu tiếp nhận / xử lý đổi trả
+├── resources/
+│   ├── reports/                        # HoaDon.jrxml & PhieuDoiTra.jrxml (JasperReports 6.x)
+│   └── quetma/                         # Trang web quét mã vạch/Serial qua Wi-Fi/LAN hoặc Webcam
 └── src/
-    ├── ui/           (24 file)         # 11 màn hình chính, form dialog, bộ chọn sản phẩm, icon vector
-    ├── ui/theme/     (2 file)          # UiTheme, LightTheme (Studio Light Mode)
-    ├── bus/          (11 file)         # Nghiệp vụ & phân quyền cho từng phân hệ
-    ├── dao/          (13 file)         # Truy vấn SQL Server & giao dịch đa bảng
+    ├── ui/           (24 file)         # 11 màn hình chính (*Panel), hộp thoại (*Dialog) & khung chính (*Frame)
+    ├── ui/theme/     (1 file)          # UiTheme (Studio Light Mode hợp nhất)
+    ├── bus/          (11 file)         # Nghiệp vụ & phân quyền đối xứng 1-1 với tầng DAO
+    ├── dao/          (11 file)         # Truy vấn SQL Server & giao dịch đa bảng (gộp TaiKhoanDAO, PhanCongCaDAO)
     ├── connectDB/    (1 file)          # Singleton ConnectDB (kết nối, LOCK_TIMEOUT, rollback, SEQUENCE)
-    ├── entity/       (15 file)         # Thực thể OOP đầy đủ Copy Constructor & phương thức nội tại
-    ├── dto/          (14 file)         # Đối tượng truyền dữ liệu báo cáo, giỏ hàng, KPI, đổi trả
+    ├── entity/       (15 file)         # 15 Thực thể OOP đầy đủ Copy Constructor & phương thức nội tại
+    ├── dto/          (5 file)          # GioHangDTO, BaoGiaDTO, DoiTraDTO, ThongKeDTO, KhachHangThongKeDTO
     ├── enums/        (9 file)          # DanhMucSP, TinhTrangSP, LoaiGiam, VaiTro, TrangThaiDuyet, ...
-    ├── report/       (3 file)          # InBaoCaoJasper, DongHoaDonIn, DongDoiTraIn
-    ├── util/         (4 file)          # PhienDangNhap, MatKhau, ExcelXlsx, HoTroPhimTat
+    ├── report/       (1 file)          # InBaoCaoJasper (tích hợp bean dòng in HoaDon & PhieuDoiTra)
+    ├── util/         (7 file)          # PhienDangNhap, MatKhau, ExcelXlsx, HoTroPhimTat, QuanLyHoanTac, Quét mã ĐT
     ├── exception/    (1 file)          # LoiDuLieu (ngoại lệ chuẩn hóa lỗi SQL Server tiếng Việt)
     └── test/         (2 file)          # GreenHomeTestRunner (62 ca) & KhuyenMaiTestRunner (10 ca) = 72 ca kiểm thử tự động
 ```
@@ -98,8 +98,8 @@ Hệ thống hỗ trợ 2 vai trò (`QUAN_LY` và `NHAN_VIEN_BAN_HANG`) với **
 | STT | Màn hình | Lớp chính (`UI / BUS / DAO`) | Nhân viên bán hàng | Quản lý | Điểm nổi bật nghiệp vụ |
 | :-: | :--- | :--- | :---: | :---: | :--- |
 | 1 | **Tổng quan** | `TongQuanPanel` / `ThongKeBUS` / `ThongKeDAO` | Xem cá nhân | Xem toàn cửa hàng | KPI 7 ngày, biểu đồ doanh thu, cảnh báo sắp hết hàng, phiếu chờ duyệt, lịch ca sắp tới |
-| 2 | **Bán hàng (POS)** | `PnlBanHang` (+ 3 panel con) / `BanHangBUS` / `BanHangDAO` | Đầy đủ | Đầy đủ | Tách VAT 10%, `KM-05` tự chọn 1 KM lợi nhất, nhập mã KM riêng, tích/dùng điểm (`1 điểm = 1.000đ`), khách vãng lai `VL00000000`, Tiền mặt / VietQR, in PDF |
-| 3 | **Hóa đơn** | `HoaDonPanel`, `HoaDonDialog` / `HoaDonBUS` / `HoaDonDAO` | Xem & in | Xem & in | Tra cứu lịch sử hóa đơn, hiển thị phiếu đổi trả liên quan, in lại hóa đơn JasperReports |
+| 2 | **Bán hàng (POS)** | `BanHangPanel` (+ 3 panel con) / `BanHangBUS` / `BanHangDAO` | Đầy đủ | Đầy đủ | Tách VAT 10%, `KM-05` tự chọn 1 KM lợi nhất, nhập mã KM riêng, quét mã SP & Serial/IMEI bằng ĐT/Camera, tích/dùng điểm (`1 điểm = 1.000đ`), khách vãng lai `VL00000000`, Tiền mặt / VietQR, in A4 |
+| 3 | **Hóa đơn** | `HoaDonPanel` / `HoaDonBUS` / `HoaDonDAO` | Xem & in | Xem & in | Tra cứu lịch sử hóa đơn, hiển thị phiếu đổi trả liên quan, xem trước & in lại hóa đơn JasperReports |
 | 4 | **Khách hàng** | `KhachHangPanel` / `KhachHangBUS` / `KhachHangDAO` | Xem & Thêm/Sửa | Xem & Thêm/Sửa | Quản lý điểm tích lũy, lịch sử hóa đơn, tự động bảo vệ hồ sơ `VL00000000` (chặn sửa/xóa) |
 | 5 | **Sản phẩm** | `SanPhamPanel`, `SanPhamFormDialog` / `SanPhamBUS` / `SanPhamDAO` | Chỉ xem | Đầy đủ + Excel | 7 danh mục cố định, quản lý tồn/lỗi/sẵn bán, tự chuyển `Đang bán ↔ Hết hàng`, nhập Excel `.xlsx` |
 | 6 | **Khuyến mãi** | `KhuyenMaiPanel`, `KhuyenMaiFormDialog`, `BoChonSanPhamKMPanel` / `KhuyenMaiBUS` / `KhuyenMaiDAO` | Chỉ xem | Đầy đủ | KM chung & KM riêng (`maCode`), đơn tối thiểu, chỉ thành viên, bộ lọc tiêu chí SP, 4 trạng thái thực |
@@ -140,7 +140,7 @@ Script **100% idempotent** (chạy từ máy trắng hay chạy lại trên CSDL
 
 > Mở **PowerShell** tại thư mục gốc dự án (nếu dùng Eclipse: `File → Import → Existing Projects into Workspace`, chọn JDK 17 rồi Run `ui.LoginFrame`).
 
-### Biên dịch toàn bộ `104` file nguồn
+### Biên dịch toàn bộ `88` file nguồn
 ```powershell
 New-Item -ItemType Directory -Force bin, bin\reports, bin\quetma | Out-Null
 Copy-Item resources\reports\*.jrxml bin\reports\ -Force
