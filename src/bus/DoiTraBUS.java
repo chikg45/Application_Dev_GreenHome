@@ -82,18 +82,20 @@ public class DoiTraBUS {
                                             boolean laKhachVangLai) {
         if (laKhachVangLai || !"HOAN_TIEN".equals(huongXuLy)
                 || diemSuDungHoaDon <= 0
-                || giaTriTraGoc == null || giaTriTraGoc.signum() <= 0
-                || tongTienHangHoaDon == null || tongTienHangHoaDon.signum() <= 0) {
+                || giaTriTraGoc == null || tongTienHangHoaDon == null) {
             return 0;
         }
-        if (giaTriTraGoc.compareTo(tongTienHangHoaDon) >= 0) {
+        double tienTra = giaTriTraGoc.doubleValue();
+        double tongTienHang = tongTienHangHoaDon.doubleValue();
+        if (tienTra <= 0 || tongTienHang <= 0) {
+            return 0;
+        }
+        if (tienTra >= tongTienHang) {
             return diemSuDungHoaDon;
         }
-        return BigDecimal.valueOf(diemSuDungHoaDon)
-                .multiply(giaTriTraGoc)
-                .divide(tongTienHangHoaDon, 0, RoundingMode.HALF_UP)
-                .min(BigDecimal.valueOf(diemSuDungHoaDon))
-                .intValue();
+        double tyLeTra = tienTra / tongTienHang;
+        int diemHoan = (int) Math.round(diemSuDungHoaDon * tyLeTra);
+        return Math.min(diemSuDungHoaDon, diemHoan);
     }
 
     /** Lấy danh sách hóa đơn gốc phục vụ tra cứu lập phiếu. */

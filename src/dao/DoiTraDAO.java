@@ -202,15 +202,17 @@ public class DoiTraDAO {
         for (PhieuTam t : mapPhieu.values()) {
             BigDecimal tongHoan = t.tongTienHoan.setScale(2, RoundingMode.HALF_UP);
             int diemHoanLai = 0;
-            if (!"TU_CHOI".equals(t.trangThai) && !t.laVangLai
-                    && t.diemSuDungHD > 0 && t.giaTriHoanGoc.signum() > 0 && t.tongHangHD.signum() > 0) {
-                diemHoanLai = t.giaTriHoanGoc.compareTo(t.tongHangHD) >= 0
-                        ? t.diemSuDungHD
-                        : BigDecimal.valueOf(t.diemSuDungHD)
-                                .multiply(t.giaTriHoanGoc)
-                                .divide(t.tongHangHD, 0, RoundingMode.HALF_UP)
-                                .min(BigDecimal.valueOf(t.diemSuDungHD))
-                                .intValue();
+            if (!"TU_CHOI".equals(t.trangThai) && !t.laVangLai && t.diemSuDungHD > 0) {
+                double tienTra = t.giaTriHoanGoc.doubleValue();
+                double tongTienHang = t.tongHangHD.doubleValue();
+                if (tienTra > 0 && tongTienHang > 0) {
+                    if (tienTra >= tongTienHang) {
+                        diemHoanLai = t.diemSuDungHD;
+                    } else {
+                        double tyLeTra = tienTra / tongTienHang;
+                        diemHoanLai = Math.min(t.diemSuDungHD, (int) Math.round(t.diemSuDungHD * tyLeTra));
+                    }
+                }
             }
             ketQua.add(new DoiTraDTO.Phieu(
                     t.maPhieu, t.maHD, t.maNV, t.tenNguoiLap, t.tenNguoiDuyet,
