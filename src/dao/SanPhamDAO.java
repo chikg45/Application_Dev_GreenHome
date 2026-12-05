@@ -139,6 +139,46 @@ public class SanPhamDAO {
         }
     }
 
+    /** Cộng thêm tồn kho hàng loạt sản phẩm trong cùng 1 transaction. */
+    public int congTonHangLoat(List<SanPham> danhSach) {
+        if (danhSach == null || danhSach.isEmpty()) {
+            return 0;
+        }
+        String sql = "UPDATE dbo.SanPham SET soLuongTon = ?, tinhTrang = ? WHERE maSP = ?";
+        try {
+            Connection conn = ConnectDB.getInstance().getConnection();
+            conn.setAutoCommit(false);
+            try {
+                try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                    for (SanPham sp : danhSach) {
+                        ps.setInt(1, sp.getSoLuongTon());
+                        ps.setString(2, sp.getTinhTrang().getGiaTriCSDL());
+                        ps.setString(3, sp.getMaSP());
+                        ps.addBatch();
+                    }
+                    int[] ketQua = ps.executeBatch();
+                    for (int kq : ketQua) {
+                        if (kq == 0 || kq == Statement.EXECUTE_FAILED) {
+                            throw new SQLException("Có dòng sản phẩm không tồn tại hoặc không thể cập nhật tồn kho.");
+                        }
+                    }
+                }
+                conn.commit();
+                return danhSach.size();
+            } catch (SQLException | RuntimeException ex) {
+                ConnectDB.rollbackAnToan(conn);
+                if (ex instanceof SQLException sqlEx) {
+                    throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(sqlEx), sqlEx);
+                }
+                throw (RuntimeException) ex;
+            } finally {
+                ConnectDB.khoiPhucMacDinh(conn);
+            }
+        } catch (SQLException ex) {
+            throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(ex), ex);
+        }
+    }
+
     /** Cập nhật thông tin sản phẩm (không đổi mã SP). */
     public boolean capNhat(SanPham sp) {
         String sql = "UPDATE dbo.SanPham SET tenSP = ?, maDM = ?, maTH = ?, "

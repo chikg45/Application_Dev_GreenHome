@@ -18,7 +18,12 @@ import java.util.Set;
 import util.ExcelXlsx;
 
 /**
- * Lớp nghiệp vụ quản lý Sản phẩm (UC002, SP-01..SP-08).
+ * Lớp xử lý nghiệp vụ quản lý Sản phẩm (UC002, quy tắc SP-01 đến SP-08).
+ * <p>
+ * Bao gồm kiểm tra phân quyền Quản lý, kiểm tra hợp lệ dữ liệu đầu vào, tự động đồng bộ
+ * tình trạng tồn kho ({@code Đang bán} / {@code Hết hàng}), nhập hàng loạt sản phẩm mới
+ * từ Excel và cộng tồn kho hàng loạt từ file {@code .xlsx}.
+ * </p>
  */
 public class SanPhamBUS {
     private final String maNVDangNhap;
@@ -26,17 +31,32 @@ public class SanPhamBUS {
     private final ThuongHieuDAO thuongHieuDAO = new ThuongHieuDAO();
     private final NhanVienDAO nhanVienDAO = new NhanVienDAO();
 
-    /** Khởi tạo với mã nhân viên đăng nhập. */
+    /**
+     * Khởi tạo lớp nghiệp vụ Sản phẩm gắn với mã nhân viên đang đăng nhập.
+     *
+     * @param maNVDangNhap Mã nhân viên thực hiện thao tác (dùng kiểm tra quyền Quản lý)
+     */
     public SanPhamBUS(String maNVDangNhap) {
         this.maNVDangNhap = maNVDangNhap;
     }
 
-    /** Lấy danh sách toàn bộ sản phẩm. */
+    /**
+     * Lấy danh sách toàn bộ sản phẩm hiện có trong cơ sở dữ liệu.
+     *
+     * @return Danh sách {@link SanPham}
+     */
     public List<SanPham> layTatCa() {
         return sanPhamDAO.layTatCa();
     }
 
-    /** Thêm mới sản phẩm (chỉ Quản lý). */
+    /**
+     * Thêm mới một sản phẩm vào hệ thống (chỉ Quản lý đang hoạt động).
+     *
+     * @param sanPham Đối tượng sản phẩm cần thêm
+     * @return {@code true} nếu lưu thành công
+     * @throws SecurityException        nếu người thao tác không phải Quản lý hoạt động
+     * @throws IllegalArgumentException nếu dữ liệu không hợp lệ, trùng mã SP hoặc không tồn tại thương hiệu
+     */
     public boolean themSanPham(SanPham sanPham) {
         yeuCauQuanLy();
         kiemTraDuLieu(sanPham);
@@ -49,7 +69,14 @@ public class SanPhamBUS {
         return sanPhamDAO.them(banLuu);
     }
 
-    /** Cập nhật thông tin sản phẩm (chỉ Quản lý). */
+    /**
+     * Cập nhật thông tin sản phẩm hiện có (chỉ Quản lý đang hoạt động).
+     *
+     * @param sanPham Đối tượng sản phẩm chứa thông tin đã chỉnh sửa
+     * @return {@code true} nếu cập nhật thành công
+     * @throws SecurityException        nếu người thao tác không phải Quản lý hoạt động
+     * @throws IllegalArgumentException nếu dữ liệu không hợp lệ hoặc không tồn tại thương hiệu
+     */
     public boolean capNhatSanPham(SanPham sanPham) {
         yeuCauQuanLy();
         kiemTraDuLieu(sanPham);
@@ -59,7 +86,15 @@ public class SanPhamBUS {
         return sanPhamDAO.capNhat(banLuu);
     }
 
-    /** Đổi tình trạng kinh doanh (chỉ Quản lý chọn Đang bán hoặc Ngừng bán). */
+    /**
+     * Chuyển đổi tình trạng kinh doanh của sản phẩm ({@code Đang bán} hoặc {@code Ngừng bán}).
+     *
+     * @param maSP         Mã sản phẩm cần đổi trạng thái
+     * @param tinhTrangMoi Tình trạng kinh doanh mới (không cho phép chọn thủ công {@code HetHang})
+     * @return {@code true} nếu cập nhật thành công
+     * @throws SecurityException        nếu người thao tác không phải Quản lý hoạt động
+     * @throws IllegalArgumentException nếu tham số không hợp lệ hoặc sản phẩm đã hết hàng khả dụng
+     */
     public boolean doiTinhTrang(String maSP, TinhTrangSP tinhTrangMoi) {
         yeuCauQuanLy();
         if (tinhTrangMoi == null || tinhTrangMoi == TinhTrangSP.HetHang) {
@@ -76,7 +111,15 @@ public class SanPhamBUS {
         return sanPhamDAO.capNhat(sp);
     }
 
-    /** Xóa sản phẩm nếu chưa phát sinh giao dịch (SP-07). */
+    /**
+     * Xóa vĩnh viễn sản phẩm khi chưa phát sinh bất kỳ hóa đơn, đơn hàng hay phiếu đổi trả nào (SP-07).
+     *
+     * @param maSP Mã sản phẩm cần xóa
+     * @return {@code true} nếu xóa thành công, {@code false} nếu không tìm thấy sản phẩm
+     * @throws SecurityException        nếu người thao tác không phải Quản lý hoạt động
+     * @throws IllegalArgumentException nếu mã sản phẩm trống
+     * @throws IllegalStateException    nếu sản phẩm đã phát sinh giao dịch
+     */
     public boolean xoaSanPham(String maSP) {
         yeuCauQuanLy();
         if (maSP == null || maSP.isBlank()) {
@@ -92,17 +135,33 @@ public class SanPhamBUS {
         return sanPhamDAO.xoa(maSP);
     }
 
-    /** Lấy ngưỡng cảnh báo tồn kho tối thiểu của sản phẩm. */
+    /**
+     * Lấy ngưỡng cảnh báo tồn kho tối thiểu của sản phẩm.
+     *
+     * @param p Sản phẩm cần kiểm tra
+     * @return Ngưỡng số lượng tồn tối thiểu
+     */
     public static int nguongCanhBao(SanPham p) {
         return p.layNguongCanhBao();
     }
 
-    /** Kiểm tra sản phẩm có đang sắp hết hàng hay không. */
+    /**
+     * Kiểm tra sản phẩm có đang ở mức sắp hết hàng hay không.
+     *
+     * @param p Sản phẩm cần kiểm tra
+     * @return {@code true} nếu tồn khả dụng nhỏ hơn hoặc bằng ngưỡng cảnh báo
+     */
     public static boolean sapHetHang(SanPham p) {
         return p.dangSapHetHang();
     }
 
-    /** Đọc và kiểm tra trước file Excel sản phẩm (chưa ghi CSDL). */
+    /**
+     * Đọc và kiểm tra hợp lệ toàn bộ dòng dữ liệu từ file Excel nhập sản phẩm mới (chưa ghi CSDL).
+     *
+     * @param file Đường dẫn tới tệp {@code .xlsx}
+     * @return Danh sách {@link SanPham} đã được chuẩn hóa và kiểm tra hợp lệ
+     * @throws IllegalArgumentException nếu thiếu cột bắt buộc, trùng mã hoặc sai dữ liệu từng dòng
+     */
     public List<SanPham> docExcel(Path file) {
         List<ExcelXlsx.Dong> rows = ExcelXlsx.doc(file,
                 "maSP", "tenSP", "danhMuc", "maTH", "giaNiemYet", "soLuongTon");
@@ -155,7 +214,14 @@ public class SanPhamBUS {
         return result;
     }
 
-    /** Nhập hàng loạt sản phẩm mới từ danh sách đã đọc (1 transaction). */
+    /**
+     * Nhập hàng loạt danh sách sản phẩm mới vào SQL Server trong một giao dịch duy nhất.
+     *
+     * @param danhSach Danh sách sản phẩm đã đọc từ {@link #docExcel(Path)}
+     * @return Số lượng sản phẩm đã được thêm thành công
+     * @throws SecurityException        nếu người thao tác không phải Quản lý hoạt động
+     * @throws IllegalArgumentException nếu danh sách rỗng hoặc chứa mã trùng lặp
+     */
     public int nhapExcel(List<SanPham> danhSach) {
         yeuCauQuanLy();
         if (danhSach == null || danhSach.isEmpty()) {
@@ -172,10 +238,102 @@ public class SanPhamBUS {
         return sanPhamDAO.themHangLoat(danhSach);
     }
 
-    /** Xuất file Excel mẫu để nhập hàng loạt sản phẩm mới (.xlsx). */
+    /**
+     * Đọc file Excel cộng tồn kho và đối chiếu trực tiếp với danh sách sản phẩm hiện có trong CSDL.
+     *
+     * @param file Đường dẫn tới tệp {@code .xlsx} chứa cột {@code maSP} và {@code soLuongNhap}
+     * @return Danh sách bản sao {@link SanPham} đã được cộng tồn và cập nhật tình trạng mới
+     * @throws IllegalArgumentException nếu mã sản phẩm chưa có, bị lặp hoặc {@code soLuongNhap <= 0}
+     */
+    public List<SanPham> docExcelCongTon(Path file) {
+        return apDungCongTonExcel(file, sanPhamDAO.layTatCa());
+    }
+
+    /**
+     * Phân tích file Excel cộng tồn kho dựa trên danh sách sản phẩm gốc truyền vào (không cần CSDL).
+     * <p>
+     * Mỗi dòng hợp lệ sẽ tạo bản sao của sản phẩm gốc, cộng thêm {@code soLuongNhap} vào tồn kho
+     * và tự động cập nhật tình trạng ({@code HetHang -> DangBan} nếu đang hết hàng, giữ nguyên {@code NgungBan}).
+     * </p>
+     *
+     * @param file            Đường dẫn tới tệp {@code .xlsx}
+     * @param danhSachHienCo  Danh sách sản phẩm hiện có dùng để đối chiếu mã sản phẩm
+     * @return Danh sách {@link SanPham} đã được cập nhật số lượng tồn mới
+     * @throws IllegalArgumentException nếu file sai định dạng, thiếu mã SP, trùng mã hoặc số lượng nhập {@code <= 0}
+     */
+    public static List<SanPham> apDungCongTonExcel(Path file, List<SanPham> danhSachHienCo) {
+        List<ExcelXlsx.Dong> rows = ExcelXlsx.doc(file, "maSP", "soLuongNhap");
+        Map<String, SanPham> hienCo = new HashMap<>();
+        if (danhSachHienCo != null) {
+            for (SanPham p : danhSachHienCo) {
+                hienCo.put(p.getMaSP().toUpperCase(Locale.ROOT), p);
+            }
+        }
+
+        List<SanPham> result = new ArrayList<>();
+        Set<String> trongFile = new HashSet<>();
+        for (ExcelXlsx.Dong row : rows) {
+            try {
+                String ma = row.batBuoc("maSP").toUpperCase(Locale.ROOT);
+                SanPham spGoc = hienCo.get(ma);
+                if (spGoc == null) {
+                    throw new IllegalArgumentException("Mã sản phẩm " + ma + " chưa tồn tại trong SQL Server.");
+                }
+                if (!trongFile.add(ma)) {
+                    throw new IllegalArgumentException("Mã sản phẩm " + ma + " bị lặp trong Excel.");
+                }
+                row.batBuoc("soLuongNhap");
+                int soLuongNhap = ExcelXlsx.soNguyen(row, "soLuongNhap", 0);
+                if (soLuongNhap <= 0) {
+                    throw new IllegalArgumentException("'soLuongNhap' phải là số nguyên lớn hơn 0.");
+                }
+
+                SanPham banCapNhat = new SanPham(spGoc);
+                banCapNhat.capNhatSoLuong(soLuongNhap);
+                kiemTraDuLieu(banCapNhat);
+                result.add(banCapNhat);
+            } catch (RuntimeException ex) {
+                if (ex.getMessage() != null && ex.getMessage().startsWith("Dòng ")) {
+                    throw ex;
+                }
+                throw new IllegalArgumentException("Dòng " + row.soDong() + ": " + ex.getMessage(), ex);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Lưu cập nhật cộng thêm tồn kho hàng loạt xuống SQL Server trong một giao dịch duy nhất.
+     *
+     * @param danhSach Danh sách sản phẩm đã tính toán tồn mới từ {@link #docExcelCongTon(Path)}
+     * @return Số lượng sản phẩm đã được cộng tồn thành công
+     * @throws SecurityException        nếu người thao tác không phải Quản lý hoạt động
+     * @throws IllegalArgumentException nếu danh sách rỗng hoặc chứa mã sản phẩm trùng lặp
+     */
+    public int congTonExcel(List<SanPham> danhSach) {
+        yeuCauQuanLy();
+        if (danhSach == null || danhSach.isEmpty()) {
+            throw new IllegalArgumentException("Không có sản phẩm để cập nhật tồn kho.");
+        }
+        Set<String> ma = new HashSet<>();
+        for (SanPham p : danhSach) {
+            kiemTraDuLieu(p);
+            if (!ma.add(p.getMaSP().toUpperCase(Locale.ROOT))) {
+                throw new IllegalArgumentException("Trùng mã sản phẩm trong file: " + p.getMaSP());
+            }
+            p.capNhatTinhTrang();
+        }
+        return sanPhamDAO.congTonHangLoat(danhSach);
+    }
+
+    /**
+     * Xuất file Excel mẫu ({@code .xlsx}) phục vụ chức năng nhập hàng loạt sản phẩm mới.
+     *
+     * @param file Đường dẫn đích lưu tệp mẫu
+     */
     public void xuatExcelMauNhapMoi(Path file) {
         List<ThuongHieu> dsTH = thuongHieuDAO.layTatCa();
-        String maTH1 = dsTH.size() >= 1 ? dsTH.get(0).getMaThuongHieu() : "TH001";
+        String maTH1 = !dsTH.isEmpty() ? dsTH.get(0).getMaThuongHieu() : "TH001";
         String maTH2 = dsTH.size() >= 2 ? dsTH.get(1).getMaThuongHieu() : maTH1;
 
         List<String> cot = List.of(
@@ -190,6 +348,32 @@ public class SanPhamBUS {
                         maTH2, "12490000", "20", "0", "5", "Cái", "RT38CB",
                         "Dung tích 380L, Digital Inverter", "Tủ lạnh tiết kiệm điện Green Home")
         );
+        ExcelXlsx.ghi(file, cot, dongMau);
+    }
+
+    /**
+     * Xuất file Excel mẫu ({@code .xlsx}) phục vụ chức năng cộng thêm tồn kho hàng loạt.
+     *
+     * @param file Đường dẫn đích lưu tệp mẫu
+     */
+    public void xuatExcelMauCongTon(Path file) {
+        List<SanPham> dsSP = sanPhamDAO.layTatCa();
+        List<String> cot = List.of("maSP", "tenSP", "tonHienTai", "soLuongNhap", "ghiChu");
+        List<List<String>> dongMau = new ArrayList<>();
+        int gioiHan = Math.min(dsSP.size(), 3);
+        for (int i = 0; i < gioiHan; i++) {
+            SanPham sp = dsSP.get(i);
+            dongMau.add(List.of(
+                    sp.getMaSP(),
+                    sp.getTenSP(),
+                    String.valueOf(sp.getSoLuongTon()),
+                    "10",
+                    "Nhập bổ sung lô hàng mới"));
+        }
+        if (dongMau.isEmpty()) {
+            dongMau.add(List.of("SP0001", "Sản phẩm mẫu 1", "5", "10", "Nhập bổ sung lô hàng mới"));
+            dongMau.add(List.of("SP0002", "Sản phẩm mẫu 2", "0", "15", "Nhập bổ sung lô hàng mới"));
+        }
         ExcelXlsx.ghi(file, cot, dongMau);
     }
 
@@ -208,7 +392,7 @@ public class SanPhamBUS {
         }
     }
 
-    private void kiemTraDuLieu(SanPham sp) {
+    private static void kiemTraDuLieu(SanPham sp) {
         if (sp == null) {
             throw new IllegalArgumentException("Sản phẩm không được null.");
         }

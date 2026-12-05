@@ -47,6 +47,7 @@ import util.DichVuQuetMaDienThoai;
 import util.ExcelXlsx;
 import util.MaQRGhepNoi;
 import util.MatKhau;
+import util.QuanLyHoanTac;
 
 import java.awt.Image;
 import java.awt.image.BufferedImage;
@@ -61,6 +62,7 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -71,8 +73,11 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Bộ kiểm thử tự động (Automated Test Runner) cho dự án Green Home.
- * Kiểm thử thuần túy các quy tắc OOP, 15 Entity, bảo mật MatKhau và logic nghiệp vụ tầng BUS
- * theo 3 phân vùng Normal (Bình thường), Boundary (Biên), Abnormal (Ngoại lệ) — không cần CSDL.
+ * <p>
+ * Kiểm thử thuần túy các quy tắc OOP, 15 Entity, bảo mật {@link MatKhau}, bộ hoàn tác
+ * {@link QuanLyHoanTac} và toàn bộ logic nghiệp vụ tầng BUS theo 3 phân vùng
+ * Normal (Bình thường), Boundary (Biên), Abnormal (Ngoại lệ) — chạy độc lập không cần CSDL.
+ * </p>
  */
 public class GreenHomeTestRunner {
 
@@ -80,6 +85,11 @@ public class GreenHomeTestRunner {
     private static int soPass = 0;
     private static int soFail = 0;
 
+    /**
+     * Điểm khởi chạy bộ kiểm thử tự động 62 ca kiểm thử.
+     *
+     * @param args Tham số dòng lệnh (không sử dụng)
+     */
     public static void main(String[] args) {
         System.out.println("============================================================");
         System.out.println("   GREEN HOME - AUTOMATED TEST SUITE (NORMAL/BOUNDARY/ABNORMAL)");
@@ -99,7 +109,7 @@ public class GreenHomeTestRunner {
         }
     }
 
-    /** Nhóm 1: Kiểm thử 15 Entity và phương thức nội tại OOP (16 ca). */
+    /** Nhóm 1: Kiểm thử 15 Entity và phương thức nội tại OOP (16 ca: T01..T16). */
     private static void chayNhom1EntityVaOOP() {
         System.out.println("\n[1] KIEM THU 15 ENTITY & PHUONG THUC NOI TAI OOP");
 
@@ -278,7 +288,7 @@ public class GreenHomeTestRunner {
         });
     }
 
-    /** Nhóm 2: Kiểm thử bảo mật băm mật khẩu PBKDF2 và SHA-256 (3 ca). */
+    /** Nhóm 2: Kiểm thử bảo mật băm mật khẩu PBKDF2 và SHA-256 (3 ca: T17..T19). */
     private static void chayNhom2BaoMatMatKhau() {
         System.out.println("\n[2] KIEM THU BAM MAT KHAU (PBKDF2 & SHA-256)");
 
@@ -301,7 +311,7 @@ public class GreenHomeTestRunner {
                 IllegalArgumentException.class, () -> MatKhau.taoHash(new char[0]));
     }
 
-    /** Nhóm 3: Kiểm thử nghiệp vụ Bán hàng, VAT 10%, KM-05 và Tích điểm (10 ca). */
+    /** Nhóm 3: Kiểm thử nghiệp vụ Bán hàng, VAT 10%, KM-05 và Tích điểm (10 ca: T20..T29). */
     private static void chayNhom3NghiepVuBanHang() {
         System.out.println("\n[3] KIEM THU NGHIEP VU BAN HANG (VAT 10%, KM-05, TICH DIEM)");
 
@@ -404,7 +414,7 @@ public class GreenHomeTestRunner {
                 });
     }
 
-    /** Nhóm 4: Kiểm thử nghiệp vụ Đổi/trả 7 ngày, Khách hàng và Tổng hợp Thống kê (5 ca). */
+    /** Nhóm 4: Kiểm thử nghiệp vụ Đổi/trả 7 ngày, Khách hàng và Tổng hợp Thống kê (5 ca: T30..T34). */
     private static void chayNhom4NghiepVuDoiTraVaKhac() {
         System.out.println("\n[4] KIEM THU DOI TRA 7 NGAY, KHACH HANG & TONG HOP THONG KE");
 
@@ -485,9 +495,9 @@ public class GreenHomeTestRunner {
                 });
     }
 
-    /** Nhóm 5: Kiểm thử tính năng hoàn thiện thực tế (Excel .xlsx, QR, SĐT, Tiêu chí KM, Trạng thái tự động). */
+    /** Nhóm 5: Kiểm thử tính năng nâng cao (Excel .xlsx, QR, SĐT, Tiêu chí KM, Hoàn tác, Nhập tồn Excel: T35..T62). */
     private static void chayNhom5NghiepVuMoRong() {
-        System.out.println("\n[5] KIEM THU EXCEL XLSX, QR THANH TOAN, TIM SDT, TIEU CHI KM & TRANG THAI TU DONG");
+        System.out.println("\n[5] KIEM THU EXCEL XLSX, QR THANH TOAN, TIM SDT, TIEU CHI KM, HOAN TAC & CONG TON EXCEL");
 
         kiemTra("T35 Normal - ExcelXlsx ghi và đọc lại file .xlsx giữ nguyên tiếng Việt & ký tự XML", () -> {
             Path temp = null;
@@ -616,18 +626,15 @@ public class GreenHomeTestRunner {
             KhachHang khVangLai = new KhachHang(KhachHang.MA_KHACH_VANG_LAI, "Khách vãng lai",
                     KhachHang.SDT_KHACH_VANG_LAI, "", 0);
 
-            // 1. Hóa đơn tiền mặt có tienKhachDua, tienThoi & diemSuDung (70 điểm = 70.000đ)
             HoaDon hdTienMat = new HoaDon("HD00000088", LocalDateTime.now(), PhuongThucThanhToan.TIEN_MAT, khVangLai, nv, null);
             hdTienMat.setTienKhachDua(new BigDecimal("12000000.00"));
             hdTienMat.setTienThoi(new BigDecimal("1000000.00"));
             hdTienMat.setDiemSuDung(70);
             new ChiTietHoaDon(1, 12_000_000, "SN-TV55-001", 1_000_000, sp, hdTienMat, null);
 
-            // 2. Hóa đơn cũ chưa có thông tin thanh toán (3 cột NULL)
             HoaDon hdCu = new HoaDon("HD00000069", LocalDateTime.now(), PhuongThucThanhToan.CHUYEN_KHOAN, khVangLai, nv, null);
             new ChiTietHoaDon(1, 12_000_000, "", 0, sp, hdCu, null);
 
-            // 3. Phiếu đổi/trả có văn bản tiếng Việt dài
             PhieuDoiTraDTO phieuDT = new PhieuDoiTraDTO(
                     "DT00000009", "HD00000088", "NV0001", "Nguyễn Văn A", "Trần Minh Quân",
                     "Khách vãng lai", KhachHang.SDT_KHACH_VANG_LAI,
@@ -909,7 +916,6 @@ public class GreenHomeTestRunner {
             xacNhanDung(baoCao.getGhiChu().contains(bcDoanhThu.getDanhSachKpi().get(0).getGiaTri()),
                     "Ghi chú đối khớp 100% tổng bán hàng với Tab Doanh thu (40.000.000 đ)");
 
-            // Biên 100% khách vãng lai & biên 0 hóa đơn (không chia 0)
             DuLieuThongKeDTO chiVangLai = new DuLieuThongKeDTO(
                     List.of(new DongBanThongKeDTO("HD00000009", homNay, KhachHang.MA_KHACH_VANG_LAI, "Khách vãng lai",
                             "SP000001", "Smart Tivi", 1, new BigDecimal("15000000"))),
@@ -961,14 +967,12 @@ public class GreenHomeTestRunner {
                     "", 18_990_000, "A3090", "Cái", "", TinhTrangSP.DangBan, 10, 0, 2);
             Map<String, String> temTam = new HashMap<>();
 
-            // 1. Khớp maSP, model và tem ngoài qua BanHangBUS
             xacNhanBang(sp1, BanHangBUS.timSanPhamTheoMaQuet(List.of(sp1), "sp0001", temTam), "Khớp theo maSP không phân biệt hoa thường");
             xacNhanBang(sp1, BanHangBUS.timSanPhamTheoMaQuet(List.of(sp1), "A3090", temTam), "Khớp theo model sản phẩm");
             xacNhanBang(null, BanHangBUS.timSanPhamTheoMaQuet(List.of(sp1), "8934588012228", temTam), "Tem chưa gắn trả null");
             temTam.put("8934588012228", "SP0001");
             xacNhanBang(sp1, BanHangBUS.timSanPhamTheoMaQuet(List.of(sp1), "8934588012228", temTam), "Tem đã gắn tạm khớp đúng SP0001");
 
-            // 2. Sinh ảnh QR ghép nối thuần Java
             BufferedImage qr = MaQRGhepNoi.ve("http://192.168.1.20:54321/0123456789abcdef/", 6);
             xacNhanBang(246, qr.getWidth(), "Ảnh QR Version 4 (33 + 8 lề) * 6 = 246px");
             xacNhanBang(246, qr.getHeight(), "Ảnh QR phải là hình vuông");
@@ -980,7 +984,6 @@ public class GreenHomeTestRunner {
             }
             xacNhanDung(chanQuaDai, "URI > 78 byte phải ném IllegalArgumentException");
 
-            // 3. Kiểm thử HTTP LAN server thực tế trên 127.0.0.1
             AtomicInteger demThem = new AtomicInteger(0);
             AtomicBoolean daGoiKetThuc = new AtomicBoolean(false);
             Map<String, String> mapPhien = new HashMap<>();
@@ -1006,7 +1009,6 @@ public class GreenHomeTestRunner {
                 String origin = "http://" + goc.getAuthority();
                 HttpClient client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build();
 
-                // GET 3 tài nguyên giao diện web & redirect khi thiếu dấu /
                 for (String tep : new String[]{"", "scan.js", "decoder.js"}) {
                     HttpResponse<String> r = client.send(
                             HttpRequest.newBuilder(goc.resolve(tep)).GET().build(),
@@ -1023,7 +1025,6 @@ public class GreenHomeTestRunner {
                 String dev1 = "0123456789abcdef0123456789abcdef";
                 String dev2 = "fedcba9876543210fedcba9876543210";
 
-                // Chặn sai Origin (403)
                 HttpResponse<String> rSaiOrigin = client.send(
                         HttpRequest.newBuilder(goc.resolve("pair"))
                                 .header("Origin", "http://evil.local")
@@ -1031,7 +1032,6 @@ public class GreenHomeTestRunner {
                         HttpResponse.BodyHandlers.ofString());
                 xacNhanBang(403, rSaiOrigin.statusCode(), "POST sai Origin phải bị chặn 403");
 
-                // Ghép nối thiết bị 1 thành công (200) & chặn thiết bị 2 (409)
                 HttpResponse<String> rPair1 = client.send(
                         HttpRequest.newBuilder(goc.resolve("pair"))
                                 .header("Origin", origin)
@@ -1046,7 +1046,6 @@ public class GreenHomeTestRunner {
                         HttpResponse.BodyHandlers.ofString());
                 xacNhanBang(409, rPair2.statusCode(), "Thiết bị thứ 2 phải bị từ chối 409");
 
-                // Quét mã model + gửi trùng cùng ID (idempotent: chỉ cộng 1 lần!)
                 String id1 = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
                 String bodyScan = "device=" + dev1 + "&id=" + id1 + "&code=A3090&sku=";
                 HttpResponse<String> rScan1 = client.send(
@@ -1066,7 +1065,6 @@ public class GreenHomeTestRunner {
                 xacNhanBang("SP0001 · SL: 1", rReplay.body(), "Idempotent: không cộng trùng thành SL 2");
                 xacNhanBang(1, demThem.get(), "Số lượt xử lý thực tế phải giữ nguyên là 1");
 
-                // Luồng tem ngoài UNKNOWN -> bind -> quét lại lần 2 tự cộng
                 String id2 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
                 HttpResponse<String> rUnknown = client.send(
                         HttpRequest.newBuilder(goc.resolve("scan"))
@@ -1091,7 +1089,6 @@ public class GreenHomeTestRunner {
                         HttpResponse.BodyHandlers.ofString());
                 xacNhanBang("SP0001 · SL: 3", rScanBound.body(), "Quét lại tem đã gắn tự động cộng SL lên 3");
 
-                // Kết thúc phiên
                 HttpResponse<String> rFinish = client.send(
                         HttpRequest.newBuilder(goc.resolve("finish"))
                                 .header("Origin", origin)
@@ -1103,9 +1100,143 @@ public class GreenHomeTestRunner {
                 throw new RuntimeException(ex);
             }
         });
+
+        kiemTra("T61 Normal + Boundary + Abnormal - QuanLyHoanTac (LIFO, giới hạn 20 bước, xoaTatCa & chặn null)", () -> {
+            QuanLyHoanTac ql = new QuanLyHoanTac();
+            xacNhanDung(!ql.coTheHoanTac(), "Mới khởi tạo phải chưa có bước hoàn tác");
+            xacNhanBang(0, ql.soBuoc(), "Số bước ban đầu = 0");
+            xacNhanBang(null, ql.xemBuocGanNhat(), "xemBuocGanNhat() khi rỗng trả null");
+            xacNhanBang(null, ql.hoanTac(), "hoanTac() khi rỗng trả null");
+
+            List<String> lichSuThucThi = new ArrayList<>();
+            ql.ghiNhan("Bước 1", () -> lichSuThucThi.add("UNDO_1"));
+            ql.ghiNhan("Bước 2", () -> lichSuThucThi.add("UNDO_2"));
+            xacNhanDung(ql.coTheHoanTac(), "Có 2 bước hoàn tác");
+            xacNhanBang(2, ql.soBuoc(), "soBuoc() == 2");
+            xacNhanBang("Bước 2", ql.xemBuocGanNhat(), "Đỉnh ngăn xếp là Bước 2 (LIFO)");
+
+            xacNhanBang("Bước 2", ql.hoanTac(), "Hoàn tác lần 1 lấy Bước 2");
+            xacNhanBang("Bước 1", ql.hoanTac(), "Hoàn tác lần 2 lấy Bước 1");
+            xacNhanBang(List.of("UNDO_2", "UNDO_1"), lichSuThucThi, "Thực thi đúng thứ tự LIFO");
+            xacNhanDung(!ql.coTheHoanTac(), "Sau khi hoàn tác hết phải rỗng");
+
+            // Biên giới hạn 20 bước: ghi 25 bước -> chỉ giữ 20 bước gần nhất (Bước 6 .. Bước 25)
+            for (int i = 1; i <= 25; i++) {
+                final int buoc = i;
+                ql.ghiNhan("Thao tác #" + buoc, () -> { });
+            }
+            xacNhanBang(QuanLyHoanTac.GIOI_HAN_BUOC, ql.soBuoc(), "Tối đa giữ 20 bước");
+            xacNhanBang("Thao tác #25", ql.xemBuocGanNhat(), "Bước mới nhất là #25");
+            for (int i = 25; i >= 6; i--) {
+                xacNhanBang("Thao tác #" + i, ql.hoanTac(), "Hoàn tác ngược từ #25 về #6");
+            }
+            xacNhanBang(null, ql.hoanTac(), "5 bước cũ nhất (#1..#5) đã bị đẩy ra khỏi ngăn xếp");
+
+            ql.ghiNhan("Tạm", () -> { });
+            ql.xoaTatCa();
+            xacNhanBang(0, ql.soBuoc(), "xoaTatCa() làm sạch ngăn xếp");
+
+            boolean chanNull = false;
+            try {
+                ql.ghiNhan(null, () -> { });
+            } catch (NullPointerException ex) {
+                chanNull = true;
+            }
+            xacNhanDung(chanNull, "Chặn mô tả null trong QuanLyHoanTac.ghiNhan()");
+        });
+
+        kiemTra("T62 Normal + Boundary + Abnormal - Cộng tồn kho Excel hàng loạt (SanPhamBUS.apDungCongTonExcel & congTonExcel)", () -> {
+            ThuongHieu th = new ThuongHieu("TH001", "Samsung");
+            SanPham spHet = new SanPham("SP0001", "Smart TV 55", DanhMucSP.TIVI, th,
+                    "", 12_000_000, "UA55", "Cái", "", TinhTrangSP.HetHang, 0, 0, 2);
+            SanPham spDangBan = new SanPham("SP0002", "Tủ lạnh 350L", DanhMucSP.TU_LANH, th,
+                    "", 9_500_000, "RT35", "Cái", "", TinhTrangSP.DangBan, 5, 1, 2);
+            SanPham spNgungBan = new SanPham("SP0003", "Loa đời cũ", DanhMucSP.PHU_KIEN_DIEN_TU, th,
+                    "", 1_500_000, "OLD", "Cái", "", TinhTrangSP.NgungBan, 2, 0, 1);
+            List<SanPham> khoGoc = List.of(spHet, spDangBan, spNgungBan);
+
+            Path tempHopLe = null;
+            Path tempLoiMa = null;
+            Path tempTrungMa = null;
+            Path tempSoAm = null;
+            try {
+                // 1. Normal + Boundary: cộng tồn từ 0 -> 10 (HetHang -> DangBan), giữ nguyên NgungBan
+                tempHopLe = Files.createTempFile("gh_congton_ok_", ".xlsx");
+                ExcelXlsx.ghi(tempHopLe,
+                        List.of("maSP", "soLuongNhap"),
+                        List.of(
+                                List.of("SP0001", "10"),
+                                List.of("sp0002", "7"),
+                                List.of("SP0003", "4")));
+                List<SanPham> ketQua = SanPhamBUS.apDungCongTonExcel(tempHopLe, khoGoc);
+                xacNhanBang(3, ketQua.size(), "Cập nhật đủ 3 sản phẩm");
+                xacNhanBang(10, ketQua.get(0).getSoLuongTon(), "SP0001: 0 + 10 = 10");
+                xacNhanBang(TinhTrangSP.DangBan, ketQua.get(0).getTinhTrang(), "SP0001 tự chuyển HetHang -> DangBan");
+                xacNhanBang(12, ketQua.get(1).getSoLuongTon(), "SP0002: 5 + 7 = 12");
+                xacNhanBang(11, ketQua.get(1).getSoLuongCoTheBan(), "SP0002 sẵn bán: 12 - 1 lỗi = 11");
+                xacNhanBang(6, ketQua.get(2).getSoLuongTon(), "SP0003: 2 + 4 = 6");
+                xacNhanBang(TinhTrangSP.NgungBan, ketQua.get(2).getTinhTrang(), "SP0003 giữ nguyên NgungBan");
+
+                // 2. Abnormal: mã SP chưa tồn tại trong CSDL
+                tempLoiMa = Files.createTempFile("gh_congton_missing_", ".xlsx");
+                ExcelXlsx.ghi(tempLoiMa, List.of("maSP", "soLuongNhap"), List.of(List.of("SP9999", "5")));
+                boolean chanMaLa = false;
+                try {
+                    SanPhamBUS.apDungCongTonExcel(tempLoiMa, khoGoc);
+                } catch (IllegalArgumentException ex) {
+                    chanMaLa = ex.getMessage().contains("SP9999");
+                }
+                xacNhanDung(chanMaLa, "Chặn mã sản phẩm chưa có trong SQL Server");
+
+                // 3. Abnormal: trùng mã SP trong cùng file Excel
+                tempTrungMa = Files.createTempFile("gh_congton_dup_", ".xlsx");
+                ExcelXlsx.ghi(tempTrungMa, List.of("maSP", "soLuongNhap"),
+                        List.of(List.of("SP0001", "3"), List.of("SP0001", "5")));
+                boolean chanTrung = false;
+                try {
+                    SanPhamBUS.apDungCongTonExcel(tempTrungMa, khoGoc);
+                } catch (IllegalArgumentException ex) {
+                    chanTrung = ex.getMessage().contains("lặp");
+                }
+                xacNhanDung(chanTrung, "Chặn mã sản phẩm lặp trong cùng file Excel");
+
+                // 4. Abnormal: soLuongNhap <= 0
+                tempSoAm = Files.createTempFile("gh_congton_zero_", ".xlsx");
+                ExcelXlsx.ghi(tempSoAm, List.of("maSP", "soLuongNhap"), List.of(List.of("SP0001", "0")));
+                boolean chanSoKhong = false;
+                try {
+                    SanPhamBUS.apDungCongTonExcel(tempSoAm, khoGoc);
+                } catch (IllegalArgumentException ex) {
+                    chanSoKhong = ex.getMessage().contains("soLuongNhap");
+                }
+                xacNhanDung(chanSoKhong, "Chặn số lượng nhập <= 0");
+
+                // 5. Abnormal: congTonExcel chặn khi chưa đăng nhập
+                boolean chanChuaDN = false;
+                try {
+                    new SanPhamBUS(null).congTonExcel(ketQua);
+                } catch (SecurityException ex) {
+                    chanChuaDN = true;
+                }
+                xacNhanDung(chanChuaDN, "congTonExcel() chặn khi chưa đăng nhập");
+            } catch (Exception ex) {
+                throw new RuntimeException(ex);
+            } finally {
+                for (Path p : new Path[]{tempHopLe, tempLoiMa, tempTrungMa, tempSoAm}) {
+                    if (p != null) {
+                        try { Files.deleteIfExists(p); } catch (Exception ignored) { }
+                    }
+                }
+            }
+        });
     }
 
-    /** Các hàm khẳng định kết quả kiểm thử (Assert helpers). */
+    /**
+     * Thực thi một ca kiểm thử thông thường hoặc biên và ghi nhận kết quả PASS/FAIL.
+     *
+     * @param tenTest Tên mô tả ca kiểm thử
+     * @param noiDung Khối lệnh kiểm thử
+     */
     private static void kiemTra(String tenTest, Runnable noiDung) {
         tongSoTest++;
         try {
@@ -1118,6 +1249,13 @@ public class GreenHomeTestRunner {
         }
     }
 
+    /**
+     * Thực thi một ca kiểm thử ngoại lệ và xác nhận đúng lớp ngoại lệ kỳ vọng được ném ra.
+     *
+     * @param tenTest    Tên mô tả ca kiểm thử
+     * @param loaiKyVong Lớp ngoại lệ kỳ vọng
+     * @param noiDung    Khối lệnh gây ra ngoại lệ
+     */
     private static void kiemTraNgoaiLe(String tenTest, Class<? extends Throwable> loaiKyVong, Runnable noiDung) {
         tongSoTest++;
         try {
@@ -1135,18 +1273,39 @@ public class GreenHomeTestRunner {
         }
     }
 
+    /**
+     * Khẳng định hai đối tượng bằng nhau theo {@code equals()}.
+     *
+     * @param kyVong Giá trị kỳ vọng
+     * @param thucTe Giá trị thực tế
+     * @param moTa   Thông báo mô tả khi sai lệch
+     */
     private static void xacNhanBang(Object kyVong, Object thucTe, String moTa) {
         if (kyVong == null ? thucTe != null : !kyVong.equals(thucTe)) {
             throw new AssertionError(moTa + " | Kỳ vọng: " + kyVong + ", Thực tế: " + thucTe);
         }
     }
 
+    /**
+     * Khẳng định hai số thực bằng nhau trong ngưỡng sai số cho phép.
+     *
+     * @param kyVong Giá trị kỳ vọng
+     * @param thucTe Giá trị thực tế
+     * @param saiSo  Sai số tuyệt đối tối đa cho phép
+     * @param moTa   Thông báo mô tả khi sai lệch
+     */
     private static void xacNhanBang(double kyVong, double thucTe, double saiSo, String moTa) {
         if (Math.abs(kyVong - thucTe) > saiSo) {
             throw new AssertionError(moTa + " | Kỳ vọng: " + kyVong + ", Thực tế: " + thucTe);
         }
     }
 
+    /**
+     * Khẳng định điều kiện logic là {@code true}.
+     *
+     * @param dieuKien Biểu thức điều kiện cần kiểm tra
+     * @param moTa     Thông báo mô tả khi điều kiện sai
+     */
     private static void xacNhanDung(boolean dieuKien, String moTa) {
         if (!dieuKien) {
             throw new AssertionError(moTa);

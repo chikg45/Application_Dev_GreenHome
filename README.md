@@ -8,7 +8,7 @@
 ![UI](https://img.shields.io/badge/UI-Java%20Swing%20(Light%20Mode)-10B981?style=flat-square)
 ![Database](https://img.shields.io/badge/SQL%20Server-QuanLyBanHang%20(17%20b%E1%BA%A3ng)-CC2927?style=flat-square&logo=microsoftsqlserver&logoColor=white)
 ![Reports](https://img.shields.io/badge/Reports-JasperReports%206.21.3-2563EB?style=flat-square)
-![Tests](https://img.shields.io/badge/Automated%20Tests-59%2F59%20PASS-16A34A?style=flat-square)
+![Tests](https://img.shields.io/badge/Automated%20Tests-62%2F62%20PASS-16A34A?style=flat-square)
 
 </div>
 
@@ -31,13 +31,13 @@
 
 | Thành phần | Công nghệ / Thư viện trong dự án | Vai trò |
 | :--- | :--- | :--- |
-| **Ngôn ngữ & Giao diện** | Java 17 (`JavaSE-17`), Java Swing (`Studio Light Mode`) | Giao diện desktop mượt, chuẩn màu `UiTheme` / `LightTheme`, hỗ trợ phím tắt toàn cục |
+| **Ngôn ngữ & Giao diện** | Java 17 (`JavaSE-17`), Java Swing (`Studio Light Mode`) | Giao diện desktop mượt, chuẩn màu `UiTheme` / `LightTheme`, hỗ trợ phím tắt toàn cục & hoàn tác `Ctrl + Z` |
 | **Cơ sở dữ liệu** | Microsoft SQL Server (`QuanLyBanHang`), `mssql-jdbc-13.2.0.jre11.jar` | 17 bảng chuẩn 3NF, 3 `SEQUENCE`, 10 chỉ mục `IX_GH_*`, `READ_COMMITTED_SNAPSHOT ON` |
 | **In ấn & Báo cáo** | JasperReports `6.21.3` + 5 thư viện phụ thuộc trong `lib/` | Xuất & xem trước PDF cho `HoaDon.jrxml` và `PhieuDoiTra.jrxml` |
-| **Thanh toán** | Tiền mặt (tính tiền thối) & Chuyển khoản **VietQR** (Timo `963388`) | Tạo mã QR chuẩn `compact2` tự điền số tiền và nội dung chuyển khoản |
-| **Nhập / Xuất Excel** | `util.ExcelXlsx` (đọc/ghi `.xlsx` thuần Java) | Tải mẫu Excel & nhập sản phẩm hàng loạt không cần cài thêm thư viện ngoài |
+| **Thanh toán & Quét mã** | Tiền mặt, **VietQR** (Timo `963388`) & Quét mã LAN/Webcam (`DichVuQuetMaDienThoai`) | Tạo mã QR `compact2` tự điền số tiền và ghép nối camera điện thoại/webcam quét mã vạch |
+| **Nhập / Xuất Excel** | `util.ExcelXlsx` (đọc/ghi `.xlsx` thuần Java) | Tải mẫu Excel, nhập sản phẩm mới & cộng tồn kho hàng loạt không cần thư viện ngoài |
 | **Bảo mật** | `util.MatKhau` (PBKDF2-HMAC-SHA256 & tương thích SHA-256) | Băm mật khẩu an toàn, không lưu plain-text, kiểm tra quyền Quản lý tại tầng BUS |
-| **Kiểm thử tự động** | `test.GreenHomeTestRunner` (`59` test cases) | Kiểm thử Normal / Boundary / Abnormal cho Entity, Nghiệp vụ, Excel, VietQR, Jasper |
+| **Kiểm thử tự động** | `test.GreenHomeTestRunner` (`62` test cases) | Kiểm thử Normal / Boundary / Abnormal cho Entity, Nghiệp vụ, Excel, VietQR, Jasper, Quét mã, Hoàn tác |
 
 ---
 

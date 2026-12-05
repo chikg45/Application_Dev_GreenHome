@@ -48,6 +48,7 @@ import javax.swing.text.JTextComponent;
 import ui.theme.UiTheme;
 import util.HoTroPhimTat;
 import util.PhienDangNhap;
+import util.QuanLyHoanTac;
 
 /**
  * Khung cua so chinh cua he thong Green Home (Studio Light Mode).
@@ -118,6 +119,11 @@ public class MainFrame extends JFrame {
                 goiHanhDongTabHienTai("XOA_MUC");
             }
         });
+        dangKyPhim(im, am, KeyStroke.getKeyStroke(KeyEvent.VK_Z, InputEvent.CTRL_DOWN_MASK), "UNDO", () -> {
+            if (!(KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner() instanceof JTextComponent)) {
+                goiHanhDongTabHienTai("HOAN_TAC");
+            }
+        });
         dangKyPhim(im, am, KeyStroke.getKeyStroke(KeyEvent.VK_S, InputEvent.CTRL_DOWN_MASK), "SAVE",
                 () -> goiHanhDongTabHienTai("LUU_THANH_TOAN"));
         dangKyPhim(im, am, KeyStroke.getKeyStroke(KeyEvent.VK_F9, 0), "F9",
@@ -147,6 +153,10 @@ public class MainFrame extends JFrame {
     }
 
     private void goiHanhDongTabHienTai(String hanhDong) {
+        if ("HOAN_TAC".equals(hanhDong)) {
+            xuLyHoanTac();
+            return;
+        }
         String tab = lblTieuDeTrang.getText();
         JPanel page = pnlTrangMap.get(tab);
         if (page == null) return;
@@ -165,6 +175,21 @@ public class MainFrame extends JFrame {
         } else if ("TIM_KIEM".equals(hanhDong)) {
             JTextField txt = timTextFieldDauTien(page);
             if (txt != null) { txt.requestFocusInWindow(); txt.selectAll(); }
+        }
+    }
+
+    private void xuLyHoanTac() {
+        if (!QuanLyHoanTac.getInstance().coTheHoanTac()) {
+            UiTheme.hienThiThongBao(this, "Không có thao tác nào để hoàn tác.");
+            return;
+        }
+        try {
+            String moTa = QuanLyHoanTac.getInstance().hoanTac();
+            if (moTa != null) {
+                UiTheme.hienThiThongBao(this, "Đã hoàn tác: " + moTa);
+            }
+        } catch (RuntimeException ex) {
+            UiTheme.hienThiLoi(this, ex);
         }
     }
 
@@ -501,6 +526,7 @@ public class MainFrame extends JFrame {
         int result = JOptionPane.showConfirmDialog(this, "Bạn có muốn đăng xuất không?",
                 "Xác nhận đăng xuất", JOptionPane.YES_NO_OPTION);
         if (result == JOptionPane.YES_OPTION) {
+            QuanLyHoanTac.getInstance().xoaTatCa();
             new DangNhapBUS().dangXuat();
             PhienDangNhap.ketThuc();
             new LoginFrame().setVisible(true);
