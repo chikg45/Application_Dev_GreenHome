@@ -9,6 +9,7 @@ import enums.DanhMucSP;
 import enums.TinhTrangSP;
 import java.awt.BorderLayout;
 import java.awt.Component;
+import java.awt.Dialog;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
@@ -24,10 +25,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import javax.swing.Box;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JDialog;
 import javax.swing.JLabel;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JSplitPane;
 import javax.swing.JTable;
@@ -417,23 +419,85 @@ public class PnlChonSanPham extends JPanel {
         ketThucSuaO();
         int dong = tblGioHang.getSelectedRow();
         if (dong < 0) {
-            UiTheme.hienThiThongBao(this, "Vui lòng chọn một dòng trong giỏ hàng để nhập Serial/IMEI.");
+            UiTheme.hienThiThongBao(this, "Vui lòng chọn một dòng trong giỏ hàng để nhập hoặc quét Serial/IMEI.");
             return;
         }
         String maSP = String.valueOf(mdlGioHang.getValueAt(dong, 0));
         String tenSP = String.valueOf(mdlGioHang.getValueAt(dong, 1));
         String hienTai = gioHang.laySerial(maSP);
-        String moi = JOptionPane.showInputDialog(this,
-                "Quét hoặc nhập Serial / IMEI cho " + tenSP + " (" + maSP + "):", hienTai);
-        if (moi == null) {
-            return;
-        }
-        if (moi.trim().length() > 100) {
-            UiTheme.hienThiCanhBao(this, "Serial / IMEI tối đa 100 ký tự.");
-            return;
-        }
-        gioHang.datSerial(maSP, moi);
-        capNhatBangGioHang();
+
+        JDialog dlg = new JDialog(SwingUtilities.getWindowAncestor(this),
+                "Nhập / Quét Serial - IMEI", Dialog.ModalityType.APPLICATION_MODAL);
+        dlg.setSize(480, 210);
+        dlg.setResizable(false);
+        dlg.setLocationRelativeTo(this);
+
+        JPanel pnl = new JPanel(new BorderLayout(0, 12));
+        pnl.setBackground(UiTheme.BG_SURFACE);
+        pnl.setBorder(new EmptyBorder(16, 20, 16, 20));
+
+        JPanel pnlTren = UiTheme.taoBoxDoc();
+        pnlTren.add(UiTheme.taoNhanTrai(tenSP + " (" + maSP + ")", 14, Font.BOLD, UiTheme.TEXT_PRIMARY));
+        pnlTren.add(Box.createVerticalStrut(4));
+        pnlTren.add(UiTheme.taoNhanTrai(
+                "Quét bằng máy quét cầm tay, quét điện thoại / camera hoặc nhập tay (tối đa 100 ký tự):",
+                12, Font.PLAIN, UiTheme.TEXT_MUTED));
+        pnl.add(pnlTren, BorderLayout.NORTH);
+
+        JTextField txtSerial = new JTextField(hienTai);
+        UiTheme.dinhDangInput(txtSerial);
+        JButton btnQuetDT = UiTheme.taoNutPhu("Quét ĐT / Camera");
+        btnQuetDT.setToolTipText("Quét mã Serial/IMEI bằng điện thoại hoặc webcam");
+        btnQuetDT.addActionListener(e -> QuetMaDienThoaiDialog.mo(dlg, (maQuet, gan) -> {
+            String ma = maQuet == null ? "" : maQuet.trim();
+            if (ma.isEmpty()) {
+                throw new IllegalArgumentException("Không đọc được mã Serial/IMEI.");
+            }
+            if (ma.length() > 100) {
+                throw new IllegalArgumentException("Serial/IMEI vượt quá 100 ký tự.");
+            }
+            SwingUtilities.invokeLater(() -> {
+                txtSerial.setText(ma);
+                txtSerial.requestFocusInWindow();
+                txtSerial.selectAll();
+            });
+            return "Serial/IMEI: " + ma;
+        }));
+
+        JPanel pnlNhap = new JPanel(new BorderLayout(8, 0));
+        pnlNhap.setOpaque(false);
+        pnlNhap.add(txtSerial, BorderLayout.CENTER);
+        pnlNhap.add(btnQuetDT, BorderLayout.EAST);
+        pnl.add(pnlNhap, BorderLayout.CENTER);
+
+        Runnable luu = () -> {
+            String moi = txtSerial.getText().trim();
+            if (moi.length() > 100) {
+                UiTheme.hienThiCanhBao(dlg, "Serial / IMEI tối đa 100 ký tự.");
+                return;
+            }
+            gioHang.datSerial(maSP, moi);
+            capNhatBangGioHang();
+            dlg.dispose();
+        };
+        txtSerial.addActionListener(e -> luu.run());
+
+        JPanel pnlNut = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        pnlNut.setOpaque(false);
+        JButton btnHuy = UiTheme.taoNutPhu("Hủy");
+        JButton btnLuu = UiTheme.taoNutChinh("Lưu Serial/IMEI");
+        btnHuy.addActionListener(e -> dlg.dispose());
+        btnLuu.addActionListener(e -> luu.run());
+        pnlNut.add(btnHuy);
+        pnlNut.add(btnLuu);
+        pnl.add(pnlNut, BorderLayout.SOUTH);
+
+        dlg.setContentPane(pnl);
+        SwingUtilities.invokeLater(() -> {
+            txtSerial.requestFocusInWindow();
+            txtSerial.selectAll();
+        });
+        dlg.setVisible(true);
     }
 
     private void capNhatBangGioHang() {

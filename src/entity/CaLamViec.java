@@ -4,7 +4,7 @@ import java.time.LocalTime;
 import java.util.Objects;
 
 /**
- * Thực thể Ca làm việc (Bảng dbo.CaLamViec): 3 ca cố định (Sáng, Chiều, Tối).
+ * Thực thể Ca làm việc (Bảng dbo.CaLamViec): 2 ca cố định (Ca sáng 06:00–14:00, Ca tối 14:00–22:00).
  */
 public class CaLamViec {
     private String maCa;

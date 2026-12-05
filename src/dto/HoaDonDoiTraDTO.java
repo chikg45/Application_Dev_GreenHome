@@ -12,15 +12,26 @@ public class HoaDonDoiTraDTO {
     private String tenKhachHang;
     private String soDienThoai;
     private LocalDate ngayMua;
+    private int diemSuDung;
     private List<DongHoaDonDoiTraDTO> danhSachDong;
 
     public HoaDonDoiTraDTO(String maHD, String tenKhachHang, String soDienThoai,
                            LocalDate ngayMua, List<DongHoaDonDoiTraDTO> danhSachDong) {
+        this(maHD, tenKhachHang, soDienThoai, ngayMua, 0, danhSachDong);
+    }
+
+    public HoaDonDoiTraDTO(String maHD, String tenKhachHang, String soDienThoai,
+                           LocalDate ngayMua, int diemSuDung, List<DongHoaDonDoiTraDTO> danhSachDong) {
         this.maHD = maHD;
         this.tenKhachHang = tenKhachHang;
         this.soDienThoai = soDienThoai;
         this.ngayMua = ngayMua;
+        this.diemSuDung = Math.max(0, diemSuDung);
         this.danhSachDong = new ArrayList<>(danhSachDong);
+    }
+
+    public int getDiemSuDung() {
+        return diemSuDung;
     }
 
     public String getMaHD() {

@@ -149,11 +149,11 @@ public final class HuongDanDialog {
                 """;
             case "Đổi / trả" -> """
                 • Bước 1 (NV bán hàng): Bấm [+ Tiếp nhận đổi / trả] (Ctrl + N), tìm hóa đơn gốc còn trong hạn 7 ngày bằng Mã HĐ hoặc SĐT.
-                • Bước 2: Kiểm tra Serial/IMEI gốc, số lượng còn được trả, tình trạng hàng, xem trước tiền hoàn (DT-05) & điểm thu hồi (TD-06) rồi gửi duyệt.
-                • Bước 3 (Quản lý): Mở phiếu Chờ duyệt để [Phê duyệt] / [Từ chối] và có thể bấm [In phiếu] để xem trước và in phiếu đổi/trả A4 bằng JasperReports.
+                • Bước 2: Kiểm tra Serial/IMEI gốc, số lượng còn được trả, tình trạng hàng, xem trước tiền hoàn (DT-05) & điểm hoàn lại (TD-06 — chỉ hoàn lại điểm đã dùng khi duyệt hoàn tiền) rồi gửi duyệt.
+                • Bước 3 (Quản lý): Bấm vào cột [Tình trạng SP] để sắp xếp hoặc lọc theo tình trạng; mở phiếu Chờ duyệt để [Phê duyệt] / [Từ chối] và bấm [In phiếu] để xem trước/in A4 bằng JasperReports.
                 """;
             case "Lịch làm việc" -> """
-                • Lưới lịch trực quan Thứ 2 → Chủ nhật × 3 ca cố định (Sáng 08-14h, Chiều 14-18h, Tối 18-22h), cột Hôm nay được tô nổi bật.
+                • Lưới lịch trực quan Thứ 2 → Chủ nhật × 2 ca cố định (Ca sáng 06:00–14:00, Ca tối 14:00–22:00), cột Hôm nay được tô nổi bật.
                 • Quản lý bấm [+ Phân ca] ngay trong từng ô ngày/ca (hoặc Ctrl + N), bấm [×] trên thẻ nhân viên để hủy ca (tự chặn trùng ca / nhân viên nghỉ việc) và nhấn Ctrl + Z để hoàn tác ca vừa hủy. Nhân viên chỉ xem lịch cá nhân.
                 """;
             case "Thống kê" -> """

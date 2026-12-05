@@ -25,7 +25,7 @@ public class PhieuDoiTraDTO {
     private LocalDateTime ngayLap;
     private List<DongDoiTraDTO> chiTiet;
     private BigDecimal tongTienHoan;
-    private int diemThuHoiDuKien;
+    private int diemHoanLaiDuKien;
     private String tomTatSanPham;
 
     public PhieuDoiTraDTO(String maPhieu, String maHD, String maNV, String tenNguoiLap,
@@ -33,7 +33,7 @@ public class PhieuDoiTraDTO {
                           String lyDo, String hienTrang, String phuKien, String huongXuLy,
                           String tinhTrangSP, String trangThai, LocalDateTime ngayLap,
                           List<DongDoiTraDTO> chiTiet, BigDecimal tongTienHoan,
-                          int diemThuHoiDuKien, String tomTatSanPham) {
+                          int diemHoanLaiDuKien, String tomTatSanPham) {
         this.maPhieu = maPhieu;
         this.maHD = maHD;
         this.maNV = maNV;
@@ -50,7 +50,7 @@ public class PhieuDoiTraDTO {
         this.ngayLap = ngayLap;
         this.chiTiet = new ArrayList<>(chiTiet);
         this.tongTienHoan = tongTienHoan == null ? BigDecimal.ZERO : tongTienHoan;
-        this.diemThuHoiDuKien = Math.max(0, diemThuHoiDuKien);
+        this.diemHoanLaiDuKien = Math.max(0, diemHoanLaiDuKien);
         this.tomTatSanPham = tomTatSanPham == null ? "" : tomTatSanPham;
     }
 
@@ -70,6 +70,6 @@ public class PhieuDoiTraDTO {
     public LocalDateTime getNgayLap() { return ngayLap; }
     public List<DongDoiTraDTO> getChiTiet() { return new ArrayList<>(chiTiet); }
     public BigDecimal getTongTienHoan() { return tongTienHoan; }
-    public int getDiemThuHoiDuKien() { return diemThuHoiDuKien; }
+    public int getDiemHoanLaiDuKien() { return diemHoanLaiDuKien; }
     public String getTomTatSanPham() { return tomTatSanPham; }
 }

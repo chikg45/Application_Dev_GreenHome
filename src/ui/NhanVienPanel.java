@@ -44,7 +44,7 @@ public class NhanVienPanel extends JPanel implements HoTroPhimTat {
 
     private final JTextField txtTimKiem = new JTextField();
     private final JComboBox<String> cmbVaiTro = new JComboBox<>(new String[]{
-            "Tất cả vai trò", "Nhân viên bán hàng", "Quản lý"
+            "Tất cả chức vụ", "Nhân viên bán hàng", "Quản lý"
     });
     private final JComboBox<String> cmbTrangThai = new JComboBox<>(new String[]{
             "Mọi trạng thái", "Đang làm", "Đã nghỉ", "Tài khoản khóa"
@@ -56,7 +56,7 @@ public class NhanVienPanel extends JPanel implements HoTroPhimTat {
     private final JLabel lblSoDong = UiTheme.taoNhan("0 nhân viên", 12, Font.PLAIN, UiTheme.TEXT_SUBTLE);
 
     private final DefaultTableModel mdlNhanVien = new DefaultTableModel(new String[]{
-            "Nhân viên", "Liên hệ", "Vai trò", "Tài khoản", "Trạng thái", "Sửa", "Khóa / Mở"
+            "Nhân viên", "Liên hệ", "Chức vụ", "Tài khoản", "Trạng thái", "Sửa", "Khóa / Mở"
     }, 0) {
         @Override
         public boolean isCellEditable(int row, int column) {
@@ -121,7 +121,7 @@ public class NhanVienPanel extends JPanel implements HoTroPhimTat {
         JPanel pnlChu = UiTheme.taoBoxDoc();
         pnlChu.add(UiTheme.taoNhan("Nhân viên & Tài khoản", 22, Font.BOLD, UiTheme.TEXT_PRIMARY));
         pnlChu.add(Box.createVerticalStrut(4));
-        pnlChu.add(UiTheme.taoNhan("Quản lý hồ sơ, phân quyền vai trò và trạng thái truy cập hệ thống.",
+        pnlChu.add(UiTheme.taoNhan("Quản lý hồ sơ, chức vụ, phân quyền và trạng thái truy cập hệ thống.",
                 13, Font.PLAIN, UiTheme.TEXT_MUTED));
         pnlTieuDe.add(pnlChu, BorderLayout.WEST);
 
@@ -186,6 +186,7 @@ public class NhanVienPanel extends JPanel implements HoTroPhimTat {
     private void cauHinhBang() {
         UiTheme.dinhDangBang(tblNhanVien);
         tblNhanVien.setRowHeight(56);
+        tblNhanVien.setAutoCreateRowSorter(true);
 
         DefaultTableCellRenderer boVe = new DefaultTableCellRenderer() {
             @Override
@@ -193,15 +194,20 @@ public class NhanVienPanel extends JPanel implements HoTroPhimTat {
                     boolean isSelected, boolean hasFocus, int row, int column) {
                 super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
                 setBorder(new EmptyBorder(0, 12, 0, 6));
-                setHorizontalAlignment(column >= 5 ? SwingConstants.CENTER : SwingConstants.LEFT);
+                int modelCol = table.convertColumnIndexToModel(column);
+                setHorizontalAlignment(modelCol >= 5 ? SwingConstants.CENTER : SwingConstants.LEFT);
                 if (isSelected) {
                     setBackground(UiTheme.BG_ROW_SELECTED);
                     setForeground(UiTheme.TEXT_ROW_SELECTED);
                 } else {
                     setBackground(row % 2 == 0 ? UiTheme.BG_SURFACE : UiTheme.BG_ROW_ALT);
-                    if (column == 5 || column == 6) {
+                    if (modelCol == 2) {
+                        setFont(UiTheme.font(13, Font.BOLD));
+                        setForeground("Quản lý".equals(value) ? UiTheme.ACCENT_BLUE : UiTheme.BRAND_EMERALD_DARK);
+                    } else if (modelCol == 5 || modelCol == 6) {
                         setForeground(UiTheme.ACCENT_BLUE);
-                    } else if (column == 4) {
+                    } else if (modelCol == 4) {
+                        setFont(UiTheme.font(13, Font.BOLD));
                         setForeground("Đang làm".equals(value) ? UiTheme.BRAND_EMERALD_DARK : UiTheme.TEXT_MUTED);
                     } else {
                         setForeground(UiTheme.TEXT_PRIMARY);
@@ -265,8 +271,8 @@ public class NhanVienPanel extends JPanel implements HoTroPhimTat {
                 soNgung++;
             }
 
-            String chuoiTim = (nv.getMaNV() + " " + nv.getHoTen() + " " + nv.getSdtNV() + " " + tenDangNhap)
-                    .toLowerCase(Locale.ROOT);
+            String chuoiTim = (nv.getMaNV() + " " + nv.getHoTen() + " " + nv.getSdtNV()
+                    + " " + tenDangNhap + " " + tenVaiTro).toLowerCase(Locale.ROOT);
             boolean khopVaiTro = vaiTroLoc.startsWith("Tất cả") || vaiTroLoc.equals(tenVaiTro);
             boolean khopTrangThai = "Mọi trạng thái".equals(trangThaiLoc)
                     || ("Đang làm".equals(trangThaiLoc) && nv.isDangLamViec())

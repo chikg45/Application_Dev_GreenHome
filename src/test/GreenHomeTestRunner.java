@@ -265,20 +265,20 @@ public class GreenHomeTestRunner {
             xacNhanBang(15_000_000.0, hd.tinhTongTienThanhToan(), 0.01, "HoaDon.tinhTongTienThanhToan()");
         });
 
-        kiemTra("T15 Normal + Boundary - CaLamViec.kiemTraGiaoNhau() ca liền kề vs chồng giờ", () -> {
-            CaLamViec sang = new CaLamViec("CA001", "Ca sáng", LocalTime.of(8, 0), LocalTime.of(14, 0));
-            CaLamViec chieu = new CaLamViec("CA002", "Ca chiều", LocalTime.of(14, 0), LocalTime.of(18, 0));
-            CaLamViec chong = new CaLamViec("CA003", "Ca lệch", LocalTime.of(13, 0), LocalTime.of(17, 0));
-            xacNhanDung(!sang.kiemTraGiaoNhau(chieu), "08:00-14:00 và 14:00-18:00 chạm biên KHÔNG giao nhau");
-            xacNhanDung(sang.kiemTraGiaoNhau(chong), "08:00-14:00 và 13:00-17:00 có giao nhau");
+        kiemTra("T15 Normal + Boundary - CaLamViec.kiemTraGiaoNhau() 2 ca cố định (06-14h, 14-22h) vs chồng giờ", () -> {
+            CaLamViec sang = new CaLamViec("CA001", "Ca sáng", LocalTime.of(6, 0), LocalTime.of(14, 0));
+            CaLamViec toi = new CaLamViec("CA002", "Ca tối", LocalTime.of(14, 0), LocalTime.of(22, 0));
+            CaLamViec chong = new CaLamViec("CA099", "Ca lệch", LocalTime.of(12, 0), LocalTime.of(18, 0));
+            xacNhanDung(!sang.kiemTraGiaoNhau(toi), "06:00-14:00 và 14:00-22:00 chạm biên KHÔNG giao nhau");
+            xacNhanDung(sang.kiemTraGiaoNhau(chong), "06:00-14:00 và 12:00-18:00 có giao nhau");
         });
 
         kiemTra("T16 Normal - PhanCongCaBUS.demSoCaTrongTuan() và PhanCongCa Copy Constructor", () -> {
             LocalDate dauTuan = LocalDate.of(2026, 11, 30);
             NhanVien nv = new NhanVien("NV0002", "Trần Thị B", "0912345678",
                     "079200005678", LocalDate.of(2000, 1, 1), LocalDate.of(2024, 1, 1), "HCM", null);
-            CaLamViec ca1 = new CaLamViec("CA001", "Ca sáng", LocalTime.of(8, 0), LocalTime.of(14, 0));
-            CaLamViec ca2 = new CaLamViec("CA002", "Ca chiều", LocalTime.of(14, 0), LocalTime.of(18, 0));
+            CaLamViec ca1 = new CaLamViec("CA001", "Ca sáng", LocalTime.of(6, 0), LocalTime.of(14, 0));
+            CaLamViec ca2 = new CaLamViec("CA002", "Ca tối", LocalTime.of(14, 0), LocalTime.of(22, 0));
             PhanCongCa pc1 = new PhanCongCa("PC001", dauTuan, nv, ca1);
             new PhanCongCa("PC002", dauTuan.plusDays(6), nv, ca2);
             new PhanCongCa("PC003", dauTuan.plusDays(7), nv, ca1);
@@ -592,15 +592,26 @@ public class GreenHomeTestRunner {
             xacNhanBang(macDinh, tuBus, "BanHangBUS.layKhachVangLai() trả về đúng VL00000000");
         });
 
-        kiemTra("T43 Normal - DoiTraBUS dự tính Bước 2 tiền hoàn (DT-05) & điểm thu hồi (TD-06) + SL còn lại", () -> {
+        kiemTra("T43 Normal - DoiTraBUS dự tính Bước 2 tiền hoàn (DT-05) & điểm hoàn lại (TD-06) + SL còn lại", () -> {
             DongHoaDonDoiTraDTO dong = new DongHoaDonDoiTraDTO(1, "SP0001", "Smart TV", 3,
-                    new BigDecimal("4500000.00"), "SN-OLED-9988", 1);
+                    new BigDecimal("5000000.00"), new BigDecimal("4500000.00"), "SN-OLED-9988", 1);
             xacNhanBang(2, dong.getSoLuongConLai(), "3 đã mua - 1 đã yêu cầu = 2 còn lại");
             xacNhanBang("SN-OLED-9988", dong.getSerialIMEI(), "Giữ đúng Serial/IMEI gốc");
             BigDecimal hoan = DoiTraBUS.tinhTienHoanDuKien("HOAN_TIEN", dong.getGiaThucTra(), 2);
             xacNhanBang(new BigDecimal("9000000.00"), hoan, "Hoàn 2 × 4.500.000 = 9.000.000đ");
-            xacNhanBang(90, DoiTraBUS.tinhDiemThuHoiDuKien(hoan, false), "Thu hồi 90 điểm cho thành viên");
-            xacNhanBang(0, DoiTraBUS.tinhDiemThuHoiDuKien(hoan, true), "Khách vãng lai không thu hồi điểm");
+            BigDecimal tongHD = new BigDecimal("15000000.00");
+            BigDecimal traFull = new BigDecimal("15000000.00");
+            BigDecimal traNua = new BigDecimal("7500000.00");
+            xacNhanBang(100, DoiTraBUS.tinhDiemHoanLaiDuKien("HOAN_TIEN", 100, traFull, tongHD, false),
+                    "Hoàn tiền đủ HĐ có dùng 100 điểm -> hoàn lại đủ 100 điểm");
+            xacNhanBang(50, DoiTraBUS.tinhDiemHoanLaiDuKien("HOAN_TIEN", 100, traNua, tongHD, false),
+                    "Hoàn tiền 50% HĐ có dùng 100 điểm -> hoàn lại 50 điểm");
+            xacNhanBang(0, DoiTraBUS.tinhDiemHoanLaiDuKien("HOAN_TIEN", 0, traFull, tongHD, false),
+                    "HĐ không dùng điểm -> không hoàn điểm");
+            xacNhanBang(0, DoiTraBUS.tinhDiemHoanLaiDuKien("DOI_SAN_PHAM", 100, traFull, tongHD, false),
+                    "Đổi SP tương đương dù HĐ có dùng điểm -> không hoàn điểm");
+            xacNhanBang(0, DoiTraBUS.tinhDiemHoanLaiDuKien("HOAN_TIEN", 100, traFull, tongHD, true),
+                    "Khách vãng lai -> không hoàn điểm");
             xacNhanBang(new BigDecimal("0.00"), DoiTraBUS.tinhTienHoanDuKien("DOI_SAN_PHAM", dong.getGiaThucTra(), 2),
                     "Đổi SP tương đương tiền hoàn = 0đ");
         });

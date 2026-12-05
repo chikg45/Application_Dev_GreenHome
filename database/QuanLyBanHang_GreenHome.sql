@@ -460,12 +460,42 @@ IF NOT EXISTS (SELECT 1 FROM sys.foreign_keys WHERE parent_object_id = OBJECT_ID
 GO
 
 -- 4.3 Check Constraints (bao dam khop 100% nghiep vu & ho tro VL00000000)
-IF OBJECT_ID(N'dbo.CK_Ca_ThoiGian', N'C') IS NULL
-    ALTER TABLE [dbo].[CaLamViec] WITH CHECK ADD CONSTRAINT [CK_Ca_ThoiGian] CHECK (
-        ([maCa]='CA001' AND [gioBatDau]='08:00:00' AND [gioKetThuc]='14:00:00')
-        OR ([maCa]='CA002' AND [gioBatDau]='14:00:00' AND [gioKetThuc]='18:00:00')
-        OR ([maCa]='CA003' AND [gioBatDau]='18:00:00' AND [gioKetThuc]='22:00:00')
-    );
+-- Chuan hoa du lieu CaLamViec cu (neu CSDL truoc do co 3 ca) sang dung 2 ca co dinh (Sang 06-14h, Toi 14-22h)
+IF OBJECT_ID(N'dbo.CK_Ca_ThoiGian', N'C') IS NOT NULL
+    ALTER TABLE [dbo].[CaLamViec] DROP CONSTRAINT [CK_Ca_ThoiGian];
+
+IF EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maCa = 'CA003')
+BEGIN
+    UPDATE p3
+    SET p3.trangThai = 'DA_HUY'
+    FROM dbo.PhanCongCa p3
+    WHERE p3.maCa = 'CA003'
+      AND p3.trangThai = 'DA_PHAN_CONG'
+      AND EXISTS (
+          SELECT 1 FROM dbo.PhanCongCa p2
+          WHERE p2.ngayLam = p3.ngayLam
+            AND p2.maNV = p3.maNV
+            AND p2.maCa = 'CA002'
+            AND p2.trangThai = 'DA_PHAN_CONG'
+      );
+
+    UPDATE dbo.PhanCongCa SET maCa = 'CA002' WHERE maCa = 'CA003';
+END
+
+DELETE FROM dbo.CaLamViec WHERE maCa = 'CA003';
+
+UPDATE dbo.CaLamViec
+SET tenCa = N'Ca sáng', gioBatDau = '06:00:00', gioKetThuc = '14:00:00'
+WHERE maCa = 'CA001';
+
+UPDATE dbo.CaLamViec
+SET tenCa = N'Ca tối', gioBatDau = '14:00:00', gioKetThuc = '22:00:00'
+WHERE maCa = 'CA002';
+
+ALTER TABLE [dbo].[CaLamViec] WITH CHECK ADD CONSTRAINT [CK_Ca_ThoiGian] CHECK (
+    ([maCa]='CA001' AND [gioBatDau]='06:00:00' AND [gioKetThuc]='14:00:00')
+    OR ([maCa]='CA002' AND [gioBatDau]='14:00:00' AND [gioKetThuc]='22:00:00')
+);
 
 IF OBJECT_ID(N'dbo.CK_DM_Dung7Nhom', N'C') IS NULL
     ALTER TABLE [dbo].[DanhMuc] WITH CHECK ADD CONSTRAINT [CK_DM_Dung7Nhom] CHECK (
@@ -653,10 +683,9 @@ IF NOT EXISTS (SELECT 1 FROM dbo.DanhMuc WHERE maDM = 'DM006') INSERT INTO dbo.D
 IF NOT EXISTS (SELECT 1 FROM dbo.DanhMuc WHERE maDM = 'DM007') INSERT INTO dbo.DanhMuc (maDM, tenDM) VALUES ('DM007', N'Phụ kiện điện tử');
 GO
 
--- 2. CaLamViec (3 ca co dinh)
-IF NOT EXISTS (SELECT 1 FROM dbo.CaLamViec WHERE maCa = 'CA001') INSERT INTO dbo.CaLamViec (maCa, tenCa, gioBatDau, gioKetThuc) VALUES ('CA001', N'Ca sáng', '08:00:00', '14:00:00');
-IF NOT EXISTS (SELECT 1 FROM dbo.CaLamViec WHERE maCa = 'CA002') INSERT INTO dbo.CaLamViec (maCa, tenCa, gioBatDau, gioKetThuc) VALUES ('CA002', N'Ca chiều', '14:00:00', '18:00:00');
-IF NOT EXISTS (SELECT 1 FROM dbo.CaLamViec WHERE maCa = 'CA003') INSERT INTO dbo.CaLamViec (maCa, tenCa, gioBatDau, gioKetThuc) VALUES ('CA003', N'Ca tối', '18:00:00', '22:00:00');
+-- 2. CaLamViec (2 ca co dinh: Ca sang 06:00-14:00, Ca toi 14:00-22:00)
+IF NOT EXISTS (SELECT 1 FROM dbo.CaLamViec WHERE maCa = 'CA001') INSERT INTO dbo.CaLamViec (maCa, tenCa, gioBatDau, gioKetThuc) VALUES ('CA001', N'Ca sáng', '06:00:00', '14:00:00');
+IF NOT EXISTS (SELECT 1 FROM dbo.CaLamViec WHERE maCa = 'CA002') INSERT INTO dbo.CaLamViec (maCa, tenCa, gioBatDau, gioKetThuc) VALUES ('CA002', N'Ca tối', '14:00:00', '22:00:00');
 GO
 
 -- 3. ThuongHieu (14 thuong hieu dien may)
@@ -880,46 +909,46 @@ IF NOT EXISTS (SELECT 1 FROM dbo.SanPhamKhuyenMai WHERE maSP = 'SP0018' AND maKM
 IF NOT EXISTS (SELECT 1 FROM dbo.SanPhamKhuyenMai WHERE maSP = 'SP0020' AND maKM = 'KM00000012') INSERT INTO dbo.SanPhamKhuyenMai (maSP, maKM) VALUES ('SP0020', 'KM00000012');
 GO
 
--- 10. PhanCongCa (36 ca lam viec quanh ngay hien tai)
+-- 10. PhanCongCa (36 ca lam viec quanh ngay hien tai tren 2 ca co dinh CA001, CA002)
 IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0011') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, -5, CAST(GETDATE() AS DATE)) AND maNV = 'NV0002' AND maCa = 'CA001' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0011', DATEADD(DAY, -5, CAST(GETDATE() AS DATE)), 'NV0002', 'CA001', 'DA_PHAN_CONG');
 IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0012') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, -5, CAST(GETDATE() AS DATE)) AND maNV = 'NV0005' AND maCa = 'CA002' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0012', DATEADD(DAY, -5, CAST(GETDATE() AS DATE)), 'NV0005', 'CA002', 'DA_PHAN_CONG');
-IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0013') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, -5, CAST(GETDATE() AS DATE)) AND maNV = 'NV0006' AND maCa = 'CA003' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0013', DATEADD(DAY, -5, CAST(GETDATE() AS DATE)), 'NV0006', 'CA003', 'DA_PHAN_CONG');
+IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0013') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, -5, CAST(GETDATE() AS DATE)) AND maNV = 'NV0006' AND maCa = 'CA002' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0013', DATEADD(DAY, -5, CAST(GETDATE() AS DATE)), 'NV0006', 'CA002', 'DA_PHAN_CONG');
 IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0014') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, -4, CAST(GETDATE() AS DATE)) AND maNV = 'NV0003' AND maCa = 'CA001' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0014', DATEADD(DAY, -4, CAST(GETDATE() AS DATE)), 'NV0003', 'CA001', 'DA_PHAN_CONG');
 IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0015') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, -4, CAST(GETDATE() AS DATE)) AND maNV = 'NV0007' AND maCa = 'CA002' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0015', DATEADD(DAY, -4, CAST(GETDATE() AS DATE)), 'NV0007', 'CA002', 'DA_PHAN_CONG');
-IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0016') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, -4, CAST(GETDATE() AS DATE)) AND maNV = 'NV0008' AND maCa = 'CA003' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0016', DATEADD(DAY, -4, CAST(GETDATE() AS DATE)), 'NV0008', 'CA003', 'DA_PHAN_CONG');
+IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0016') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, -4, CAST(GETDATE() AS DATE)) AND maNV = 'NV0008' AND maCa = 'CA002' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0016', DATEADD(DAY, -4, CAST(GETDATE() AS DATE)), 'NV0008', 'CA002', 'DA_PHAN_CONG');
 GO
 IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0017') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, -3, CAST(GETDATE() AS DATE)) AND maNV = 'NV0005' AND maCa = 'CA001' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0017', DATEADD(DAY, -3, CAST(GETDATE() AS DATE)), 'NV0005', 'CA001', 'DA_PHAN_CONG');
 IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0018') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, -3, CAST(GETDATE() AS DATE)) AND maNV = 'NV0006' AND maCa = 'CA002' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0018', DATEADD(DAY, -3, CAST(GETDATE() AS DATE)), 'NV0006', 'CA002', 'DA_PHAN_CONG');
-IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0019') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, -3, CAST(GETDATE() AS DATE)) AND maNV = 'NV0009' AND maCa = 'CA003' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0019', DATEADD(DAY, -3, CAST(GETDATE() AS DATE)), 'NV0009', 'CA003', 'DA_PHAN_CONG');
+IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0019') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, -3, CAST(GETDATE() AS DATE)) AND maNV = 'NV0009' AND maCa = 'CA002' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0019', DATEADD(DAY, -3, CAST(GETDATE() AS DATE)), 'NV0009', 'CA002', 'DA_PHAN_CONG');
 IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0020') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, -2, CAST(GETDATE() AS DATE)) AND maNV = 'NV0002' AND maCa = 'CA001' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0020', DATEADD(DAY, -2, CAST(GETDATE() AS DATE)), 'NV0002', 'CA001', 'DA_PHAN_CONG');
 IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0021') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, -2, CAST(GETDATE() AS DATE)) AND maNV = 'NV0008' AND maCa = 'CA002' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0021', DATEADD(DAY, -2, CAST(GETDATE() AS DATE)), 'NV0008', 'CA002', 'DA_PHAN_CONG');
-IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0022') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, -2, CAST(GETDATE() AS DATE)) AND maNV = 'NV0004' AND maCa = 'CA003' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0022', DATEADD(DAY, -2, CAST(GETDATE() AS DATE)), 'NV0004', 'CA003', 'DA_PHAN_CONG');
+IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0022') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, -2, CAST(GETDATE() AS DATE)) AND maNV = 'NV0004' AND maCa = 'CA002' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0022', DATEADD(DAY, -2, CAST(GETDATE() AS DATE)), 'NV0004', 'CA002', 'DA_PHAN_CONG');
 GO
 IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0023') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, -1, CAST(GETDATE() AS DATE)) AND maNV = 'NV0001' AND maCa = 'CA001' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0023', DATEADD(DAY, -1, CAST(GETDATE() AS DATE)), 'NV0001', 'CA001', 'DA_PHAN_CONG');
 IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0024') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, -1, CAST(GETDATE() AS DATE)) AND maNV = 'NV0005' AND maCa = 'CA002' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0024', DATEADD(DAY, -1, CAST(GETDATE() AS DATE)), 'NV0005', 'CA002', 'DA_PHAN_CONG');
-IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0025') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, -1, CAST(GETDATE() AS DATE)) AND maNV = 'NV0007' AND maCa = 'CA003' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0025', DATEADD(DAY, -1, CAST(GETDATE() AS DATE)), 'NV0007', 'CA003', 'DA_PHAN_CONG');
+IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0025') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, -1, CAST(GETDATE() AS DATE)) AND maNV = 'NV0007' AND maCa = 'CA002' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0025', DATEADD(DAY, -1, CAST(GETDATE() AS DATE)), 'NV0007', 'CA002', 'DA_PHAN_CONG');
 IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0026') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, 0, CAST(GETDATE() AS DATE)) AND maNV = 'NV0005' AND maCa = 'CA001' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0026', DATEADD(DAY, 0, CAST(GETDATE() AS DATE)), 'NV0005', 'CA001', 'DA_PHAN_CONG');
 IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0027') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, 0, CAST(GETDATE() AS DATE)) AND maNV = 'NV0006' AND maCa = 'CA002' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0027', DATEADD(DAY, 0, CAST(GETDATE() AS DATE)), 'NV0006', 'CA002', 'DA_PHAN_CONG');
-IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0028') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, 0, CAST(GETDATE() AS DATE)) AND maNV = 'NV0008' AND maCa = 'CA003' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0028', DATEADD(DAY, 0, CAST(GETDATE() AS DATE)), 'NV0008', 'CA003', 'DA_PHAN_CONG');
+IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0028') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, 0, CAST(GETDATE() AS DATE)) AND maNV = 'NV0008' AND maCa = 'CA002' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0028', DATEADD(DAY, 0, CAST(GETDATE() AS DATE)), 'NV0008', 'CA002', 'DA_PHAN_CONG');
 GO
 IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0029') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, 0, CAST(GETDATE() AS DATE)) AND maNV = 'NV0009' AND maCa = 'CA001' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0029', DATEADD(DAY, 0, CAST(GETDATE() AS DATE)), 'NV0009', 'CA001', 'DA_HUY');
 IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0030') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, 1, CAST(GETDATE() AS DATE)) AND maNV = 'NV0003' AND maCa = 'CA001' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0030', DATEADD(DAY, 1, CAST(GETDATE() AS DATE)), 'NV0003', 'CA001', 'DA_PHAN_CONG');
 IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0031') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, 1, CAST(GETDATE() AS DATE)) AND maNV = 'NV0007' AND maCa = 'CA002' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0031', DATEADD(DAY, 1, CAST(GETDATE() AS DATE)), 'NV0007', 'CA002', 'DA_PHAN_CONG');
-IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0032') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, 1, CAST(GETDATE() AS DATE)) AND maNV = 'NV0009' AND maCa = 'CA003' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0032', DATEADD(DAY, 1, CAST(GETDATE() AS DATE)), 'NV0009', 'CA003', 'DA_PHAN_CONG');
+IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0032') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, 1, CAST(GETDATE() AS DATE)) AND maNV = 'NV0009' AND maCa = 'CA002' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0032', DATEADD(DAY, 1, CAST(GETDATE() AS DATE)), 'NV0009', 'CA002', 'DA_PHAN_CONG');
 IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0033') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, 2, CAST(GETDATE() AS DATE)) AND maNV = 'NV0001' AND maCa = 'CA001' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0033', DATEADD(DAY, 2, CAST(GETDATE() AS DATE)), 'NV0001', 'CA001', 'DA_PHAN_CONG');
 IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0034') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, 2, CAST(GETDATE() AS DATE)) AND maNV = 'NV0002' AND maCa = 'CA002' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0034', DATEADD(DAY, 2, CAST(GETDATE() AS DATE)), 'NV0002', 'CA002', 'DA_PHAN_CONG');
 GO
-IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0035') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, 2, CAST(GETDATE() AS DATE)) AND maNV = 'NV0005' AND maCa = 'CA003' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0035', DATEADD(DAY, 2, CAST(GETDATE() AS DATE)), 'NV0005', 'CA003', 'DA_PHAN_CONG');
+IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0035') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, 2, CAST(GETDATE() AS DATE)) AND maNV = 'NV0005' AND maCa = 'CA002' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0035', DATEADD(DAY, 2, CAST(GETDATE() AS DATE)), 'NV0005', 'CA002', 'DA_PHAN_CONG');
 IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0036') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, 3, CAST(GETDATE() AS DATE)) AND maNV = 'NV0004' AND maCa = 'CA001' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0036', DATEADD(DAY, 3, CAST(GETDATE() AS DATE)), 'NV0004', 'CA001', 'DA_PHAN_CONG');
 IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0037') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, 3, CAST(GETDATE() AS DATE)) AND maNV = 'NV0006' AND maCa = 'CA002' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0037', DATEADD(DAY, 3, CAST(GETDATE() AS DATE)), 'NV0006', 'CA002', 'DA_PHAN_CONG');
-IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0038') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, 3, CAST(GETDATE() AS DATE)) AND maNV = 'NV0008' AND maCa = 'CA003' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0038', DATEADD(DAY, 3, CAST(GETDATE() AS DATE)), 'NV0008', 'CA003', 'DA_PHAN_CONG');
+IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0038') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, 3, CAST(GETDATE() AS DATE)) AND maNV = 'NV0008' AND maCa = 'CA002' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0038', DATEADD(DAY, 3, CAST(GETDATE() AS DATE)), 'NV0008', 'CA002', 'DA_PHAN_CONG');
 IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0039') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, 4, CAST(GETDATE() AS DATE)) AND maNV = 'NV0002' AND maCa = 'CA001' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0039', DATEADD(DAY, 4, CAST(GETDATE() AS DATE)), 'NV0002', 'CA001', 'DA_PHAN_CONG');
 IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0040') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, 4, CAST(GETDATE() AS DATE)) AND maNV = 'NV0003' AND maCa = 'CA002' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0040', DATEADD(DAY, 4, CAST(GETDATE() AS DATE)), 'NV0003', 'CA002', 'DA_PHAN_CONG');
 GO
-IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0041') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, 4, CAST(GETDATE() AS DATE)) AND maNV = 'NV0009' AND maCa = 'CA003' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0041', DATEADD(DAY, 4, CAST(GETDATE() AS DATE)), 'NV0009', 'CA003', 'DA_PHAN_CONG');
+IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0041') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, 4, CAST(GETDATE() AS DATE)) AND maNV = 'NV0009' AND maCa = 'CA002' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0041', DATEADD(DAY, 4, CAST(GETDATE() AS DATE)), 'NV0009', 'CA002', 'DA_PHAN_CONG');
 IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0042') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, 5, CAST(GETDATE() AS DATE)) AND maNV = 'NV0005' AND maCa = 'CA001' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0042', DATEADD(DAY, 5, CAST(GETDATE() AS DATE)), 'NV0005', 'CA001', 'DA_PHAN_CONG');
 IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0043') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, 5, CAST(GETDATE() AS DATE)) AND maNV = 'NV0007' AND maCa = 'CA002' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0043', DATEADD(DAY, 5, CAST(GETDATE() AS DATE)), 'NV0007', 'CA002', 'DA_PHAN_CONG');
-IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0044') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, 5, CAST(GETDATE() AS DATE)) AND maNV = 'NV0006' AND maCa = 'CA003' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0044', DATEADD(DAY, 5, CAST(GETDATE() AS DATE)), 'NV0006', 'CA003', 'DA_HUY');
+IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0044') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, 5, CAST(GETDATE() AS DATE)) AND maNV = 'NV0006' AND maCa = 'CA002' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0044', DATEADD(DAY, 5, CAST(GETDATE() AS DATE)), 'NV0006', 'CA002', 'DA_HUY');
 IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0045') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, 6, CAST(GETDATE() AS DATE)) AND maNV = 'NV0001' AND maCa = 'CA001' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0045', DATEADD(DAY, 6, CAST(GETDATE() AS DATE)), 'NV0001', 'CA001', 'DA_PHAN_CONG');
 IF NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE maPhanCong = 'PC0046') AND NOT EXISTS (SELECT 1 FROM dbo.PhanCongCa WHERE ngayLam = DATEADD(DAY, 6, CAST(GETDATE() AS DATE)) AND maNV = 'NV0008' AND maCa = 'CA002' AND trangThai = 'DA_PHAN_CONG') INSERT INTO dbo.PhanCongCa (maPhanCong, ngayLam, maNV, maCa, trangThai) VALUES ('PC0046', DATEADD(DAY, 6, CAST(GETDATE() AS DATE)), 'NV0008', 'CA002', 'DA_PHAN_CONG');
 GO

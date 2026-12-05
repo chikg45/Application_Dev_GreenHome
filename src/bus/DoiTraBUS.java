@@ -73,12 +73,28 @@ public class DoiTraBUS {
                 .setScale(2, RoundingMode.HALF_UP);
     }
 
-    /** Tính trước số điểm thu hồi dự kiến tương ứng số tiền hoàn (TD-06: 1 điểm / 100.000đ). */
-    public static int tinhDiemThuHoiDuKien(BigDecimal tongTienHoan, boolean laKhachVangLai) {
-        if (laKhachVangLai || tongTienHoan == null || tongTienHoan.signum() <= 0) {
+    /**
+     * Tính số điểm tích lũy được hoàn trả lại cho khách hàng (TD-06):
+     * Chỉ hoàn trả khi phiếu được duyệt HOÀN TIỀN, khách là thành viên và hóa đơn gốc CÓ DÙNG ĐIỂM.
+     * Nếu trả một phần hóa đơn sẽ phân bổ tỷ lệ theo giá trị hàng gốc và không vượt quá điểm đã dùng.
+     */
+    public static int tinhDiemHoanLaiDuKien(String huongXuLy, int diemSuDungHoaDon,
+                                            BigDecimal giaTriTraGoc, BigDecimal tongTienHangHoaDon,
+                                            boolean laKhachVangLai) {
+        if (laKhachVangLai || !"HOAN_TIEN".equals(huongXuLy)
+                || diemSuDungHoaDon <= 0
+                || giaTriTraGoc == null || giaTriTraGoc.signum() <= 0
+                || tongTienHangHoaDon == null || tongTienHangHoaDon.signum() <= 0) {
             return 0;
         }
-        return tongTienHoan.divideToIntegralValue(BigDecimal.valueOf(100_000)).intValue();
+        if (giaTriTraGoc.compareTo(tongTienHangHoaDon) >= 0) {
+            return diemSuDungHoaDon;
+        }
+        return BigDecimal.valueOf(diemSuDungHoaDon)
+                .multiply(giaTriTraGoc)
+                .divide(tongTienHangHoaDon, 0, RoundingMode.HALF_UP)
+                .min(BigDecimal.valueOf(diemSuDungHoaDon))
+                .intValue();
     }
 
     /** Lấy danh sách hóa đơn gốc phục vụ tra cứu lập phiếu. */
@@ -158,7 +174,7 @@ public class DoiTraBUS {
                 tenLienHe.trim(), sdt.trim(), hienTrang.trim(), phuKien.trim(), danhSachChiTiet);
     }
 
-    /** Quản lý phê duyệt hoặc từ chối phiếu đổi/trả và tính điểm thu hồi (TD-06). */
+    /** Quản lý phê duyệt hoặc từ chối phiếu đổi/trả và hoàn lại điểm đã dùng nếu được duyệt hoàn tiền (TD-06). */
     public void xetDuyet(String maPhieu, String maNVQuanLy, boolean duyet) {
         if (maPhieu == null || !maPhieu.matches("DT[0-9]{8}")) {
             throw new IllegalArgumentException("Mã phiếu đổi/trả phải có dạng DT00000001.");
@@ -173,16 +189,29 @@ public class DoiTraBUS {
             throw new IllegalArgumentException("Phiếu " + maPhieu + " không còn ở trạng thái Chờ duyệt.");
         }
 
-        int diemThuHoi = 0;
-        if (duyet && phieu.getHoaDon() != null && phieu.getHoaDon().getKhachHang() != null
-                && !phieu.getHoaDon().getKhachHang().laKhachVangLai()) {
-            BigDecimal tongHoan = tinhTongTienHoan(phieu);
-            if (tongHoan.compareTo(BigDecimal.ZERO) > 0) {
-                diemThuHoi = tongHoan.divideToIntegralValue(BigDecimal.valueOf(100_000)).intValue();
+        int diemHoanLai = 0;
+        HoaDon hdGoc = phieu.getHoaDon();
+        if (duyet && hdGoc != null && hdGoc.getKhachHang() != null
+                && !hdGoc.getKhachHang().laKhachVangLai()) {
+            int diemDaDung = hdGoc.getDiemSuDung() == null ? 0 : hdGoc.getDiemSuDung();
+            if (diemDaDung > 0) {
+                BigDecimal tongHangHD = BigDecimal.valueOf(hdGoc.tinhTongTienHang());
+                BigDecimal giaTriHoanGoc = BigDecimal.ZERO;
+                for (ChiTietPhieuDoiTra ct : phieu.getDanhSachChiTiet()) {
+                    if (ct.getHinhThucXuLy() == HinhThucXuLy.HOAN_TIEN) {
+                        double donGiaGoc = ct.getChiTietHoaDon() != null
+                                ? ct.getChiTietHoaDon().getDonGia() : ct.getDonGia();
+                        giaTriHoanGoc = giaTriHoanGoc.add(
+                                BigDecimal.valueOf(donGiaGoc).multiply(BigDecimal.valueOf(ct.getSoLuong())));
+                    }
+                }
+                if (giaTriHoanGoc.signum() > 0) {
+                    diemHoanLai = tinhDiemHoanLaiDuKien("HOAN_TIEN", diemDaDung, giaTriHoanGoc, tongHangHD, false);
+                }
             }
         }
 
-        doiTraDAO.capNhatDuyetVaKhoDiem(phieu, maNVQuanLy, duyet, diemThuHoi);
+        doiTraDAO.capNhatDuyetVaKhoDiem(phieu, maNVQuanLy, duyet, diemHoanLai);
     }
 
     private void kiemTraVaiTro(String maNV, boolean canQuanLy) {

@@ -254,7 +254,7 @@ public final class DoiTraDialog {
         return pnlNut;
     }
 
-    /** Buoc 2: Kiem tra san pham, Serial/IMEI, tinh truoc tien hoan (DT-05) & diem thu hoi (TD-06). */
+    /** Buoc 2: Kiem tra san pham, Serial/IMEI, tinh truoc tien hoan (DT-05) & diem hoan lai (TD-06). */
     public static void moLapPhieu(Component parent, DoiTraBUS doiTraBUS,
                                   HoaDonDoiTraDTO hd, Runnable khiThanhCong) {
         Window owner = SwingUtilities.getWindowAncestor(parent);
@@ -367,7 +367,7 @@ public final class DoiTraDialog {
         final JTextField txtPhuKien = taoInput("Đầy đủ phụ kiện, hộp");
         final UiTheme.RoundedPanel pnlDuKien = new UiTheme.RoundedPanel(UiTheme.BRAND_EMERALD_SOFT, UiTheme.BORDER, 10);
         final JLabel lblTienHoanDuKien = UiTheme.taoNhanTrai("Tiền hoàn dự kiến (DT-05): 0 đ", 13, Font.BOLD, UiTheme.BRAND_EMERALD_DARK);
-        final JLabel lblDiemThuHoiDuKien = UiTheme.taoNhanTrai("Điểm thu hồi dự kiến (TD-06): 0 điểm", 12, Font.BOLD, UiTheme.WARN_AMBER_TEXT);
+        final JLabel lblDiemHoanLaiDuKien = UiTheme.taoNhanTrai("Điểm hoàn lại dự kiến (TD-06): 0 điểm", 12, Font.BOLD, UiTheme.WARN_AMBER_TEXT);
         final JLabel lblTacDongKho = UiTheme.taoNhanTrai("Tác động kho khi duyệt: ", 12, Font.PLAIN, UiTheme.TEXT_PRIMARY);
 
         FormLapPhieu(HoaDonDoiTraDTO hd, JButton btnGui) {
@@ -401,7 +401,7 @@ public final class DoiTraDialog {
             pnlDuKien.setMaximumSize(new Dimension(Integer.MAX_VALUE, 96));
             pnlDuKien.add(lblTienHoanDuKien);
             pnlDuKien.add(Box.createVerticalStrut(3));
-            pnlDuKien.add(lblDiemThuHoiDuKien);
+            pnlDuKien.add(lblDiemHoanLaiDuKien);
             pnlDuKien.add(Box.createVerticalStrut(3));
             pnlDuKien.add(lblTacDongKho);
 
@@ -451,7 +451,8 @@ public final class DoiTraDialog {
             if (dong.getSoLuongConLai() <= 0 || sl <= 0) {
                 lblTienHoanDuKien.setText("Sản phẩm này đã hết lượt đổi/trả (Còn trả: 0/" + dong.getSoLuong() + ").");
                 lblTienHoanDuKien.setForeground(UiTheme.DANGER_RED);
-                lblDiemThuHoiDuKien.setText("Điểm thu hồi dự kiến (TD-06): 0 điểm");
+                lblDiemHoanLaiDuKien.setText("Điểm hoàn lại dự kiến (TD-06): 0 điểm");
+                lblDiemHoanLaiDuKien.setForeground(UiTheme.WARN_AMBER_TEXT);
                 lblTacDongKho.setText("Vui lòng chọn sản phẩm khác hoặc quay lại chọn hóa đơn khác.");
                 return;
             }
@@ -459,14 +460,31 @@ public final class DoiTraDialog {
             HinhThucXuLy huong = (HinhThucXuLy) cmbHuongXuLy.getSelectedItem();
             TinhTrangKhiDoiTra tt = (TinhTrangKhiDoiTra) cmbTinhTrang.getSelectedItem();
             BigDecimal hoan = DoiTraBUS.tinhTienHoanDuKien(huong.name(), dong.getGiaThucTra(), sl);
-            int diemTru = DoiTraBUS.tinhDiemThuHoiDuKien(hoan, laVangLai);
+            BigDecimal tongHangHD = BigDecimal.ZERO;
+            for (DongHoaDonDoiTraDTO item : hd.getDanhSachDong()) {
+                tongHangHD = tongHangHD.add(item.getDonGiaGoc().multiply(BigDecimal.valueOf(item.getSoLuong())));
+            }
+            BigDecimal giaTriTraGoc = dong.getDonGiaGoc().multiply(BigDecimal.valueOf(sl));
+            int diemHoan = DoiTraBUS.tinhDiemHoanLaiDuKien(
+                    huong.name(), hd.getDiemSuDung(), giaTriTraGoc, tongHangHD, laVangLai);
 
             lblTienHoanDuKien.setText(huong == HinhThucXuLy.HOAN_TIEN
                     ? "Tiền hoàn dự kiến (DT-05 theo giá thực trả): " + UiTheme.dinhDangTien(hoan)
                     : "Tiền hoàn dự kiến (DT-05): 0 đ (Đổi sản phẩm tương đương)");
-            lblDiemThuHoiDuKien.setText(laVangLai
-                    ? "Điểm thu hồi dự kiến (TD-06): 0 điểm (Khách vãng lai)"
-                    : "Điểm thu hồi dự kiến (TD-06): -" + diemTru + " điểm");
+            if (laVangLai) {
+                lblDiemHoanLaiDuKien.setText("Điểm hoàn lại dự kiến (TD-06): 0 điểm (Khách vãng lai)");
+                lblDiemHoanLaiDuKien.setForeground(UiTheme.TEXT_MUTED);
+            } else if (hd.getDiemSuDung() <= 0) {
+                lblDiemHoanLaiDuKien.setText("Điểm hoàn lại dự kiến (TD-06): 0 điểm (HĐ gốc không dùng điểm)");
+                lblDiemHoanLaiDuKien.setForeground(UiTheme.TEXT_MUTED);
+            } else if (huong != HinhThucXuLy.HOAN_TIEN) {
+                lblDiemHoanLaiDuKien.setText("Điểm hoàn lại dự kiến (TD-06): 0 điểm (Chỉ hoàn khi duyệt hoàn tiền)");
+                lblDiemHoanLaiDuKien.setForeground(UiTheme.WARN_AMBER_TEXT);
+            } else {
+                lblDiemHoanLaiDuKien.setText("Điểm hoàn lại dự kiến (TD-06): +" + diemHoan
+                        + " điểm (HĐ gốc đã dùng " + hd.getDiemSuDung() + " điểm)");
+                lblDiemHoanLaiDuKien.setForeground(UiTheme.BRAND_EMERALD_DARK);
+            }
             lblTacDongKho.setText("Khi Quản lý duyệt: " + moTaTacDongKho(huong, tt, sl));
         }
     }
@@ -516,9 +534,15 @@ public final class DoiTraDialog {
                         ? UiTheme.dinhDangTien(p.getTongTienHoan())
                         : "0 đ (Đổi sản phẩm tương đương)"),
                 13, Font.BOLD, UiTheme.DANGER_RED));
+        int diemHoan = p.getDiemHoanLaiDuKien();
+        String moTaDiem = diemHoan > 0
+                ? "+" + diemHoan + " điểm" + ("DA_DUYET".equals(p.getTrangThai())
+                        ? " (đã hoàn lại cho khách)"
+                        : " (hoàn lại khi duyệt hoàn tiền)")
+                : "0 điểm (chỉ hoàn khi duyệt hoàn tiền & HĐ gốc có dùng điểm)";
         pnlTongKet.add(UiTheme.taoNhanTrai(
-                "Điểm tích lũy thu hồi khi duyệt (TD-06): " + p.getDiemThuHoiDuKien() + " điểm",
-                12, Font.BOLD, UiTheme.WARN_AMBER_TEXT));
+                "Điểm tích lũy hoàn lại (TD-06): " + moTaDiem,
+                12, Font.BOLD, diemHoan > 0 ? UiTheme.BRAND_EMERALD_DARK : UiTheme.WARN_AMBER_TEXT));
         pnlThongTin.add(pnlTongKet);
         pnl.add(UiTheme.bocScrollPane(pnlThongTin), BorderLayout.CENTER);
 

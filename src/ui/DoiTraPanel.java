@@ -39,7 +39,7 @@ public class DoiTraPanel extends JPanel implements HoTroPhimTat {
 
     private static final DateTimeFormatter DINH_DANG_GIO = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
     private static final String GOI_Y_TIM_KIEM =
-            "Tìm theo: Mã phiếu, Mã HĐ, Tên/Mã SP, Serial/IMEI, Khách hàng, SĐT, Ngày lập, NV, Lý do...";
+            "Tìm theo: Mã phiếu, Mã HĐ, Tên/Mã SP, Serial/IMEI, Tình trạng SP, Khách hàng, SĐT, Lý do...";
 
     private final boolean laQuanLy;
     private final DoiTraBUS doiTraBUS;
@@ -47,8 +47,10 @@ public class DoiTraPanel extends JPanel implements HoTroPhimTat {
     private final List<PhieuDoiTraDTO> dsPhieuHienThi = new ArrayList<>();
 
     private final JTextField txtTimKiem = new JTextField();
+    private final JComboBox<String> cmbTinhTrangSP = new JComboBox<>(
+            new String[]{"Tất cả tình trạng SP", "Còn nguyên vẹn", "Lỗi kỹ thuật", "Hư hỏng"});
     private final JComboBox<String> cmbHuongXuLy = new JComboBox<>(
-            new String[]{"Tất cả hướng xử lý", "Trả hàng & hoàn tiền", "Đổi SP tương đương"});
+            new String[]{"Tất cả hướng xử lý", "Trả hàng & hoàn tiền", "Đổi SP tương đương", "Bảo hành"});
     private final JComboBox<String> cmbTrangThai = new JComboBox<>(
             new String[]{"Tất cả trạng thái", "Chờ duyệt", "Đã duyệt", "Từ chối"});
     private final JLabel lblChoDuyet = UiTheme.taoNhan("0", 22, Font.BOLD, UiTheme.WARN_AMBER);
@@ -57,7 +59,7 @@ public class DoiTraPanel extends JPanel implements HoTroPhimTat {
 
     private final DefaultTableModel mdlBang = UiTheme.taoModelBang(
             "Mã phiếu", "Mã hóa đơn", "Sản phẩm đổi/trả", "Người liên hệ", "SĐT",
-            "Hướng xử lý", "Tiền hoàn dự kiến", "Trạng thái", "Ngày lập");
+            "Tình trạng SP", "Hướng xử lý", "Tiền hoàn dự kiến", "Trạng thái", "Ngày lập");
     private final JTable tblPhieu = new JTable(mdlBang);
 
     public DoiTraPanel(boolean laQuanLy) {
@@ -170,14 +172,18 @@ public class DoiTraPanel extends JPanel implements HoTroPhimTat {
 
         JPanel pnlBoLocPhai = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         pnlBoLocPhai.setOpaque(false);
+        UiTheme.dinhDangComboBox(cmbTinhTrangSP);
         UiTheme.dinhDangComboBox(cmbHuongXuLy);
         UiTheme.dinhDangComboBox(cmbTrangThai);
-        cmbHuongXuLy.setPreferredSize(new Dimension(185, 36));
-        cmbTrangThai.setPreferredSize(new Dimension(165, 36));
+        cmbTinhTrangSP.setPreferredSize(new Dimension(170, 36));
+        cmbHuongXuLy.setPreferredSize(new Dimension(175, 36));
+        cmbTrangThai.setPreferredSize(new Dimension(155, 36));
+        pnlBoLocPhai.add(cmbTinhTrangSP);
         pnlBoLocPhai.add(cmbHuongXuLy);
         pnlBoLocPhai.add(cmbTrangThai);
 
         UiTheme.khiThayDoiText(txtTimKiem, this::locBang);
+        cmbTinhTrangSP.addActionListener(e -> locBang());
         cmbHuongXuLy.addActionListener(e -> locBang());
         cmbTrangThai.addActionListener(e -> locBang());
         pnlLoc.add(txtTimKiem, BorderLayout.CENTER);
@@ -228,6 +234,7 @@ public class DoiTraPanel extends JPanel implements HoTroPhimTat {
 
     private void cauHinhBang() {
         UiTheme.dinhDangBang(tblPhieu);
+        tblPhieu.setAutoCreateRowSorter(true);
         tblPhieu.setDefaultRenderer(Object.class, new DefaultTableCellRenderer() {
             @Override
             public Component getTableCellRendererComponent(JTable table, Object value,
@@ -241,7 +248,13 @@ public class DoiTraPanel extends JPanel implements HoTroPhimTat {
                 } else {
                     setBackground(row % 2 == 0 ? UiTheme.BG_SURFACE : UiTheme.BG_ROW_ALT);
                     setForeground(UiTheme.TEXT_PRIMARY);
-                    if (column == 7) {
+                    int modelCol = table.convertColumnIndexToModel(column);
+                    if (modelCol == 5) {
+                        setFont(UiTheme.font(13, Font.BOLD));
+                        if ("Còn nguyên vẹn".equals(value)) setForeground(UiTheme.BRAND_EMERALD_DARK);
+                        else if ("Lỗi kỹ thuật".equals(value)) setForeground(UiTheme.WARN_AMBER_TEXT);
+                        else setForeground(UiTheme.DANGER_RED);
+                    } else if (modelCol == 8) {
                         setFont(UiTheme.font(13, Font.BOLD));
                         if ("Đã duyệt".equals(value)) setForeground(UiTheme.BRAND_EMERALD_DARK);
                         else if ("Chờ duyệt".equals(value)) setForeground(UiTheme.WARN_AMBER_TEXT);
@@ -289,6 +302,7 @@ public class DoiTraPanel extends JPanel implements HoTroPhimTat {
 
     private void locBang() {
         String tuKhoa = laGoiYTimKiem() ? "" : txtTimKiem.getText().trim().toLowerCase();
+        String tinhTrangLoc = String.valueOf(cmbTinhTrangSP.getSelectedItem());
         String trangThaiLoc = String.valueOf(cmbTrangThai.getSelectedItem());
         String huongLoc = String.valueOf(cmbHuongXuLy.getSelectedItem());
         mdlBang.setRowCount(0);
@@ -296,37 +310,56 @@ public class DoiTraPanel extends JPanel implements HoTroPhimTat {
 
         for (PhieuDoiTraDTO p : dsTatCaPhieu) {
             String tenTrangThai = tenTrangThai(p.getTrangThai());
-            String tenHuong = "HOAN_TIEN".equals(p.getHuongXuLy()) ? "Trả hàng & hoàn tiền" : "Đổi SP tương đương";
+            String tenTinhTrang = tenTinhTrangSP(p.getTinhTrangSP());
+            String tenHuong = tenHuongXuLy(p.getHuongXuLy());
             String ngayLapStr = p.getNgayLap().format(DINH_DANG_GIO);
 
+            boolean khopTinhTrang = "Tất cả tình trạng SP".equals(tinhTrangLoc) || tenTinhTrang.equals(tinhTrangLoc);
             boolean khopTT = "Tất cả trạng thái".equals(trangThaiLoc) || tenTrangThai.equals(trangThaiLoc);
             boolean khopHuong = "Tất cả hướng xử lý".equals(huongLoc) || tenHuong.equals(huongLoc);
             boolean khopTK = tuKhoa.isEmpty()
                     || p.getMaPhieu().toLowerCase().contains(tuKhoa)
                     || p.getMaHD().toLowerCase().contains(tuKhoa)
                     || p.getTomTatSanPham().toLowerCase().contains(tuKhoa)
+                    || tenTinhTrang.toLowerCase().contains(tuKhoa)
                     || p.getTenLienHe().toLowerCase().contains(tuKhoa)
                     || p.getSdtLienHe().toLowerCase().contains(tuKhoa)
                     || p.getTenNguoiLap().toLowerCase().contains(tuKhoa)
                     || p.getTenNguoiDuyet().toLowerCase().contains(tuKhoa)
                     || p.getLyDo().toLowerCase().contains(tuKhoa)
                     || ngayLapStr.toLowerCase().contains(tuKhoa);
-            if (khopTT && khopHuong && khopTK) {
+            if (khopTinhTrang && khopTT && khopHuong && khopTK) {
                 dsPhieuHienThi.add(p);
                 BigDecimal hoan = p.getTongTienHoan();
+                String hienThiTienHoan = hoan.signum() > 0
+                        ? UiTheme.dinhDangTien(hoan)
+                        : ("BAO_HANH".equals(p.getHuongXuLy()) ? "0 đ (Bảo hành)" : "0 đ (Đổi mới)");
                 mdlBang.addRow(new Object[]{
                     p.getMaPhieu(),
                     p.getMaHD(),
                     p.getTomTatSanPham().isEmpty() ? "—" : p.getTomTatSanPham(),
                     p.getTenLienHe(),
                     p.getSdtLienHe(),
+                    tenTinhTrang,
                     tenHuong,
-                    hoan.signum() > 0 ? UiTheme.dinhDangTien(hoan) : "0 đ (Đổi mới)",
+                    hienThiTienHoan,
                     tenTrangThai,
                     ngayLapStr
                 });
             }
         }
+    }
+
+    private String tenHuongXuLy(String ma) {
+        if ("HOAN_TIEN".equals(ma)) return "Trả hàng & hoàn tiền";
+        if ("BAO_HANH".equals(ma)) return "Bảo hành";
+        return "Đổi SP tương đương";
+    }
+
+    private String tenTinhTrangSP(String ma) {
+        if ("CON_NGUYEN_VEN".equals(ma)) return "Còn nguyên vẹn";
+        if ("LOI_KY_THUAT".equals(ma)) return "Lỗi kỹ thuật";
+        return "Hư hỏng";
     }
 
     private String tenTrangThai(String ma) {
@@ -337,21 +370,31 @@ public class DoiTraPanel extends JPanel implements HoTroPhimTat {
 
     private void moChiTietPhieu() {
         int r = tblPhieu.getSelectedRow();
-        if (r < 0 || r >= dsPhieuHienThi.size()) {
+        if (r < 0) {
             UiTheme.hienThiThongBao(this, "Vui lòng chọn một phiếu đổi/trả trên bảng.");
             return;
         }
-        PhieuDoiTraDTO p = dsPhieuHienThi.get(r);
+        int modelRow = tblPhieu.convertRowIndexToModel(r);
+        if (modelRow < 0 || modelRow >= dsPhieuHienThi.size()) {
+            UiTheme.hienThiThongBao(this, "Vui lòng chọn một phiếu đổi/trả trên bảng.");
+            return;
+        }
+        PhieuDoiTraDTO p = dsPhieuHienThi.get(modelRow);
         DoiTraDialog.moChiTietPhieu(this, doiTraBUS, p, laQuanLy, tenTrangThai(p.getTrangThai()), this::lamMoiTuCSDL);
     }
 
     private void inPhieuDangChon() {
         int r = tblPhieu.getSelectedRow();
-        if (r < 0 || r >= dsPhieuHienThi.size()) {
+        if (r < 0) {
             UiTheme.hienThiThongBao(this, "Vui lòng chọn một phiếu đổi/trả trên bảng để in.");
             return;
         }
-        PhieuDoiTraDTO p = dsPhieuHienThi.get(r);
+        int modelRow = tblPhieu.convertRowIndexToModel(r);
+        if (modelRow < 0 || modelRow >= dsPhieuHienThi.size()) {
+            UiTheme.hienThiThongBao(this, "Vui lòng chọn một phiếu đổi/trả trên bảng để in.");
+            return;
+        }
+        PhieuDoiTraDTO p = dsPhieuHienThi.get(modelRow);
         try {
             JasperPrint banIn = InBaoCaoJasper.taoBanInPhieuDoiTra(p, tenTrangThai(p.getTrangThai()));
             InBaoCaoJasper.xemTruocVaIn(this, "Phiếu đổi/trả " + p.getMaPhieu(), banIn);

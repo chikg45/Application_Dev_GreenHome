@@ -45,7 +45,7 @@ import util.PhienDangNhap;
 import util.QuanLyHoanTac;
 
 /**
- * Man hinh Lich lam viec dang LICH TUAN TRUC QUAN (Calendar Grid Thu 2 -> Chu nhat x 3 ca co dinh).
+ * Man hinh Lich lam viec dang LICH TUAN TRUC QUAN (Calendar Grid Thu 2 -> Chu nhat x 2 ca co dinh).
  * Ho tro phan cong/huy ca truc tiep tren tung o lich cho Quan ly va xem lich ca nhan cho Nhan vien (CL-01..CL-07).
  */
 public class LichLamViecPanel extends JPanel implements HoTroPhimTat {
@@ -137,7 +137,7 @@ public class LichLamViecPanel extends JPanel implements HoTroPhimTat {
         pnlChu.add(UiTheme.taoNhan("Lịch làm việc theo tuần", 22, Font.BOLD, UiTheme.TEXT_PRIMARY));
         pnlChu.add(Box.createVerticalStrut(4));
         pnlChu.add(UiTheme.taoNhan(
-                laQuanLy ? "Lưới lịch 3 ca cố định (Sáng 08-14h, Chiều 14-18h, Tối 18-22h). Bấm '+' tại ô ngày/ca để xếp lịch, [×] để hủy hoặc Ctrl + Z để hoàn tác."
+                laQuanLy ? "Lưới lịch 2 ca cố định (Ca sáng 06:00–14:00, Ca tối 14:00–22:00). Bấm '+' tại ô ngày/ca để xếp lịch, [×] để hủy hoặc Ctrl + Z để hoàn tác."
                          : "Lịch làm việc cá nhân theo tuần đã được phân công cho " + tenNguoiDung + " (CL-02).",
                 13, Font.PLAIN, UiTheme.TEXT_MUTED));
         pnlTieuDe.add(pnlChu, BorderLayout.WEST);

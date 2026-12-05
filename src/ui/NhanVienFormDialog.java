@@ -130,7 +130,7 @@ public final class NhanVienFormDialog {
         pnlTruong.add(taoTruong("CCCD (12 số) *", txtCccd));
         pnlTruong.add(taoTruong("Ngày sinh * (dd/MM/yyyy)", txtNgaySinh));
         pnlTruong.add(taoTruong("Ngày vào làm * (dd/MM/yyyy)", txtNgayVaoLam));
-        pnlTruong.add(taoTruong("Vai trò *", cmbChonVaiTro));
+        pnlTruong.add(taoTruong("Chức vụ *", cmbChonVaiTro));
         pnlTruong.add(taoTruong("Tên đăng nhập *", txtTenDangNhap));
         pnlTruong.add(taoTruong("Địa chỉ", txtDiaChi));
 

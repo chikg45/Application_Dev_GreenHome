@@ -254,7 +254,7 @@ public final class InBaoCaoJasper {
         p.put("nhanVienLap", phieu.getTenNguoiLap());
         p.put("quanLyDuyet", phieu.getTenNguoiDuyet().isEmpty() ? "Chưa phê duyệt" : phieu.getTenNguoiDuyet());
         p.put("tongTienHoan", phieu.getTongTienHoan());
-        p.put("diemThuHoi", phieu.getDiemThuHoiDuKien());
+        p.put("diemThuHoi", phieu.getDiemHoanLaiDuKien());
         return p;
     }
 

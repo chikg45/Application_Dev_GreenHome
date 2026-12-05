@@ -58,7 +58,7 @@ flowchart LR
 - `bus/` chứa toàn bộ kiểm tra hợp lệ, tính toán nghiệp vụ và phân quyền — **không** chứa câu SQL hay component Swing.
 - `dao/` làm việc trực tiếp với SQL Server thông qua `ConnectDB.getInstance()`, dùng `PreparedStatement`, `try-with-resources`, `TRANSACTION_SERIALIZABLE` (cho Thanh toán / Đổi trả), `ConnectDB.rollbackAnToan()` và `ConnectDB.khoiPhucMacDinh()`.
 
-### Cây thư mục dự án (`98` file `.java` trong `12` package)
+### Cây thư mục dự án (`104` file `.java` trong `12` package)
 
 ```text
 Application_Dev_GreenHome-develop/
@@ -86,7 +86,7 @@ Application_Dev_GreenHome-develop/
     ├── report/       (3 file)          # InBaoCaoJasper, DongHoaDonIn, DongDoiTraIn
     ├── util/         (4 file)          # PhienDangNhap, MatKhau, ExcelXlsx, HoTroPhimTat
     ├── exception/    (1 file)          # LoiDuLieu (ngoại lệ chuẩn hóa lỗi SQL Server tiếng Việt)
-    └── test/         (1 file)          # GreenHomeTestRunner (59 ca kiểm thử tự động)
+    └── test/         (2 file)          # GreenHomeTestRunner (62 ca) & KhuyenMaiTestRunner (10 ca) = 72 ca kiểm thử tự động
 ```
 
 ---
@@ -103,11 +103,11 @@ Hệ thống hỗ trợ 2 vai trò (`QUAN_LY` và `NHAN_VIEN_BAN_HANG`) với **
 | 4 | **Khách hàng** | `KhachHangPanel` / `KhachHangBUS` / `KhachHangDAO` | Xem & Thêm/Sửa | Xem & Thêm/Sửa | Quản lý điểm tích lũy, lịch sử hóa đơn, tự động bảo vệ hồ sơ `VL00000000` (chặn sửa/xóa) |
 | 5 | **Sản phẩm** | `SanPhamPanel`, `SanPhamFormDialog` / `SanPhamBUS` / `SanPhamDAO` | Chỉ xem | Đầy đủ + Excel | 7 danh mục cố định, quản lý tồn/lỗi/sẵn bán, tự chuyển `Đang bán ↔ Hết hàng`, nhập Excel `.xlsx` |
 | 6 | **Khuyến mãi** | `KhuyenMaiPanel`, `KhuyenMaiFormDialog`, `BoChonSanPhamKMPanel` / `KhuyenMaiBUS` / `KhuyenMaiDAO` | Chỉ xem | Đầy đủ | KM chung & KM riêng (`maCode`), đơn tối thiểu, chỉ thành viên, bộ lọc tiêu chí SP, 4 trạng thái thực |
-| 7 | **Đổi / trả** | `DoiTraPanel`, `DoiTraDialog` / `DoiTraBUS` / `DoiTraDAO` | Lập phiếu | Lập & Duyệt/Từ chối | Hạn đổi trả 7 ngày (`DT-01`), hoàn tiền theo đơn giá thực trả (`DT-05`), thu hồi điểm (`TD-06`), cập nhật tồn/lỗi trong Transaction |
-| 8 | **Lịch làm việc** | `LichLamViecPanel` / `PhanCongCaBUS` / `PhanCongCaDAO` | Xem lịch | Phân công & Hủy ca | 3 ca cố định (Sáng `08-14h`, Chiều `14-18h`, Tối `18-22h`), chặn trùng ca hiệu lực |
+| 7 | **Đổi / trả** | `DoiTraPanel`, `DoiTraDialog` / `DoiTraBUS` / `DoiTraDAO` | Lập phiếu | Duyệt/Từ chối | Hạn đổi trả 7 ngày (`DT-01`), hiển thị & lọc/sắp xếp theo Tình trạng SP, hoàn tiền theo giá thực trả (`DT-05`), chỉ hoàn lại điểm đã dùng khi duyệt hoàn tiền (`TD-06`) |
+| 8 | **Lịch làm việc** | `LichLamViecPanel` / `PhanCongCaBUS` / `PhanCongCaDAO` | Xem lịch | Phân công & Hủy ca | 2 ca cố định (Ca sáng `06:00–14:00`, Ca tối `14:00–22:00`), chặn trùng ca hiệu lực, hoàn tác `Ctrl + Z` |
 | 9 | **Thương hiệu** | `ThuongHieuPanel` / `ThuongHieuBUS` / `ThuongHieuDAO` | — | Đầy đủ | Quản lý danh mục thương hiệu `TH001..TH014`, chặn xóa thương hiệu đang có sản phẩm |
-| 10 | **Thống kê** | `ThongKePanel` / `ThongKeBUS` / `ThongKeDAO` | — | Đầy đủ | 3 tab *Doanh thu*, *Sản phẩm*, *Khách hàng* (tách Thành viên & Vãng lai `VL00000000` đối soát khớp 100%) |
-| 11 | **Nhân viên** | `NhanVienPanel`, `NhanVienFormDialog` / `NhanVienBUS` / `NhanVienDAO` | — | Đầy đủ | Quản lý hồ sơ NV (`>= 18 tuổi`), tài khoản, khóa/mở hoạt động và đặt lại mật khẩu |
+| 10 | **Thống kê** | `ThongKePanel` / `ThongKeBUS` / `ThongKeDAO` | — | Đầy đủ | 4 tab *Doanh thu*, *Sản phẩm*, *Khách hàng*, *Đổi/trả* (tách Thành viên & Vãng lai `VL00000000` đối soát khớp 100%) |
+| 11 | **Nhân viên** | `NhanVienPanel`, `NhanVienFormDialog` / `NhanVienBUS` / `NhanVienDAO` | — | Đầy đủ | Quản lý hồ sơ NV (`>= 18 tuổi`), hiển thị & lọc/sắp xếp theo Chức vụ (`Quản lý` / `Nhân viên bán hàng`), tài khoản, khóa/mở và đặt lại mật khẩu |
 
 ---
 
@@ -140,10 +140,11 @@ Script **100% idempotent** (chạy từ máy trắng hay chạy lại trên CSDL
 
 > Mở **PowerShell** tại thư mục gốc dự án (nếu dùng Eclipse: `File → Import → Existing Projects into Workspace`, chọn JDK 17 rồi Run `ui.LoginFrame`).
 
-### Biên dịch toàn bộ `98` file nguồn
+### Biên dịch toàn bộ `104` file nguồn
 ```powershell
-New-Item -ItemType Directory -Force bin, bin\reports | Out-Null
+New-Item -ItemType Directory -Force bin, bin\reports, bin\quetma | Out-Null
 Copy-Item resources\reports\*.jrxml bin\reports\ -Force
+Copy-Item resources\quetma\* bin\quetma\ -Force
 $files = Get-ChildItem -Recurse -File src -Filter *.java | ForEach-Object { $_.FullName }
 javac -encoding UTF-8 -cp "lib\*" -d bin $files
 ```
@@ -153,9 +154,10 @@ javac -encoding UTF-8 -cp "lib\*" -d bin $files
 java "-Dfile.encoding=UTF-8" -cp "bin;lib\*" ui.LoginFrame
 ```
 
-### Chạy bộ kiểm thử tự động (`59/59 PASS` — chạy độc lập không cần SQL Server)
+### Chạy bộ kiểm thử tự động (`72/72 PASS` — chạy độc lập không cần SQL Server)
 ```powershell
 java "-Dfile.encoding=UTF-8" -cp "bin;lib\*" test.GreenHomeTestRunner
+java "-Dfile.encoding=UTF-8" -cp "bin;lib\*" test.KhuyenMaiTestRunner
 ```
 
 ---
@@ -188,7 +190,7 @@ java "-Dfile.encoding=UTF-8" -cp "bin;lib\*" test.GreenHomeTestRunner
 
 ### Checklist nhanh trước khi bấm tạo Pull Request
 - [ ] Mã nguồn tuân thủ đúng **3 tầng**: `ui` không gọi `dao`/`java.sql`, `bus` không chứa SQL/Swing.
-- [ ] Biên dịch sạch bằng JDK 17 (`0` lỗi) và chạy `test.GreenHomeTestRunner` đạt **`59/59 PASS | 0 FAIL`**.
+- [ ] Biên dịch sạch bằng JDK 17 (`0` lỗi) và chạy `test.GreenHomeTestRunner` (`62/62 PASS`) + `test.KhuyenMaiTestRunner` (`10/10 PASS`).
 - [ ] Không commit `bin/`, `*.class`, `config/db.properties`, `.settings/`, `.idea/`, `*.zip`.
 - [ ] Chỉ chỉnh sửa các file trong phạm vi phân hệ phụ trách (nếu cần sửa file lõi dùng chung như `ConnectDB`, `UiTheme`, `MainFrame`, trao đổi trước với nhóm).
 
