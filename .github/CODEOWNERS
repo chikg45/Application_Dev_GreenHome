@@ -1,5 +1,5 @@
 # Phân công sở hữu mã nguồn chuẩn 4 thành viên (Kiến trúc 3 tầng: ui -> bus -> dao)
-# Nhóm 08 — Green Home (88 tệp Java trong 12 package; 11 BUS <-> 11 DAO)
+# Nhóm 08 — Green Home (87 tệp Java trong 12 package; 11 BUS <-> 11 DAO)
 # Thay @github-username bằng tài khoản GitHub thực tế trước khi bật Branch Protection trên develop.
 
 # ============================================================================
@@ -9,7 +9,7 @@
 # /src/ui/ChonSanPhamPanel.java          @ttai
 # /src/ui/KhachHangKhuyenMaiPanel.java   @ttai
 # /src/ui/ThanhToanPanel.java            @ttai
-# /src/ui/QuetMaDienThoaiDialog.java     @ttai
+# /src/ui/QuetWebcamDialog.java          @ttai
 # /src/ui/HoaDonPanel.java               @ttai
 # /src/bus/BanHangBUS.java               @ttai
 # /src/bus/HoaDonBUS.java                @ttai
@@ -22,8 +22,7 @@
 # /src/entity/HoaDon.java                @ttai
 # /src/entity/ChiTietHoaDon.java         @ttai
 # /src/report/InBaoCaoJasper.java        @ttai
-# /src/util/DichVuQuetMaDienThoai.java   @ttai
-# /src/util/MaQRGhepNoi.java             @ttai
+# /src/util/DichVuQuetWebcam.java        @ttai
 # /resources/reports/                    @ttai
 # /resources/quetma/                     @ttai
 

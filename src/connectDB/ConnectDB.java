@@ -77,13 +77,15 @@ public class ConnectDB {
                 return p;
             }
         }
-        Path trucTiep = Path.of("config", "db.properties");
-        if (Files.exists(trucTiep)) {
-            return trucTiep;
-        }
-        Path tuThuMucCha = Path.of("Application_Dev_GreenHome-develop", "config", "db.properties");
-        if (Files.exists(tuThuMucCha)) {
-            return tuThuMucCha;
+        Path[] ungVien = {
+            Path.of("config", "db.properties"),
+            Path.of("Application_Dev_GreenHome", "config", "db.properties"),
+            Path.of("Application_Dev_GreenHome-develop", "config", "db.properties")
+        };
+        for (Path p : ungVien) {
+            if (Files.exists(p)) {
+                return p;
+            }
         }
         try {
             Path thuMucBin = Path.of(ConnectDB.class.getProtectionDomain().getCodeSource().getLocation().toURI());

@@ -11,8 +11,6 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Window;
-import java.awt.event.FocusAdapter;
-import java.awt.event.FocusEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.math.BigDecimal;
@@ -106,25 +104,7 @@ public final class DoiTraDialog {
         pnlLoc.setAlignmentX(Component.LEFT_ALIGNMENT);
         UiTheme.dinhDangInput(txtTim);
         txtTim.setToolTipText(GOI_Y_TIM_HD);
-        txtTim.setText(GOI_Y_TIM_HD);
-        txtTim.setForeground(UiTheme.TEXT_SUBTLE);
-        txtTim.addFocusListener(new FocusAdapter() {
-            @Override
-            public void focusGained(FocusEvent e) {
-                if (GOI_Y_TIM_HD.equals(txtTim.getText())) {
-                    txtTim.setText("");
-                    txtTim.setForeground(UiTheme.TEXT_PRIMARY);
-                }
-            }
-
-            @Override
-            public void focusLost(FocusEvent e) {
-                if (txtTim.getText().trim().isEmpty()) {
-                    txtTim.setText(GOI_Y_TIM_HD);
-                    txtTim.setForeground(UiTheme.TEXT_SUBTLE);
-                }
-            }
-        });
+        UiTheme.datPlaceholder(txtTim, GOI_Y_TIM_HD);
         UiTheme.dinhDangCheckBox(chkChiConHan);
         pnlLoc.add(UiTheme.taoNhan("Tìm kiếm:", 13, Font.BOLD, UiTheme.TEXT_MUTED), BorderLayout.WEST);
         pnlLoc.add(txtTim, BorderLayout.CENTER);

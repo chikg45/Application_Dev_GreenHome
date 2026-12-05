@@ -8,8 +8,6 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
-import java.awt.event.FocusAdapter;
-import java.awt.event.FocusEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.math.BigDecimal;
@@ -198,25 +196,7 @@ public class DoiTraPanel extends JPanel implements HoTroPhimTat {
     private void cauHinhOTimKiem() {
         UiTheme.dinhDangInput(txtTimKiem);
         txtTimKiem.setToolTipText(GOI_Y_TIM_KIEM + " (Ctrl + F)");
-        txtTimKiem.setText(GOI_Y_TIM_KIEM);
-        txtTimKiem.setForeground(UiTheme.TEXT_SUBTLE);
-        txtTimKiem.addFocusListener(new FocusAdapter() {
-            @Override
-            public void focusGained(FocusEvent e) {
-                if (laGoiYTimKiem()) {
-                    txtTimKiem.setText("");
-                    txtTimKiem.setForeground(UiTheme.TEXT_PRIMARY);
-                }
-            }
-
-            @Override
-            public void focusLost(FocusEvent e) {
-                if (txtTimKiem.getText().trim().isEmpty()) {
-                    txtTimKiem.setText(GOI_Y_TIM_KIEM);
-                    txtTimKiem.setForeground(UiTheme.TEXT_SUBTLE);
-                }
-            }
-        });
+        UiTheme.datPlaceholder(txtTimKiem, GOI_Y_TIM_KIEM);
     }
 
     private boolean laGoiYTimKiem() {

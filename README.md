@@ -8,7 +8,7 @@
 ![UI](https://img.shields.io/badge/UI-Java%20Swing%20(Light%20Mode)-10B981?style=flat-square)
 ![Database](https://img.shields.io/badge/SQL%20Server-QuanLyBanHang%20(17%20b%E1%BA%A3ng)-CC2927?style=flat-square&logo=microsoftsqlserver&logoColor=white)
 ![Reports](https://img.shields.io/badge/Reports-JasperReports%206.21.3-2563EB?style=flat-square)
-![Tests](https://img.shields.io/badge/Automated%20Tests-62%2F62%20PASS-16A34A?style=flat-square)
+![Tests](https://img.shields.io/badge/Automated%20Tests-73%2F73%20PASS-16A34A?style=flat-square)
 
 </div>
 
@@ -34,10 +34,10 @@
 | **Ngôn ngữ & Giao diện** | Java 17 (`JavaSE-17`), Java Swing (`Studio Light Mode`) | Giao diện desktop mượt, chuẩn màu `UiTheme`, hỗ trợ phím tắt toàn cục & hoàn tác `Ctrl + Z` |
 | **Cơ sở dữ liệu** | Microsoft SQL Server (`QuanLyBanHang`), `mssql-jdbc-13.2.0.jre11.jar` | 17 bảng chuẩn 3NF, 3 `SEQUENCE`, 10 chỉ mục `IX_GH_*`, `READ_COMMITTED_SNAPSHOT ON` |
 | **In ấn & Báo cáo** | JasperReports `6.21.3` + 5 thư viện phụ thuộc trong `lib/` | Xuất & xem trước PDF cho `HoaDon.jrxml` và `PhieuDoiTra.jrxml` |
-| **Thanh toán & Quét mã** | Tiền mặt, **VietQR** (Timo `963388`) & Quét mã LAN/Webcam (`DichVuQuetMaDienThoai`) | Tạo mã QR `compact2` tự điền số tiền và ghép nối camera điện thoại/webcam quét mã vạch |
+| **Thanh toán & Quét mã** | Tiền mặt, **VietQR** (Timo `963388`) & Quét Webcam laptop (`DichVuQuetWebcam`) | Tạo mã QR `compact2` tự điền số tiền và quét trực tiếp Mã SP & Serial/IMEI bằng Webcam laptop (`127.0.0.1`) |
 | **Nhập / Xuất Excel** | `util.ExcelXlsx` (đọc/ghi `.xlsx` thuần Java) | Tải mẫu Excel, nhập sản phẩm mới & cộng tồn kho hàng loạt không cần thư viện ngoài |
 | **Bảo mật** | `util.MatKhau` (PBKDF2-HMAC-SHA256 & tương thích SHA-256) | Băm mật khẩu an toàn, không lưu plain-text, kiểm tra quyền Quản lý tại tầng BUS |
-| **Kiểm thử tự động** | `test.GreenHomeTestRunner` (`62` test cases) | Kiểm thử Normal / Boundary / Abnormal cho Entity, Nghiệp vụ, Excel, VietQR, Jasper, Quét mã, Hoàn tác |
+| **Kiểm thử tự động** | `test.GreenHomeTestRunner` (`63`) + `KhuyenMaiTestRunner` (`10`) | 73 ca kiểm thử Normal / Boundary / Abnormal cho Entity, Nghiệp vụ, Excel, VietQR, Jasper, Quét Webcam, Hoàn tác |
 
 ---
 
@@ -48,7 +48,7 @@ flowchart LR
     UI["Tầng Giao diện (src/ui, ui/theme)\n25 file — Chỉ gọi BUS"] --> BUS["Tầng Nghiệp vụ (src/bus, report)\n12 file — Validate, Phân quyền, Quy tắc"]
     BUS --> DAO["Tầng Dữ liệu (src/dao)\n11 file — 1-1 với BUS, PreparedStatement & Transaction"]
     DAO --> DB["ConnectDB (Singleton)\nSQL Server: QuanLyBanHang"]
-    MODEL["Miền dữ liệu dùng chung\nentity (15) · dto (5) · enums (9) · util (7) · exception (1)"] -.-> UI
+    MODEL["Miền dữ liệu dùng chung\nentity (15) · dto (5) · enums (9) · util (6) · exception (1)"] -.-> UI
     MODEL -.-> BUS
     MODEL -.-> DAO
 ```
@@ -58,10 +58,10 @@ flowchart LR
 - `bus/` chứa toàn bộ kiểm tra hợp lệ, tính toán nghiệp vụ và phân quyền — **không** chứa câu SQL hay component Swing.
 - `dao/` làm việc trực tiếp với SQL Server thông qua `ConnectDB.getInstance()`, dùng `PreparedStatement`, `try-with-resources`, `TRANSACTION_SERIALIZABLE` (cho Thanh toán / Đổi trả), `ConnectDB.rollbackAnToan()` và `ConnectDB.khoiPhucMacDinh()`.
 
-### Cây thư mục dự án (`88` file `.java` trong `12` package)
+### Cây thư mục dự án (`87` file `.java` trong `12` package)
 
 ```text
-Application_Dev_GreenHome-develop/
+Application_Dev_GreenHome/
 ├── .github/
 │   ├── CODEOWNERS                      # Phân công sở hữu file chuẩn cho 4 thành viên (T.Tai, Quý, Khoa, C.Tai)
 │   └── PULL_REQUEST_TEMPLATE.md        # Checklist tự kiểm tra khi mở Pull Request
@@ -73,7 +73,7 @@ Application_Dev_GreenHome-develop/
 ├── lib/                                # 7 file JAR (mssql-jdbc 13.2.0, jasperreports 6.21.3, ...)
 ├── resources/
 │   ├── reports/                        # HoaDon.jrxml & PhieuDoiTra.jrxml (JasperReports 6.x)
-│   └── quetma/                         # Trang web quét mã vạch/Serial qua Wi-Fi/LAN hoặc Webcam
+│   └── quetma/                         # Trang web quét Mã SP & Serial/IMEI bằng Webcam laptop (127.0.0.1)
 └── src/
     ├── ui/           (24 file)         # 11 màn hình chính (*Panel), hộp thoại (*Dialog) & khung chính (*Frame)
     ├── ui/theme/     (1 file)          # UiTheme (Studio Light Mode hợp nhất)
@@ -84,9 +84,9 @@ Application_Dev_GreenHome-develop/
     ├── dto/          (5 file)          # GioHangDTO, BaoGiaDTO, DoiTraDTO, ThongKeDTO, KhachHangThongKeDTO
     ├── enums/        (9 file)          # DanhMucSP, TinhTrangSP, LoaiGiam, VaiTro, TrangThaiDuyet, ...
     ├── report/       (1 file)          # InBaoCaoJasper (tích hợp bean dòng in HoaDon & PhieuDoiTra)
-    ├── util/         (7 file)          # PhienDangNhap, MatKhau, ExcelXlsx, HoTroPhimTat, QuanLyHoanTac, Quét mã ĐT
+    ├── util/         (6 file)          # PhienDangNhap, MatKhau, ExcelXlsx, HoTroPhimTat, QuanLyHoanTac, DichVuQuetWebcam
     ├── exception/    (1 file)          # LoiDuLieu (ngoại lệ chuẩn hóa lỗi SQL Server tiếng Việt)
-    └── test/         (2 file)          # GreenHomeTestRunner (62 ca) & KhuyenMaiTestRunner (10 ca) = 72 ca kiểm thử tự động
+    └── test/         (2 file)          # GreenHomeTestRunner (63 ca) & KhuyenMaiTestRunner (10 ca) = 73 ca kiểm thử tự động
 ```
 
 ---
@@ -98,7 +98,7 @@ Hệ thống hỗ trợ 2 vai trò (`QUAN_LY` và `NHAN_VIEN_BAN_HANG`) với **
 | STT | Màn hình | Lớp chính (`UI / BUS / DAO`) | Nhân viên bán hàng | Quản lý | Điểm nổi bật nghiệp vụ |
 | :-: | :--- | :--- | :---: | :---: | :--- |
 | 1 | **Tổng quan** | `TongQuanPanel` / `ThongKeBUS` / `ThongKeDAO` | Xem cá nhân | Xem toàn cửa hàng | KPI 7 ngày, biểu đồ doanh thu, cảnh báo sắp hết hàng, phiếu chờ duyệt, lịch ca sắp tới |
-| 2 | **Bán hàng (POS)** | `BanHangPanel` (+ 3 panel con) / `BanHangBUS` / `BanHangDAO` | Đầy đủ | Đầy đủ | Tách VAT 10%, `KM-05` tự chọn 1 KM lợi nhất, nhập mã KM riêng, quét mã SP & Serial/IMEI bằng ĐT/Camera, tích/dùng điểm (`1 điểm = 1.000đ`), khách vãng lai `VL00000000`, Tiền mặt / VietQR, in A4 |
+| 2 | **Bán hàng (POS)** | `BanHangPanel` (+ 3 panel con) / `BanHangBUS` / `BanHangDAO` | Đầy đủ | Đầy đủ | Tách VAT 10%, `KM-05` tự chọn 1 KM lợi nhất, nhập mã KM riêng, quét Mã SP & Serial/IMEI bằng Webcam laptop, tích/dùng điểm (`1 điểm = 1.000đ`), khách vãng lai `VL00000000`, Tiền mặt / VietQR, in A4 |
 | 3 | **Hóa đơn** | `HoaDonPanel` / `HoaDonBUS` / `HoaDonDAO` | Xem & in | Xem & in | Tra cứu lịch sử hóa đơn, hiển thị phiếu đổi trả liên quan, xem trước & in lại hóa đơn JasperReports |
 | 4 | **Khách hàng** | `KhachHangPanel` / `KhachHangBUS` / `KhachHangDAO` | Xem & Thêm/Sửa | Xem & Thêm/Sửa | Quản lý điểm tích lũy, lịch sử hóa đơn, tự động bảo vệ hồ sơ `VL00000000` (chặn sửa/xóa) |
 | 5 | **Sản phẩm** | `SanPhamPanel`, `SanPhamFormDialog` / `SanPhamBUS` / `SanPhamDAO` | Chỉ xem | Đầy đủ + Excel | 7 danh mục cố định, quản lý tồn/lỗi/sẵn bán, tự chuyển `Đang bán ↔ Hết hàng`, nhập Excel `.xlsx` |
@@ -140,7 +140,7 @@ Script **100% idempotent** (chạy từ máy trắng hay chạy lại trên CSDL
 
 > Mở **PowerShell** tại thư mục gốc dự án (nếu dùng Eclipse: `File → Import → Existing Projects into Workspace`, chọn JDK 17 rồi Run `ui.LoginFrame`).
 
-### Biên dịch toàn bộ `88` file nguồn
+### Biên dịch toàn bộ `87` file nguồn
 ```powershell
 New-Item -ItemType Directory -Force bin, bin\reports, bin\quetma | Out-Null
 Copy-Item resources\reports\*.jrxml bin\reports\ -Force
@@ -154,7 +154,7 @@ javac -encoding UTF-8 -cp "lib\*" -d bin $files
 java "-Dfile.encoding=UTF-8" -cp "bin;lib\*" ui.LoginFrame
 ```
 
-### Chạy bộ kiểm thử tự động (`72/72 PASS` — chạy độc lập không cần SQL Server)
+### Chạy bộ kiểm thử tự động (`73/73 PASS` — chạy độc lập không cần SQL Server)
 ```powershell
 java "-Dfile.encoding=UTF-8" -cp "bin;lib\*" test.GreenHomeTestRunner
 java "-Dfile.encoding=UTF-8" -cp "bin;lib\*" test.KhuyenMaiTestRunner
@@ -183,14 +183,14 @@ java "-Dfile.encoding=UTF-8" -cp "bin;lib\*" test.KhuyenMaiTestRunner
 | **6** | **Kiểm tra thay đổi trước khi lưu commit** | `git status`<br>`git diff --stat` | Đảm bảo **KHÔNG** thấy `bin/`, `*.class`, `config/db.properties` hay file `.zip/.rar` trong danh sách thay đổi. |
 | **7** | **Đưa file đã sửa vào vùng chờ & tạo Commit** | `git add src/...` *(chỉ add file thuộc phần mình sửa)*<br>`git commit -m "Mô tả ngắn gọn, rõ việc đã làm"` | Viết commit tiếng Việt tự nhiên, rõ ràng (VD: `Sửa lỗi lọc sản phẩm theo thương hiệu trong khuyến mãi`); chia nhỏ theo từng chức năng, tránh gộp 1 cục lớn. |
 | **8** | **Đẩy code lên GitHub** | Lần đầu đẩy nhánh mới: `git push -u origin feature/<TenBan>`<br>Các lần sau: `git push` | Nếu Windows bật hộp thoại **Git Credential Manager**, đăng nhập tài khoản GitHub của bạn trên trình duyệt. |
-| **9** | **Mở Pull Request (PR) gộp vào `develop`** | Vào GitHub → tab **Pull requests** → **New pull request** → chọn `base: develop` ← `compare: feature/<TenBan>` → điền checklist theo mẫu → **Create pull request** | Chụp ảnh kết quả chạy `GreenHomeTestRunner` (`59/59 PASS`) dán vào mô tả PR để nhóm review nhanh. |
+| **9** | **Mở Pull Request (PR) gộp vào `develop`** | Vào GitHub → tab **Pull requests** → **New pull request** → chọn `base: develop` ← `compare: feature/<TenBan>` → điền checklist theo mẫu → **Create pull request** | Chụp ảnh kết quả chạy `GreenHomeTestRunner` (`63/63 PASS`) & `KhuyenMaiTestRunner` (`10/10 PASS`) dán vào mô tả PR để nhóm review nhanh. |
 | **10** | **Review chéo & Gộp PR (Merge)** | Thành viên khác đọc mục **Files changed** → để lại nhận xét / bấm **Approve** → bấm **Merge pull request** → **Confirm merge** | - **Open (xanh):** đang chờ duyệt/chỉnh sửa.<br>- **Merged (tím):** code đã vào `develop`.<br>- **Closed (đỏ):** đã đóng/hủy, code chưa vào `develop`. |
 | **11** | **Hoàn tác nhanh nếu lỡ sửa hỏng 1 file chưa commit** | `git checkout -- <duong-dan-file>` | Chỉ hoàn tác file chưa commit; không dùng `git push --force` lên `develop` hoặc `main`. |
 | **12** | **Gỡ file rác nếu trước đó lỡ track `bin/` hoặc `db.properties`** | `git rm -r --cached bin config/db.properties`<br>`git commit -m "Gỡ thư mục bin và cấu hình cục bộ khỏi Git"` | Lệnh `--cached` chỉ gỡ khỏi Git, **không xóa** file đang chạy trên máy bạn. |
 
 ### Checklist nhanh trước khi bấm tạo Pull Request
 - [ ] Mã nguồn tuân thủ đúng **3 tầng**: `ui` không gọi `dao`/`java.sql`, `bus` không chứa SQL/Swing.
-- [ ] Biên dịch sạch bằng JDK 17 (`0` lỗi) và chạy `test.GreenHomeTestRunner` (`62/62 PASS`) + `test.KhuyenMaiTestRunner` (`10/10 PASS`).
+- [ ] Biên dịch sạch bằng JDK 17 (`0` lỗi) và chạy `test.GreenHomeTestRunner` (`63/63 PASS`) + `test.KhuyenMaiTestRunner` (`10/10 PASS`).
 - [ ] Không commit `bin/`, `*.class`, `config/db.properties`, `.settings/`, `.idea/`, `*.zip`.
 - [ ] Chỉ chỉnh sửa các file trong phạm vi phân hệ phụ trách (nếu cần sửa file lõi dùng chung như `ConnectDB`, `UiTheme`, `MainFrame`, trao đổi trước với nhóm).
 

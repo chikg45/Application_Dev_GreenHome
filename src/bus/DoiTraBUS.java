@@ -27,6 +27,7 @@ public class DoiTraBUS {
 
     private static final Set<String> TINH_TRANG_HOP_LE =
             Set.of("CON_NGUYEN_VEN", "LOI_KY_THUAT", "HU_HONG");
+    private static final BigDecimal GIA_TRI_MOT_DIEM = BigDecimal.valueOf(1_000);
 
     private final DoiTraDAO doiTraDAO = new DoiTraDAO();
 
@@ -161,7 +162,7 @@ public class DoiTraBUS {
             ctPhieu.setChiTietHoaDon(ctGoc);
             ctPhieu.setSerialIMEI(ctGoc.getSerialIMEI());
             ctPhieu.setSoLuong(dong.getSoLuong());
-            ctPhieu.setDonGia(tinhDonGiaThucTra(ctGoc).doubleValue());
+            ctPhieu.setDonGia(tinhDonGiaThucTra(hdGoc, ctGoc).doubleValue());
             ctPhieu.setLyDo(lyDo.trim());
             ctPhieu.setTinhTrangKhiDoiTra(tinhTrang);
             ctPhieu.setHinhThucXuLy(hinhThuc);
@@ -224,6 +225,30 @@ public class DoiTraBUS {
             throw new IllegalArgumentException(
                     "Chỉ Nhân viên bán hàng mới được lập phiếu đổi/trả. Quản lý chỉ thực hiện phê duyệt.");
         }
+    }
+
+    /** Tính đơn giá thực trả của 1 sản phẩm trên hóa đơn gốc (đã trừ khuyến mãi dòng và phân bổ tiền giảm từ điểm). */
+    public static BigDecimal tinhDonGiaThucTra(HoaDon hdGoc, ChiTietHoaDon ctGoc) {
+        BigDecimal donGiaSauKM = tinhDonGiaThucTra(ctGoc);
+        if (hdGoc == null || hdGoc.getDiemSuDung() == null || hdGoc.getDiemSuDung() <= 0) {
+            return donGiaSauKM;
+        }
+        BigDecimal tongSauKM = BigDecimal.ZERO;
+        for (ChiTietHoaDon ct : hdGoc.getDanhSachChiTietHoaDon()) {
+            BigDecimal thanhTienDong = BigDecimal.valueOf(ct.getDonGia())
+                    .multiply(BigDecimal.valueOf(ct.getSoLuong()))
+                    .subtract(BigDecimal.valueOf(ct.getSoTienGiam()))
+                    .max(BigDecimal.ZERO);
+            tongSauKM = tongSauKM.add(thanhTienDong);
+        }
+        if (tongSauKM.signum() <= 0) {
+            return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        }
+        BigDecimal tienGiamDiem = BigDecimal.valueOf(hdGoc.getDiemSuDung()).multiply(GIA_TRI_MOT_DIEM);
+        BigDecimal thucThuHoaDon = tongSauKM.subtract(tienGiamDiem).max(BigDecimal.ZERO);
+        return donGiaSauKM.multiply(thucThuHoaDon)
+                .divide(tongSauKM, 2, RoundingMode.HALF_UP)
+                .max(BigDecimal.ZERO);
     }
 
     /** Tính đơn giá thực trả của 1 sản phẩm trên hóa đơn gốc (đã trừ phần giảm giá chia đều). */

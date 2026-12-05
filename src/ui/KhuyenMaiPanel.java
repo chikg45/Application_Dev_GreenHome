@@ -26,8 +26,6 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.border.EmptyBorder;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import ui.theme.UiTheme;
@@ -47,13 +45,8 @@ public class KhuyenMaiPanel extends JPanel implements HoTroPhimTat {
     private final boolean laQuanLy;
     private List<KhuyenMai> dsKhuyenMai = new ArrayList<>();
 
-    private final DefaultTableModel mdlKhuyenMai = new DefaultTableModel(
-            new String[]{"Mã KM", "Tên chương trình", "Phạm vi / Mã riêng", "Điều kiện", "Mức giảm", "Bắt đầu", "Kết thúc", "Trạng thái"}, 0) {
-        @Override
-        public boolean isCellEditable(int row, int column) {
-            return false;
-        }
-    };
+    private final DefaultTableModel mdlKhuyenMai = UiTheme.taoModelBang(
+            "Mã KM", "Tên chương trình", "Phạm vi / Mã riêng", "Điều kiện", "Mức giảm", "Bắt đầu", "Kết thúc", "Trạng thái");
     private final JTable tblKhuyenMai = new JTable(mdlKhuyenMai);
     private final JTextField txtTimKiem = new JTextField();
     private final JComboBox<String> cmbPhamVi = new JComboBox<>(new String[]{
@@ -260,11 +253,7 @@ public class KhuyenMaiPanel extends JPanel implements HoTroPhimTat {
     }
 
     private void ganSuKien() {
-        txtTimKiem.getDocument().addDocumentListener(new DocumentListener() {
-            @Override public void insertUpdate(DocumentEvent e) { locDuLieu(); }
-            @Override public void removeUpdate(DocumentEvent e) { locDuLieu(); }
-            @Override public void changedUpdate(DocumentEvent e) { locDuLieu(); }
-        });
+        UiTheme.khiThayDoiText(txtTimKiem, this::locDuLieu);
         cmbPhamVi.addActionListener(e -> locDuLieu());
         cmbTrangThai.addActionListener(e -> locDuLieu());
     }

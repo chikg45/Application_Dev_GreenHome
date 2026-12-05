@@ -305,6 +305,29 @@ public final class UiTheme {
         });
     }
 
+    /** Gắn chữ gợi ý (placeholder) nhẹ cho JTextField, tự ẩn khi focus và hiện lại khi rỗng. */
+    public static void datPlaceholder(JTextField txt, String goiY) {
+        txt.setText(goiY);
+        txt.setForeground(TEXT_SUBTLE);
+        txt.addFocusListener(new FocusAdapter() {
+            @Override
+            public void focusGained(FocusEvent e) {
+                if (goiY.equals(txt.getText())) {
+                    txt.setText("");
+                    txt.setForeground(TEXT_PRIMARY);
+                }
+            }
+
+            @Override
+            public void focusLost(FocusEvent e) {
+                if (txt.getText().trim().isEmpty()) {
+                    txt.setText(goiY);
+                    txt.setForeground(TEXT_SUBTLE);
+                }
+            }
+        });
+    }
+
     /** Dinh dang JTextArea sang. */
     public static void dinhDangTextArea(JTextArea txa) {
         txa.setBackground(BG_INPUT);

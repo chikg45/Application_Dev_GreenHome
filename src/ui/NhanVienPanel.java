@@ -55,14 +55,8 @@ public class NhanVienPanel extends JPanel implements HoTroPhimTat {
     private final JLabel lblNgung = new JLabel("0");
     private final JLabel lblSoDong = UiTheme.taoNhan("0 nhân viên", 12, Font.PLAIN, UiTheme.TEXT_SUBTLE);
 
-    private final DefaultTableModel mdlNhanVien = new DefaultTableModel(new String[]{
-            "Nhân viên", "Liên hệ", "Chức vụ", "Tài khoản", "Trạng thái", "Sửa", "Khóa / Mở"
-    }, 0) {
-        @Override
-        public boolean isCellEditable(int row, int column) {
-            return false;
-        }
-    };
+    private final DefaultTableModel mdlNhanVien = UiTheme.taoModelBang(
+            "Nhân viên", "Liên hệ", "Chức vụ", "Tài khoản", "Trạng thái", "Sửa", "Khóa / Mở");
     private final JTable tblNhanVien = new JTable(mdlNhanVien);
 
     public NhanVienPanel() {

@@ -40,6 +40,7 @@ public class DoiTraDAO {
         Map<String, DoiTraDTO.HoaDonGoc> mapHD = new LinkedHashMap<>();
         String sql = "SELECT h.maHD, h.ngayLap, COALESCE(h.diemSuDung, 0) AS diemSuDung, k.tenKH, k.sdtKH, "
                 + "ct.idChiTietHD, ct.maSP, s.tenSP, ct.soLuong, ct.donGia, ct.soTienGiam, ct.serialIMEI, "
+                + "SUM((ct.soLuong * ct.donGia) - ct.soTienGiam) OVER (PARTITION BY h.maHD) AS tongSauKM, "
                 + "COALESCE((SELECT SUM(dt.soLuong) FROM dbo.ChiTietPhieuDoiTra dt "
                 + "          JOIN dbo.PhieuDoiTra ph ON ph.maPhieuDoiTra = dt.maPhieuDoiTra "
                 + "          WHERE dt.idChiTietHD = ct.idChiTietHD "
@@ -71,8 +72,17 @@ public class DoiTraDAO {
                     BigDecimal donGiaGoc = rs.getBigDecimal("donGia");
                     BigDecimal giam = rs.getBigDecimal("soTienGiam");
                     int soLuong = rs.getInt("soLuong");
-                    BigDecimal giaThucTra = donGiaGoc.subtract(
+                    BigDecimal giaSauKM = donGiaGoc.subtract(
                             giam.divide(BigDecimal.valueOf(soLuong), 2, RoundingMode.HALF_UP));
+                    int diemSuDung = rs.getInt("diemSuDung");
+                    BigDecimal tongSauKM = rs.getBigDecimal("tongSauKM");
+                    BigDecimal giaThucTra = giaSauKM;
+                    if (diemSuDung > 0 && tongSauKM != null && tongSauKM.signum() > 0) {
+                        BigDecimal thucThuHD = tongSauKM.subtract(
+                                BigDecimal.valueOf(diemSuDung).multiply(BigDecimal.valueOf(1_000))).max(BigDecimal.ZERO);
+                        giaThucTra = giaSauKM.multiply(thucThuHD)
+                                .divide(tongSauKM, 2, RoundingMode.HALF_UP).max(BigDecimal.ZERO);
+                    }
 
                     hd.getDanhSachDong().add(new DoiTraDTO.DongHoaDon(
                             rs.getInt("idChiTietHD"),

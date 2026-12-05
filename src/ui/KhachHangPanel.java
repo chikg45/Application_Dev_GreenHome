@@ -41,13 +41,8 @@ public class KhachHangPanel extends JPanel implements HoTroPhimTat {
     private final JLabel lblKhachCoDiem = UiTheme.taoNhan("0", 22, Font.BOLD, UiTheme.BRAND_EMERALD);
     private final JLabel lblTongChiTieu = UiTheme.taoNhan("0 đ", 22, Font.BOLD, UiTheme.ACCENT_BLUE);
 
-    private final DefaultTableModel mdlKhachHang = new DefaultTableModel(
-            new String[]{"Mã KH", "Họ tên", "Số điện thoại", "Địa chỉ", "Điểm tích lũy", "Số HĐ", "Tổng chi tiêu", "Mua gần nhất"}, 0) {
-        @Override
-        public boolean isCellEditable(int row, int col) {
-            return false;
-        }
-    };
+    private final DefaultTableModel mdlKhachHang = UiTheme.taoModelBang(
+            "Mã KH", "Họ tên", "Số điện thoại", "Địa chỉ", "Điểm tích lũy", "Số HĐ", "Tổng chi tiêu", "Mua gần nhất");
     private final JTable tblKhachHang = new JTable(mdlKhachHang);
 
     public KhachHangPanel() {
@@ -317,12 +312,7 @@ public class KhachHangPanel extends JPanel implements HoTroPhimTat {
                 14, Font.BOLD, UiTheme.BRAND_EMERALD_DARK);
         pnl.add(lblThongTin, BorderLayout.NORTH);
 
-        DefaultTableModel mdlLichSu = new DefaultTableModel(new String[]{"Mã hóa đơn", "Thời gian", "Tổng thanh toán"}, 0) {
-            @Override
-            public boolean isCellEditable(int r, int c) {
-                return false;
-            }
-        };
+        DefaultTableModel mdlLichSu = UiTheme.taoModelBang("Mã hóa đơn", "Thời gian", "Tổng thanh toán");
         try {
             for (String[] row : khachHangBUS.layLichSuHoaDon(kh.getMaKH())) {
                 mdlLichSu.addRow(new Object[]{row[0], row[1], UiTheme.dinhDangTien(new BigDecimal(row[2]))});

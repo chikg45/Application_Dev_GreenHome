@@ -121,7 +121,7 @@ public final class HuongDanDialog {
     private static String layNoiDung(String tab) {
         return switch (tab) {
             case "Bán hàng" -> """
-                • Bước 1 — Chọn sản phẩm: Quét mã vạch SP + Enter để thêm ngay vào giỏ, gõ số lượng trực tiếp trên cột SL của giỏ hàng, bấm [Serial / IMEI] nếu cần rồi bấm [Tiếp tục].
+                • Bước 1 — Chọn sản phẩm: Nhập Mã SP / Serial-IMEI + Enter hoặc bấm [Quét Webcam] để quét trực tiếp bằng webcam laptop (tự nhận diện cả Mã SP & Serial/IMEI), sửa số lượng trực tiếp trên cột SL của giỏ hàng rồi bấm [Tiếp tục].
                 • Bước 2 — Khách hàng & Khuyến mãi: Để trống ô tìm kiếm để chọn mặc định Khách vãng lai (VL00000000); nhập SĐT 10 số để tìm khách thành viên, nhập Mã KM riêng (nếu có) và chọn dùng điểm tích lũy.
                 • Bước 3 — Thanh toán: Chọn Tiền mặt (nhập tiền khách đưa, tự tính tiền thối) hoặc Chuyển khoản (nhập đúng tổng phải trả và xác nhận TT-03), bấm [Xác nhận thanh toán] để xuất hóa đơn JasperReports.
                 """;
