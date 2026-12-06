@@ -245,13 +245,31 @@ public class KhachHangPanel extends JPanel implements HoTroPhimTat {
         UiTheme.dinhDangInput(txtHoTen);
         UiTheme.dinhDangInput(txtSdt);
         UiTheme.dinhDangInput(txtDiaChi);
+        UiTheme.chiChoNhapSo(txtSdt, 10);
 
-        pnlForm.add(UiTheme.taoNhan("Họ tên *", 13, Font.BOLD, UiTheme.TEXT_MUTED));
+        JLabel lblHoTen = UiTheme.taoNhan("Họ tên *", 13, Font.BOLD, UiTheme.TEXT_MUTED);
+        JLabel lblSdt = UiTheme.taoNhan("Số điện thoại (10 số) *", 13, Font.BOLD, UiTheme.TEXT_MUTED);
+        final boolean[] daThuLuu = {false};
+
+        Runnable kiemTra = () -> {
+            String ten = txtHoTen.getText().trim();
+            String loiTen = ten.isEmpty() ? "Nhập tên khách hàng"
+                    : (ten.length() < 2 || ten.length() > 50 ? "Từ 2-50 ký tự" : null);
+            UiTheme.datTrangThaiLoi(txtHoTen, lblHoTen, "Họ tên *", loiTen);
+
+            String sdt = txtSdt.getText().trim();
+            String loiSdt = !sdt.matches("0\\d{9}") ? "10 số, bắt đầu bằng 0" : null;
+            UiTheme.datTrangThaiLoi(txtSdt, lblSdt, "Số điện thoại (10 số) *", loiSdt);
+        };
+        UiTheme.khiThayDoiText(txtHoTen, () -> { if (daThuLuu[0]) kiemTra.run(); });
+        UiTheme.khiThayDoiText(txtSdt, () -> { if (daThuLuu[0]) kiemTra.run(); });
+
+        pnlForm.add(lblHoTen);
         pnlForm.add(Box.createVerticalStrut(6));
         pnlForm.add(txtHoTen);
         pnlForm.add(Box.createVerticalStrut(12));
 
-        pnlForm.add(UiTheme.taoNhan("Số điện thoại (10 số) *", 13, Font.BOLD, UiTheme.TEXT_MUTED));
+        pnlForm.add(lblSdt);
         pnlForm.add(Box.createVerticalStrut(6));
         pnlForm.add(txtSdt);
         pnlForm.add(Box.createVerticalStrut(12));
@@ -267,6 +285,12 @@ public class KhachHangPanel extends JPanel implements HoTroPhimTat {
         JButton btnLuu = UiTheme.taoNutChinh("Lưu thông tin");
         btnHuy.addActionListener(e -> dlg.dispose());
         btnLuu.addActionListener(e -> {
+            daThuLuu[0] = true;
+            kiemTra.run();
+            if (Boolean.TRUE.equals(txtHoTen.getClientProperty("greenhome.hasError"))
+                    || Boolean.TRUE.equals(txtSdt.getClientProperty("greenhome.hasError"))) {
+                return;
+            }
             try {
                 if (laThem) {
                     khachHangBUS.them(txtHoTen.getText(), txtSdt.getText(), txtDiaChi.getText());

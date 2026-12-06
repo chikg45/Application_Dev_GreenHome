@@ -420,6 +420,9 @@ public class MainFrame extends JFrame {
         crdLayout.show(pnlCard, name);
         lblTieuDeTrang.setText(name);
         capNhatTrangThaiMenu(name);
+        if (vuaChuyenTab && pnlTrangMap.get(name) instanceof SanPhamPanel sp) {
+            SwingUtilities.invokeLater(sp::hienThiCanhBaoTonKhoPopup);
+        }
     }
 
     private void capNhatTrangThaiMenu(String trangDangChon) {
