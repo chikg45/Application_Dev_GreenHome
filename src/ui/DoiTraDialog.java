@@ -448,7 +448,7 @@ public final class DoiTraDialog {
 
     private static void themLoi(JLabel lblLoi, String tenTruong,
                                 String noiDung, List<String> dsLoi) {
-        lblLoi.setText("⚠ " + noiDung);
+        lblLoi.setText("! " + noiDung);
         dsLoi.add("• " + tenTruong + ": " + noiDung);
     }
 
