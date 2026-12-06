@@ -1216,6 +1216,31 @@ public class GreenHomeTestRunner {
             BanHangBUS.xuLyMaQuetHaiBuoc(dsAsus, gio2Buoc, "SP0018", null, null);
             xacNhanBang(3, gio2Buoc.laySoLuong("SP0018"), "Quét SP0018 3 lần -> SL = 3");
 
+            // Bắt buộc đủ Serial cho từng máy trước khi được chuyển sang bước khách hàng.
+            GioHangDTO gioKiemTraSerial = new GioHangDTO();
+            gioKiemTraSerial.datSoLuong("SP0018", 2);
+            String canhBao0 = BanHangBUS.taoThongBaoSerialConThieu(
+                    gioKiemTraSerial.getSoLuongMap(), gioKiemTraSerial.getSerialMap());
+            xacNhanDung(canhBao0 != null && canhBao0.contains("SP0018") && canhBao0.contains("0/2"),
+                    "Chặn chuyển bước khi chưa quét Serial nào");
+            boolean chanChuyenBuoc = false;
+            try {
+                BanHangBUS.kiemTraDuSerial(gioKiemTraSerial.getSoLuongMap(), gioKiemTraSerial.getSerialMap());
+            } catch (IllegalArgumentException ex) {
+                chanChuyenBuoc = ex.getMessage().contains("Vui lòng quét đầy đủ Serial/IMEI");
+            }
+            xacNhanDung(chanChuyenBuoc, "Thông báo yêu cầu quét Serial khi còn thiếu");
+
+            gioKiemTraSerial.datSerialTaiViTri("SP0018", 0, "SN-CHECK-0001");
+            String canhBao1 = BanHangBUS.taoThongBaoSerialConThieu(
+                    gioKiemTraSerial.getSoLuongMap(), gioKiemTraSerial.getSerialMap());
+            xacNhanDung(canhBao1 != null && canhBao1.contains("1/2"),
+                    "Chặn chuyển bước khi mới quét 1/2 Serial");
+            gioKiemTraSerial.datSerialTaiViTri("SP0018", 1, "SN-CHECK-0002");
+            xacNhanDung(BanHangBUS.taoThongBaoSerialConThieu(
+                    gioKiemTraSerial.getSoLuongMap(), gioKiemTraSerial.getSerialMap()) == null,
+                    "Cho phép chuyển bước khi đã đủ 2/2 Serial");
+
             // Chưa chọn dòng SP mà quét Serial -> nhắc chọn dòng
             KetQuaQuetDTO kqChuaChon = BanHangBUS.xuLyMaQuetHaiBuoc(dsAsus, gio2Buoc, "SN-A1505VA-2601", null, null);
             xacNhanDung(!kqChuaChon.isThanhCong(), "Chưa nhấn chọn dòng SP thì không tự gắn nhầm Serial");
