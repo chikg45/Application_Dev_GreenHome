@@ -47,6 +47,7 @@ public class ThanhToanPanel extends JPanel {
     private String maHDMoi;
     private String khoaQRDangHienThi;
     private String khoaQRCanTai;
+    private boolean dangDinhDangTien;
 
     private final JLabel lblMaHD = UiTheme.taoNhan("—", 14, Font.BOLD, UiTheme.ACCENT_BLUE);
     private final JLabel lblKhachHang = UiTheme.taoNhan("—", 14, Font.BOLD, UiTheme.TEXT_PRIMARY);
@@ -175,9 +176,9 @@ public class ThanhToanPanel extends JPanel {
         pnlTienMat.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         UiTheme.dinhDangInput(txtTienKhachDua);
+        txtTienKhachDua.setFont(UiTheme.font(16, Font.BOLD));
         txtTienKhachDua.setAlignmentX(Component.LEFT_ALIGNMENT);
-        txtTienKhachDua.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
-        // Chỉ cho nhập chữ số (chặn ký tự chữ)
+        txtTienKhachDua.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
         txtTienKhachDua.addKeyListener(new KeyAdapter() {
             @Override
             public void keyTyped(KeyEvent e) {
@@ -187,13 +188,164 @@ public class ThanhToanPanel extends JPanel {
                 }
             }
         });
-        UiTheme.khiThayDoiText(txtTienKhachDua, this::capNhatTienThoi);
+        UiTheme.khiThayDoiText(txtTienKhachDua, this::xuLyKhiSuaTienKhachDua);
 
-        pnlTienMat.add(UiTheme.taoNhanTrai("Tiền khách đưa (VNĐ):", 13, Font.BOLD, UiTheme.TEXT_MUTED));
+        // Dãy nút bấm chọn mệnh giá nhanh & thao tác nhanh
+        JPanel pnlMenhGia = new JPanel(new GridLayout(2, 3, 8, 8));
+        pnlMenhGia.setOpaque(false);
+        pnlMenhGia.setAlignmentX(Component.LEFT_ALIGNMENT);
+        pnlMenhGia.setMaximumSize(new Dimension(Integer.MAX_VALUE, 80));
+        pnlMenhGia.add(taoNutMenhGia("+50k", 50_000L));
+        pnlMenhGia.add(taoNutMenhGia("+100k", 100_000L));
+        pnlMenhGia.add(taoNutMenhGia("+200k", 200_000L));
+        pnlMenhGia.add(taoNutMenhGia("+500k", 500_000L));
+        pnlMenhGia.add(taoNutMenhGia("+1 triệu", 1_000_000L));
+        pnlMenhGia.add(taoNutMenhGia("+5 triệu", 5_000_000L));
+
+        JPanel pnlTienIch = new JPanel(new GridLayout(1, 3, 8, 0));
+        pnlTienIch.setOpaque(false);
+        pnlTienIch.setAlignmentX(Component.LEFT_ALIGNMENT);
+        pnlTienIch.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
+        JButton btnDungSoTien = UiTheme.taoNutPhu("Đúng số tiền");
+        JButton btnLamTronChan = UiTheme.taoNutPhu("Làm tròn 500k");
+        JButton btnXoa0 = UiTheme.taoNutPhu("Đặt về 0");
+        btnDungSoTien.addActionListener(e -> {
+            if (baoGiaChot != null) {
+                datSoTienKhachDua(baoGiaChot.getTienCanThanhToan().setScale(0, RoundingMode.HALF_UP).longValue());
+            }
+        });
+        btnLamTronChan.addActionListener(e -> {
+            if (baoGiaChot != null) {
+                long canTra = baoGiaChot.getTienCanThanhToan().setScale(0, RoundingMode.HALF_UP).longValue();
+                long chan500k = ((canTra + 499_999L) / 500_000L) * 500_000L;
+                datSoTienKhachDua(chan500k);
+            }
+        });
+        btnXoa0.addActionListener(e -> {
+            datSoTienKhachDua(0L);
+            txtTienKhachDua.requestFocusInWindow();
+        });
+        pnlTienIch.add(btnDungSoTien);
+        pnlTienIch.add(btnLamTronChan);
+        pnlTienIch.add(btnXoa0);
+
+        pnlTienMat.add(UiTheme.taoNhanTrai("Tiền khách đưa (VNĐ — tự động phân tách hàng nghìn):",
+                13, Font.BOLD, UiTheme.TEXT_MUTED));
         pnlTienMat.add(Box.createVerticalStrut(6));
         pnlTienMat.add(txtTienKhachDua);
-        pnlTienMat.add(Box.createVerticalStrut(12));
+        pnlTienMat.add(Box.createVerticalStrut(10));
+        pnlTienMat.add(UiTheme.taoNhanTrai("Chọn nhanh mệnh giá tiền khách đưa:", 12, Font.BOLD, UiTheme.TEXT_MUTED));
+        pnlTienMat.add(Box.createVerticalStrut(6));
+        pnlTienMat.add(pnlMenhGia);
+        pnlTienMat.add(Box.createVerticalStrut(8));
+        pnlTienMat.add(pnlTienIch);
+        pnlTienMat.add(Box.createVerticalStrut(14));
         pnlTienMat.add(lblTienThoi);
+    }
+
+    private JButton taoNutMenhGia(String nhan, long menhGiaCongThem) {
+        JButton btn = UiTheme.taoNutPhu(nhan);
+        btn.setFont(UiTheme.font(13, Font.BOLD));
+        btn.setForeground(UiTheme.BRAND_EMERALD_DARK);
+        btn.addActionListener(e -> {
+            long hienTai = docSoTienNguyen(txtTienKhachDua.getText());
+            // Nếu ô đang giữ mặc định đúng bằng tiền phải trả thì bấm mệnh giá đầu tiên sẽ tính mới từ 0 hoặc cộng dồn thông minh:
+            // Cộng thẳng mệnh giá vào số hiện tại (nhân viên muốn nhập từ đầu chỉ cần bấm [Đặt về 0] rồi bấm +500k, +200k...)
+            long moi = Math.min(999_999_999_999L, hienTai + menhGiaCongThem);
+            datSoTienKhachDua(moi);
+        });
+        return btn;
+    }
+
+    private void datSoTienKhachDua(long soTien) {
+        dangDinhDangTien = true;
+        try {
+            txtTienKhachDua.setText(dinhDangHangNghin(Math.max(0L, soTien)));
+            txtTienKhachDua.setCaretPosition(txtTienKhachDua.getText().length());
+        } finally {
+            dangDinhDangTien = false;
+        }
+        capNhatTienThoi();
+    }
+
+    private void xuLyKhiSuaTienKhachDua() {
+        if (dangDinhDangTien) {
+            return;
+        }
+        String goc = txtTienKhachDua.getText();
+        int caretGoc = txtTienKhachDua.getCaretPosition();
+        int soChuSoTruocCaret = 0;
+        for (int i = 0; i < Math.min(caretGoc, goc.length()); i++) {
+            if (Character.isDigit(goc.charAt(i))) {
+                soChuSoTruocCaret++;
+            }
+        }
+        String chiSo = goc.replaceAll("\\D", "");
+        if (chiSo.length() > 12) {
+            chiSo = chiSo.substring(0, 12);
+        }
+        String daDinhDang = chiSo.isEmpty() ? "" : dinhDangHangNghin(Long.parseLong(chiSo));
+        if (!daDinhDang.equals(goc)) {
+            final String textMoi = daDinhDang;
+            final int mucChuSo = soChuSoTruocCaret;
+            SwingUtilities.invokeLater(() -> {
+                dangDinhDangTien = true;
+                try {
+                    txtTienKhachDua.setText(textMoi);
+                    int caretMoi = timViTriConTroTheoChuSo(textMoi, mucChuSo);
+                    txtTienKhachDua.setCaretPosition(Math.min(caretMoi, textMoi.length()));
+                } finally {
+                    dangDinhDangTien = false;
+                }
+                capNhatTienThoi();
+            });
+        } else {
+            capNhatTienThoi();
+        }
+    }
+
+    private static int timViTriConTroTheoChuSo(String chuoi, int soChuSo) {
+        if (soChuSo <= 0) {
+            return 0;
+        }
+        int dem = 0;
+        for (int i = 0; i < chuoi.length(); i++) {
+            if (Character.isDigit(chuoi.charAt(i))) {
+                dem++;
+                if (dem == soChuSo) {
+                    return i + 1;
+                }
+            }
+        }
+        return chuoi.length();
+    }
+
+    private static long docSoTienNguyen(String chuoi) {
+        if (chuoi == null) {
+            return 0L;
+        }
+        String chiSo = chuoi.replaceAll("\\D", "");
+        if (chiSo.isEmpty()) {
+            return 0L;
+        }
+        if (chiSo.length() > 12) {
+            chiSo = chiSo.substring(0, 12);
+        }
+        return Long.parseLong(chiSo);
+    }
+
+    private static String dinhDangHangNghin(long so) {
+        String s = Long.toString(Math.max(0L, so));
+        StringBuilder sb = new StringBuilder();
+        int dem = 0;
+        for (int i = s.length() - 1; i >= 0; i--) {
+            if (dem > 0 && dem % 3 == 0) {
+                sb.append('.');
+            }
+            sb.append(s.charAt(i));
+            dem++;
+        }
+        return sb.reverse().toString();
     }
 
     private void cauHinhKhuChuyenKhoan() {
@@ -306,9 +458,10 @@ public class ThanhToanPanel extends JPanel {
             lblNoiDungCK.setText("Nội dung CK: " + BanHangBUS.taoMoTaChuyenKhoan(maHDMoi));
 
             radTienMat.setSelected(true);
-            String soTienChuan = baoGiaChot.getTienCanThanhToan().setScale(0, RoundingMode.HALF_UP).toPlainString();
-            txtTienKhachDua.setText(soTienChuan);
-            txtTienChuyenKhoan.setText(soTienChuan);
+            long soTienNguyen = baoGiaChot.getTienCanThanhToan().setScale(0, RoundingMode.HALF_UP).longValue();
+            String soTienDinhDang = dinhDangHangNghin(soTienNguyen);
+            datSoTienKhachDua(soTienNguyen);
+            txtTienChuyenKhoan.setText(soTienDinhDang);
             chkDaNhanCK.setSelected(false);
 
             capNhatKhuVucPhuongThuc();
@@ -423,9 +576,9 @@ public class ThanhToanPanel extends JPanel {
         if (baoGiaChot == null || !radTienMat.isSelected()) {
             return;
         }
-        String text = txtTienKhachDua.getText().trim().replace(",", "").replace(" ", "");
+        String text = BanHangBUS.lamSachChuoiTien(txtTienKhachDua.getText());
         if (text.isEmpty() || !text.matches("\\d+(\\.\\d{1,2})?")) {
-            lblTienThoi.setText("Vui lòng nhập số tiền khách đưa hợp lệ.");
+            lblTienThoi.setText("Vui lòng nhập số tiền khách đưa.");
             lblTienThoi.setForeground(UiTheme.WARN_AMBER_TEXT);
             btnXacNhan.setEnabled(false);
             return;

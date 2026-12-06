@@ -5,8 +5,7 @@ package enums;
  */
 public enum HinhThucXuLy {
     HOAN_TIEN("Trả hàng & hoàn tiền"),
-    DOI_SAN_PHAM("Đổi sản phẩm tương đương"),
-    BAO_HANH("Bảo hành");
+    DOI_SAN_PHAM("Đổi sản phẩm tương đương");
 
     private final String tenHienThi;
 
