@@ -51,7 +51,7 @@ public class DoiTraPanel extends JPanel implements HoTroPhimTat {
             new String[]{"Tất cả tình trạng SP", "Còn nguyên vẹn", "Lỗi kỹ thuật", "Hư hỏng"});
     private final JComboBox<String> cmbHuongXuLy = new JComboBox<>(
             new String[]{"Tất cả hướng xử lý", HinhThucXuLy.HOAN_TIEN.getTenHienThi(),
-                HinhThucXuLy.DOI_SAN_PHAM.getTenHienThi(), HinhThucXuLy.BAO_HANH.getTenHienThi()});
+                HinhThucXuLy.DOI_SAN_PHAM.getTenHienThi()});
     private final JComboBox<String> cmbTrangThai = new JComboBox<>(
             new String[]{"Tất cả trạng thái", "Chờ duyệt", "Đã duyệt", "Từ chối"});
     private final JLabel lblChoDuyet = UiTheme.taoNhan("0", 22, Font.BOLD, UiTheme.WARN_AMBER);
@@ -316,7 +316,7 @@ public class DoiTraPanel extends JPanel implements HoTroPhimTat {
                 BigDecimal hoan = p.getTongTienHoan();
                 String hienThiTienHoan = hoan.signum() > 0
                         ? UiTheme.dinhDangTien(hoan)
-                        : (p.getHuongXuLy() == HinhThucXuLy.BAO_HANH ? "0 đ (Bảo hành)" : "0 đ (Đổi mới)");
+                        : "0 đ (Đổi mới)";
                 mdlBang.addRow(new Object[]{
                     p.getMaPhieu(),
                     p.getMaHD(),

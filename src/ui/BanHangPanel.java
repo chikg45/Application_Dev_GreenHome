@@ -186,11 +186,17 @@ public class BanHangPanel extends JPanel implements HoTroPhimTat {
         pnlChonSanPham.taiLaiHienThi();
     }
 
+    /** Đóng cửa sổ Camera quét mã (nếu đang mở) khi rời màn hình Bán hàng hoặc sang bước khác. */
+    public void dongCameraNeuDangMo() {
+        pnlChonSanPham.dongCamera();
+    }
+
     private void moBuoc2() {
         if (gioHang.isRong()) {
             UiTheme.hienThiThongBao(this, "Giỏ hàng đang trống.");
             return;
         }
+        pnlChonSanPham.dongCamera();
         buocHienTai = CARD_KHACH_KM;
         crdBuoc.show(pnlNoiDungBuoc, CARD_KHACH_KM);
         capNhatThanhBuoc(2);

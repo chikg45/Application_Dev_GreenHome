@@ -43,11 +43,16 @@ import enums.VaiTro;
 import net.sf.jasperreports.engine.JasperPrint;
 import net.sf.jasperreports.engine.JasperPrintManager;
 import report.InBaoCaoJasper;
+import com.google.zxing.BarcodeFormat;
+import com.google.zxing.MultiFormatWriter;
+import com.google.zxing.client.j2se.MatrixToImageWriter;
+import com.google.zxing.common.BitMatrix;
+import java.awt.Image;
+import java.awt.image.BufferedImage;
 import util.ExcelXlsx;
 import util.MatKhau;
+import util.MayQuetCamera;
 import util.QuanLyHoanTac;
-
-import java.awt.Image;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -648,7 +653,7 @@ public class GreenHomeTestRunner {
                     "Khách vãng lai", KhachHang.SDT_KHACH_VANG_LAI,
                     "Màn hình xuất hiện sọc dọc màu xanh sau 2 ngày sử dụng bình thường tại gia đình, đã kiểm tra nguồn điện ổn định.",
                     "Nguyên vẹn, không trầy xước vỏ ngoài, còn nguyên tem niêm phong của hãng.",
-                    "Đầy đủ thùng carton gốc, remote điều khiển, dây nguồn và phiếu bảo hành.",
+                    "Đầy đủ thùng carton gốc, remote điều khiển, dây nguồn và sách hướng dẫn.",
                     HinhThucXuLy.HOAN_TIEN, TinhTrangKhiDoiTra.LOI_KY_THUAT, TrangThaiDuyet.DA_DUYET, LocalDateTime.now(),
                     Collections.emptyList(), new BigDecimal("11000000.00"), 0,
                     "SP000001 - Smart TV 55 inch × 1 [Serial: SN-TV55-001]");
@@ -1192,9 +1197,42 @@ public class GreenHomeTestRunner {
             try {
                 BanHangBUS.xuLyMaQuetTuDong(dsSP, gio, "352981110126021", "SP0002", "SP0002");
             } catch (IllegalArgumentException ex) {
-                chanTrungSerial = ex.getMessage().contains("đã được ghi nhận");
+                chanTrungSerial = ex.getMessage().contains("352981110126021");
             }
             xacNhanDung(chanTrungSerial, "Chặn quét trùng Serial/IMEI đã ghi nhận cho SP khác");
+
+            // 6b. Quy trình quét 2 bước (xuLyMaQuetHaiBuoc): dropdown từng máy vs quét liên tiếp 3 máy cùng loại + in Hóa đơn phân cách dấu phẩy
+            GioHangDTO gio2Buoc = new GioHangDTO();
+            SanPham spAsus = new SanPham("SP0018", "Asus Vivobook 15 OLED", DanhMucSP.LAPTOP, th,
+                    "", 17490000, "A1505VA", "Cái", "", TinhTrangSP.DangBan, 10, 0, 2);
+            List<SanPham> dsAsus = List.of(spAsus);
+
+            // Quét Mã SP 3 lần -> SL = 3
+            BanHangBUS.xuLyMaQuetHaiBuoc(dsAsus, gio2Buoc, "SP0018", null, null);
+            BanHangBUS.xuLyMaQuetHaiBuoc(dsAsus, gio2Buoc, "SP0018", null, null);
+            BanHangBUS.xuLyMaQuetHaiBuoc(dsAsus, gio2Buoc, "SP0018", null, null);
+            xacNhanBang(3, gio2Buoc.laySoLuong("SP0018"), "Quét SP0018 3 lần -> SL = 3");
+
+            // Chưa chọn dòng SP mà quét Serial -> nhắc chọn dòng
+            KetQuaQuetDTO kqChuaChon = BanHangBUS.xuLyMaQuetHaiBuoc(dsAsus, gio2Buoc, "SN-A1505VA-2601", null, null);
+            xacNhanDung(!kqChuaChon.isThanhCong(), "Chưa nhấn chọn dòng SP thì không tự gắn nhầm Serial");
+
+            // Mở dropdown nhấn chọn riêng Máy #2 (index 1) trước -> gắn đúng vị trí #2
+            BanHangBUS.xuLyMaQuetHaiBuoc(dsAsus, gio2Buoc, "SN-A1505VA-2602", "SP0018", 1);
+            xacNhanBang("SN-A1505VA-2602", gio2Buoc.laySerialTaiViTri("SP0018", 1), "Gắn đúng Serial cho Máy #2 trong dropdown");
+            xacNhanBang("", gio2Buoc.laySerialTaiViTri("SP0018", 0), "Máy #1 vẫn đang trống");
+
+            // Không nhấn dropdown, chỉ nhấn chọn dòng cha (viTri = null) -> quét liên tiếp lấp đầy Máy #1 rồi Máy #3
+            BanHangBUS.xuLyMaQuetHaiBuoc(dsAsus, gio2Buoc, "SN-A1505VA-2601", "SP0018", null);
+            BanHangBUS.xuLyMaQuetHaiBuoc(dsAsus, gio2Buoc, "SN-A1505VA-2603", "SP0018", null);
+            xacNhanBang("SN-A1505VA-2601, SN-A1505VA-2602, SN-A1505VA-2603", gio2Buoc.laySerial("SP0018"),
+                    "3 Serial cùng loại được phân cách chuẩn bởi dấu phẩy");
+            xacNhanBang("SN-A1505VA-2601, SN-A1505VA-2602, SN-A1505VA-2603",
+                    InBaoCaoJasper.dinhDangSerialPhanCachPhay("SN-A1505VA-2601 ; SN-A1505VA-2602,SN-A1505VA-2603"),
+                    "Hóa đơn Jasper chuẩn hóa nhiều Serial phân cách bởi dấu phẩy");
+            xacNhanBang(new BigDecimal("32500000.00"),
+                    BanHangBUS.kiemTraTienThanhToan(PhuongThucThanhToan.TIEN_MAT, "32.500.000", new BigDecimal("32428100.00")),
+                    "Hỗ trợ tiền khách đưa phân tách hàng nghìn bằng dấu chấm (32.500.000)");
 
             // 7. capNhatSerialThuCong chặn trùng Serial khác SP và cho phép xóa trắng
             boolean chanTrungThuCong = false;
@@ -1218,6 +1256,29 @@ public class GreenHomeTestRunner {
             ChiTietHoaDon ct10tr = new ChiTietHoaDon(1, 10000000, "SN-TV10-01", 500000, sp10tr, hdDiem, null);
             xacNhanBang(new BigDecimal("9500000.00"), DoiTraBUS.tinhDonGiaThucTra(hdDiem, ct10tr),
                     "Đơn giá thực trả = 10.000.000 - 500.000 = 9.500.000đ (không trừ điểm 2 lần)");
+        });
+
+        kiemTra("T64 Normal + Boundary - MayQuetCamera (ZXing) giải mã QR Code, Code 128 và xử lý ảnh trống/null", () -> {
+            try {
+                MultiFormatWriter writer = new MultiFormatWriter();
+                BitMatrix qrSp = writer.encode("SP0018", BarcodeFormat.QR_CODE, 240, 240);
+                BufferedImage imgSp = MatrixToImageWriter.toBufferedImage(qrSp);
+                xacNhanBang("SP0018", MayQuetCamera.giaiMaHinhAnh(imgSp), "Giải mã chuẩn QR Mã SP");
+
+                BitMatrix qrSn = writer.encode("SN-A1505VA-2601", BarcodeFormat.QR_CODE, 260, 260);
+                BufferedImage imgSn = MatrixToImageWriter.toBufferedImage(qrSn);
+                xacNhanBang("SN-A1505VA-2601", MayQuetCamera.giaiMaHinhAnh(imgSn), "Giải mã chuẩn QR Serial/IMEI");
+
+                BitMatrix bar128 = writer.encode("SP0001", BarcodeFormat.CODE_128, 320, 100);
+                BufferedImage imgBar = MatrixToImageWriter.toBufferedImage(bar128);
+                xacNhanBang("SP0001", MayQuetCamera.giaiMaHinhAnh(imgBar), "Giải mã chuẩn mã vạch 1D Code 128");
+
+                BufferedImage anhTrang = new BufferedImage(120, 120, BufferedImage.TYPE_INT_RGB);
+                xacNhanBang(null, MayQuetCamera.giaiMaHinhAnh(anhTrang), "Ảnh trống không có mã trả null an toàn");
+                xacNhanBang(null, MayQuetCamera.giaiMaHinhAnh(null), "Ảnh null trả null an toàn");
+            } catch (Exception ex) {
+                throw new RuntimeException(ex);
+            }
         });
     }
 

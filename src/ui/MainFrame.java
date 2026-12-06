@@ -101,6 +101,19 @@ public class MainFrame extends JFrame {
         showPage("Tổng quan");
     }
 
+    @Override
+    public void dispose() {
+        dongCameraBanHangNeuMo();
+        super.dispose();
+    }
+
+    private void dongCameraBanHangNeuMo() {
+        JPanel page = pnlTrangMap.get("Bán hàng");
+        if (page instanceof BanHangPanel bh) {
+            bh.dongCameraNeuDangMo();
+        }
+    }
+
     private void dangKyPhimTatToanCuc() {
         JRootPane root = getRootPane();
         InputMap im = root.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW);
@@ -385,6 +398,9 @@ public class MainFrame extends JFrame {
             return;
         }
         boolean vuaChuyenTab = !name.equals(lblTieuDeTrang.getText());
+        if (vuaChuyenTab && !"Bán hàng".equals(name)) {
+            dongCameraBanHangNeuMo();
+        }
         boolean lanDauMo = !trangDaMo.contains(name);
         if (lanDauMo) {
             try {
