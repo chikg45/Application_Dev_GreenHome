@@ -1,12 +1,12 @@
 package bus;
 
 import dao.DoiTraDAO;
-import dto.DongDoiTraDTO;
-import dto.HoaDonDoiTraDTO;
-import dto.PhieuDoiTraDTO;
+import dao.NhanVienDAO;
+import dto.DoiTraDTO;
 import entity.ChiTietHoaDon;
 import entity.ChiTietPhieuDoiTra;
 import entity.HoaDon;
+import entity.KhachHang;
 import entity.PhieuDoiTra;
 import enums.HinhThucXuLy;
 import enums.TinhTrangKhiDoiTra;
@@ -14,7 +14,9 @@ import enums.TrangThaiDuyet;
 import enums.VaiTro;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -24,14 +26,14 @@ import java.util.Set;
 
 /**
  * Lớp nghiệp vụ xử lý Đổi/Trả sản phẩm (UC007, UC008, DT-01..DT-07, TD-06).
+ * Chỉ sử dụng Enum chuẩn (TinhTrangKhiDoiTra, HinhThucXuLy, TrangThaiDuyet) và phép toán cơ bản dễ hiểu.
  */
 public class DoiTraBUS {
 
-    private static final Set<String> TINH_TRANG_HOP_LE =
-            Set.of("CON_NGUYEN_VEN", "LOI_KY_THUAT", "HU_HONG");
-    private static final BigDecimal GIA_TRI_MOT_DIEM = BigDecimal.valueOf(1_000);
+    private static final int SO_NGAY_HAN_DOI_TRA = 7;
 
     private final DoiTraDAO doiTraDAO = new DoiTraDAO();
+    private final NhanVienDAO nhanVienDAO = new NhanVienDAO();
 
     /** Kiểm tra ngày lập phiếu có nằm trong hạn 7 ngày kể từ ngày mua hay không (DT-01). */
     public boolean kiemTraTrongHan7Ngay(PhieuDoiTra phieu, LocalDateTime ngayMua) {
@@ -39,6 +41,45 @@ public class DoiTraBUS {
             return false;
         }
         return phieu.kiemTraTrongHan7Ngay(ngayMua);
+    }
+
+    /** Tính số ngày đã trôi qua từ ngày mua đến hôm nay (dùng cho màn hình tra cứu hóa đơn). */
+    public long tinhSoNgayTuKhiMua(LocalDate ngayMua) {
+        if (ngayMua == null) {
+            return -1;
+        }
+        return ChronoUnit.DAYS.between(ngayMua, LocalDate.now());
+    }
+
+    /** Kiểm tra hóa đơn có còn trong hạn đổi/trả 7 ngày tính đến hôm nay hay không (DT-01). */
+    public boolean kiemTraConHanDoiTra(LocalDate ngayMua) {
+        long soNgay = tinhSoNgayTuKhiMua(ngayMua);
+        return soNgay >= 0 && soNgay <= SO_NGAY_HAN_DOI_TRA;
+    }
+
+    /** Tính đơn giá thực trả của 1 sản phẩm trên dòng hóa đơn gốc (đơn giá gốc - giảm giá / số lượng). */
+    public static BigDecimal tinhDonGiaThucTra(ChiTietHoaDon ctGoc) {
+        if (ctGoc == null || ctGoc.getSoLuong() <= 0) {
+            return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        }
+        return tinhDonGiaThucTra(ctGoc.getDonGia(), ctGoc.getSoTienGiam(), ctGoc.getSoLuong());
+    }
+
+    /** Tính đơn giá thực trả của 1 sản phẩm trên hóa đơn gốc (soTienGiam đã gồm khuyến mãi + điểm). */
+    public static BigDecimal tinhDonGiaThucTra(HoaDon hdGoc, ChiTietHoaDon ctGoc) {
+        return tinhDonGiaThucTra(ctGoc);
+    }
+
+    /** Phép tính đơn giản: đơn giá thực trả = đơn giá gốc - (tổng giảm giá dòng / số lượng). */
+    public static BigDecimal tinhDonGiaThucTra(double donGiaGoc, double soTienGiam, int soLuong) {
+        if (soLuong <= 0) {
+            return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        }
+        double giaThucTra = donGiaGoc - (soTienGiam / soLuong);
+        if (giaThucTra < 0) {
+            giaThucTra = 0;
+        }
+        return BigDecimal.valueOf(giaThucTra).setScale(2, RoundingMode.HALF_UP);
     }
 
     /** Tính tiền hoàn của một dòng chi tiết đổi/trả (chỉ hoàn tiền khi hình thức là HOAN_TIEN). */
@@ -49,13 +90,7 @@ public class DoiTraBUS {
         if (chiTiet.getHinhThucXuLy() == null) {
             throw new IllegalStateException("Chưa chọn hình thức xử lý.");
         }
-        if (chiTiet.getHinhThucXuLy() != HinhThucXuLy.HOAN_TIEN) {
-            return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
-        }
-        return BigDecimal.valueOf(chiTiet.getDonGia())
-                .multiply(BigDecimal.valueOf(chiTiet.getSoLuong()))
-                .max(BigDecimal.ZERO)
-                .setScale(2, RoundingMode.HALF_UP);
+        return BigDecimal.valueOf(chiTiet.getThanhTienHoan()).setScale(2, RoundingMode.HALF_UP);
     }
 
     /** Tính tổng tiền hoàn của toàn bộ chi tiết trong phiếu đổi/trả. */
@@ -63,47 +98,137 @@ public class DoiTraBUS {
         if (phieu == null) {
             throw new IllegalArgumentException("Phiếu đổi trả không được null.");
         }
-        BigDecimal tong = BigDecimal.ZERO;
+        double tong = 0;
         for (ChiTietPhieuDoiTra ct : phieu.getDanhSachChiTiet()) {
-            tong = tong.add(tinhThanhTienHoan(ct));
+            tong += tinhThanhTienHoan(ct).doubleValue();
         }
-        return tong.setScale(2, RoundingMode.HALF_UP);
+        return BigDecimal.valueOf(tong).setScale(2, RoundingMode.HALF_UP);
     }
 
     /** Tính trước số tiền hoàn dự kiến ở Bước 2 dựa trên hình thức xử lý và đơn giá thực trả (DT-05). */
-    public static BigDecimal tinhTienHoanDuKien(String huongXuLy, BigDecimal giaThucTra, int soLuong) {
-        if (!"HOAN_TIEN".equals(huongXuLy) || giaThucTra == null || soLuong <= 0) {
+    public static BigDecimal tinhTienHoanDuKien(HinhThucXuLy huongXuLy, BigDecimal giaThucTra, int soLuong) {
+        if (huongXuLy != HinhThucXuLy.HOAN_TIEN || giaThucTra == null || soLuong <= 0) {
             return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
         }
-        return giaThucTra.multiply(BigDecimal.valueOf(soLuong))
-                .max(BigDecimal.ZERO)
-                .setScale(2, RoundingMode.HALF_UP);
+        double tienHoan = giaThucTra.doubleValue() * soLuong;
+        return BigDecimal.valueOf(Math.max(0.0, tienHoan)).setScale(2, RoundingMode.HALF_UP);
     }
 
-    /** Tính trước số điểm thu hồi dự kiến tương ứng số tiền hoàn (TD-06: 1 điểm / 100.000đ). */
-    public static int tinhDiemThuHoiDuKien(BigDecimal tongTienHoan, boolean laKhachVangLai) {
-        if (laKhachVangLai || tongTienHoan == null || tongTienHoan.signum() <= 0) {
+    /**
+     * Tính số điểm tích lũy được hoàn trả lại cho khách hàng (TD-06):
+     * Chỉ hoàn trả khi hình thức là HOAN_TIEN, khách là thành viên và hóa đơn gốc CÓ DÙNG ĐIỂM.
+     * Nếu trả một phần hóa đơn sẽ phân bổ theo tỷ lệ: điểm hoàn = làm tròn(điểm đã dùng * tiền hàng trả / tổng tiền hàng).
+     */
+    public static int tinhDiemHoanLaiDuKien(HinhThucXuLy huongXuLy, int diemSuDungHoaDon,
+                                            double giaTriTraGoc, double tongTienHangHoaDon,
+                                            boolean laKhachVangLai) {
+        if (laKhachVangLai || huongXuLy != HinhThucXuLy.HOAN_TIEN
+                || diemSuDungHoaDon <= 0
+                || giaTriTraGoc <= 0 || tongTienHangHoaDon <= 0) {
             return 0;
         }
-        return tongTienHoan.divideToIntegralValue(BigDecimal.valueOf(100_000)).intValue();
+        if (giaTriTraGoc >= tongTienHangHoaDon) {
+            return diemSuDungHoaDon;
+        }
+        double tyLeTra = giaTriTraGoc / tongTienHangHoaDon;
+        int diemHoan = (int) Math.round(diemSuDungHoaDon * tyLeTra);
+        return Math.min(diemSuDungHoaDon, diemHoan);
     }
 
-    /** Lấy danh sách hóa đơn gốc phục vụ tra cứu lập phiếu. */
-    public List<HoaDonDoiTraDTO> layDanhSachHoaDon() {
-        return doiTraDAO.layDanhSachHoaDon();
+    /** Tính nhanh số điểm hoàn dự kiến cho một dòng sản phẩm trên màn hình lập phiếu (Bước 2). */
+    public int tinhDiemHoanDuKienChoDong(DoiTraDTO.HoaDonGoc hd, DoiTraDTO.DongHoaDon dong,
+                                         int soLuong, HinhThucXuLy huongXuLy) {
+        if (hd == null || dong == null || soLuong <= 0) {
+            return 0;
+        }
+        boolean laVangLai = KhachHang.SDT_KHACH_VANG_LAI.equals(hd.getSoDienThoai());
+        double tongTienHangHD = 0;
+        for (DoiTraDTO.DongHoaDon item : hd.getDanhSachDong()) {
+            tongTienHangHD += item.getDonGiaGoc().doubleValue() * item.getSoLuong();
+        }
+        double giaTriTraGoc = dong.getDonGiaGoc().doubleValue() * soLuong;
+        return tinhDiemHoanLaiDuKien(huongXuLy, hd.getDiemSuDung(), giaTriTraGoc, tongTienHangHD, laVangLai);
     }
 
-    /** Lấy danh sách toàn bộ phiếu đổi/trả. */
-    public List<PhieuDoiTraDTO> layDanhSachPhieu() {
-        return doiTraDAO.layDanhSachPhieu();
+    /** Lấy danh sách hóa đơn gốc phục vụ tra cứu lập phiếu (tính đơn giá thực trả tại tầng BUS). */
+    public List<DoiTraDTO.HoaDonGoc> layDanhSachHoaDon() {
+        List<DoiTraDTO.HoaDonGoc> dsTho = doiTraDAO.layDanhSachHoaDonTho();
+        List<DoiTraDTO.HoaDonGoc> ketQua = new ArrayList<>();
+        for (DoiTraDTO.HoaDonGoc hdTho : dsTho) {
+            List<DoiTraDTO.DongHoaDon> dsDong = new ArrayList<>();
+            for (DoiTraDTO.DongHoaDon d : hdTho.getDanhSachDong()) {
+                BigDecimal giaThucTra = tinhDonGiaThucTra(
+                        d.getDonGiaGoc().doubleValue(), d.getSoTienGiam().doubleValue(), d.getSoLuong());
+                dsDong.add(new DoiTraDTO.DongHoaDon(
+                        d.getIdChiTietHD(), d.getMaSP(), d.getTenSP(), d.getSoLuong(),
+                        d.getDonGiaGoc(), d.getSoTienGiam(), giaThucTra,
+                        d.getSerialIMEI(), d.getSoLuongDaYeuCau()));
+            }
+            ketQua.add(new DoiTraDTO.HoaDonGoc(
+                    hdTho.getMaHD(), hdTho.getTenKhachHang(), hdTho.getSoDienThoai(),
+                    hdTho.getNgayMua(), hdTho.getDiemSuDung(), dsDong));
+        }
+        return ketQua;
     }
 
-    /** Kiểm tra vai trò (chỉ Nhân viên bán hàng), điều kiện 7 ngày, số lượng còn lại và gửi phiếu lên Quản lý duyệt. */
+    /** Lấy danh sách toàn bộ phiếu đổi/trả (tổng hợp tiền hoàn, điểm hoàn và tóm tắt SP tại tầng BUS). */
+    public List<DoiTraDTO.Phieu> layDanhSachPhieu() {
+        List<DoiTraDTO.PhieuTho> dsTho = doiTraDAO.layDanhSachPhieuTho();
+        List<DoiTraDTO.Phieu> ketQua = new ArrayList<>();
+        for (DoiTraDTO.PhieuTho p : dsTho) {
+            double tongTienHoan = 0;
+            double giaTriHoanGoc = 0;
+            String lyDo = "";
+            HinhThucXuLy huongXuLy = HinhThucXuLy.HOAN_TIEN;
+            TinhTrangKhiDoiTra tinhTrangSP = TinhTrangKhiDoiTra.CON_NGUYEN_VEN;
+            List<DoiTraDTO.DongYeuCau> chiTiet = new ArrayList<>();
+            StringBuilder tomTat = new StringBuilder();
+
+            for (int i = 0; i < p.getDanhSachDong().size(); i++) {
+                DoiTraDTO.DongPhieuTho d = p.getDanhSachDong().get(i);
+                chiTiet.add(new DoiTraDTO.DongYeuCau(d.getIdChiTietHD(), d.getSoLuong()));
+                if (i == 0) {
+                    lyDo = d.getLyDo();
+                    huongXuLy = d.getHinhThucXuLy();
+                    tinhTrangSP = d.getTinhTrangKhiDoiTra();
+                }
+                if (d.getHinhThucXuLy() == HinhThucXuLy.HOAN_TIEN) {
+                    tongTienHoan += d.getDonGia() * d.getSoLuong();
+                    giaTriHoanGoc += d.getDonGiaGoc() * d.getSoLuong();
+                }
+                if (!tomTat.isEmpty()) {
+                    tomTat.append("; ");
+                }
+                tomTat.append(d.getMaSP()).append(" - ").append(d.getTenSP()).append(" × ").append(d.getSoLuong());
+                if (!d.getSerialIMEI().isEmpty()) {
+                    tomTat.append(" [Serial: ").append(d.getSerialIMEI()).append("]");
+                }
+            }
+
+            int diemHoanLai = 0;
+            if (p.getTrangThai() != TrangThaiDuyet.TU_CHOI && giaTriHoanGoc > 0) {
+                diemHoanLai = tinhDiemHoanLaiDuKien(
+                        HinhThucXuLy.HOAN_TIEN, p.getDiemSuDungHD(),
+                        giaTriHoanGoc, p.getTongHangHD(), p.isLaKhachVangLai());
+            }
+
+            ketQua.add(new DoiTraDTO.Phieu(
+                    p.getMaPhieu(), p.getMaHD(), p.getMaNV(), p.getTenNguoiLap(),
+                    p.getTenNguoiDuyet(), p.getTenLienHe(), p.getSdtLienHe(),
+                    lyDo, p.getHienTrang(), p.getPhuKien(),
+                    huongXuLy, tinhTrangSP, p.getTrangThai(), p.getNgayLap(),
+                    chiTiet, BigDecimal.valueOf(tongTienHoan).setScale(2, RoundingMode.HALF_UP),
+                    diemHoanLai, tomTat.toString()));
+        }
+        return ketQua;
+    }
+
+    /** Kiểm tra vai trò, điều kiện 7 ngày, số lượng còn lại và gửi phiếu lên Quản lý duyệt. */
     public String guiPhieu(String maHD, String maNV,
                            String tenLienHe, String sdt, String lyDo,
                            String hienTrang, String phuKien,
-                           String huongXuLy, String tinhTrangSP,
-                           List<DongDoiTraDTO> dongs) {
+                           HinhThucXuLy huongXuLy, TinhTrangKhiDoiTra tinhTrangSP,
+                           List<DoiTraDTO.DongYeuCau> dongs) {
         kiemTraVaiTro(maNV, false);
         kiemTraThongTinPhieu(maHD, tenLienHe, sdt, lyDo, hienTrang, phuKien, huongXuLy, tinhTrangSP, dongs);
 
@@ -125,12 +250,10 @@ public class DoiTraBUS {
             mapCTHD.put(ct.getIdChiTietHD(), ct);
         }
 
-        HinhThucXuLy hinhThuc = HinhThucXuLy.tuCSDL(huongXuLy);
-        TinhTrangKhiDoiTra tinhTrang = TinhTrangKhiDoiTra.tuCSDL(tinhTrangSP);
         List<ChiTietPhieuDoiTra> danhSachChiTiet = new ArrayList<>();
         Set<Integer> daChon = new HashSet<>();
 
-        for (DongDoiTraDTO dong : dongs) {
+        for (DoiTraDTO.DongYeuCau dong : dongs) {
             if (dong.getSoLuong() <= 0 || !daChon.add(dong.getIdChiTietHD())) {
                 throw new IllegalArgumentException(
                         "Số lượng đổi/trả phải > 0 và mỗi dòng hóa đơn chỉ chọn 1 lần.");
@@ -154,10 +277,10 @@ public class DoiTraBUS {
             ctPhieu.setChiTietHoaDon(ctGoc);
             ctPhieu.setSerialIMEI(ctGoc.getSerialIMEI());
             ctPhieu.setSoLuong(dong.getSoLuong());
-            ctPhieu.setDonGia(tinhDonGiaThucTra(hdGoc, ctGoc).doubleValue());
+            ctPhieu.setDonGia(tinhDonGiaThucTra(ctGoc).doubleValue());
             ctPhieu.setLyDo(lyDo.trim());
-            ctPhieu.setTinhTrangKhiDoiTra(tinhTrang);
-            ctPhieu.setHinhThucXuLy(hinhThuc);
+            ctPhieu.setTinhTrangKhiDoiTra(tinhTrangSP);
+            ctPhieu.setHinhThucXuLy(huongXuLy);
             danhSachChiTiet.add(ctPhieu);
         }
 
@@ -165,7 +288,7 @@ public class DoiTraBUS {
                 tenLienHe.trim(), sdt.trim(), hienTrang.trim(), phuKien.trim(), danhSachChiTiet);
     }
 
-    /** Quản lý phê duyệt hoặc từ chối phiếu đổi/trả và tính điểm thu hồi (TD-06). */
+    /** Quản lý phê duyệt hoặc từ chối phiếu đổi/trả và hoàn lại điểm đã dùng nếu được duyệt hoàn tiền (TD-06). */
     public void xetDuyet(String maPhieu, String maNVQuanLy, boolean duyet) {
         if (maPhieu == null || !maPhieu.matches("DT[0-9]{8}")) {
             throw new IllegalArgumentException("Mã phiếu đổi/trả phải có dạng DT00000001.");
@@ -180,67 +303,49 @@ public class DoiTraBUS {
             throw new IllegalArgumentException("Phiếu " + maPhieu + " không còn ở trạng thái Chờ duyệt.");
         }
 
-        int diemThuHoi = 0;
-        if (duyet && phieu.getHoaDon() != null && phieu.getHoaDon().getKhachHang() != null
-                && !phieu.getHoaDon().getKhachHang().laKhachVangLai()) {
-            BigDecimal tongHoan = tinhTongTienHoan(phieu);
-            if (tongHoan.compareTo(BigDecimal.ZERO) > 0) {
-                diemThuHoi = tongHoan.divideToIntegralValue(BigDecimal.valueOf(100_000)).intValue();
+        int diemHoanLai = 0;
+        HoaDon hdGoc = phieu.getHoaDon();
+        if (duyet && hdGoc != null && hdGoc.getKhachHang() != null
+                && !hdGoc.getKhachHang().laKhachVangLai()) {
+            int diemDaDung = hdGoc.getDiemSuDung() == null ? 0 : hdGoc.getDiemSuDung();
+            if (diemDaDung > 0) {
+                double tongHangHD = hdGoc.tinhTongTienHang();
+                double giaTriHoanGoc = 0;
+                for (ChiTietPhieuDoiTra ct : phieu.getDanhSachChiTiet()) {
+                    if (ct.getHinhThucXuLy() == HinhThucXuLy.HOAN_TIEN) {
+                        double donGiaGoc = ct.getChiTietHoaDon() != null
+                                ? ct.getChiTietHoaDon().getDonGia() : ct.getDonGia();
+                        giaTriHoanGoc += donGiaGoc * ct.getSoLuong();
+                    }
+                }
+                if (giaTriHoanGoc > 0) {
+                    diemHoanLai = tinhDiemHoanLaiDuKien(
+                            HinhThucXuLy.HOAN_TIEN, diemDaDung, giaTriHoanGoc, tongHangHD, false);
+                }
             }
         }
 
-        doiTraDAO.capNhatDuyetVaKhoDiem(phieu, maNVQuanLy, duyet, diemThuHoi);
+        doiTraDAO.capNhatDuyetVaKhoDiem(phieu, maNVQuanLy, duyet, diemHoanLai);
     }
 
     private void kiemTraVaiTro(String maNV, boolean canQuanLy) {
-        VaiTro vaiTro = doiTraDAO.timVaiTroNhanVien(maNV);
+        VaiTro vaiTro = nhanVienDAO.timVaiTroHoatDong(maNV);
         if (vaiTro == null) {
-            throw new IllegalArgumentException("Tài khoản hiện tại đã bị khóa/nghỉ việc hoặc không tồn tại.");
+            throw new SecurityException("Tài khoản hiện tại đã bị khóa/nghỉ việc hoặc không tồn tại.");
         }
         if (canQuanLy && vaiTro != VaiTro.QUAN_LY) {
-            throw new IllegalArgumentException("Chỉ Quản lý mới được phê duyệt hoặc từ chối phiếu.");
+            throw new SecurityException("Chỉ Quản lý mới được phê duyệt hoặc từ chối phiếu.");
         }
         if (!canQuanLy && vaiTro != VaiTro.NHAN_VIEN_BAN_HANG) {
-            throw new IllegalArgumentException("Chỉ Nhân viên bán hàng mới được lập phiếu đổi/trả. Quản lý chỉ thực hiện phê duyệt.");
+            throw new SecurityException(
+                    "Chỉ Nhân viên bán hàng mới được lập phiếu đổi/trả. Quản lý chỉ thực hiện phê duyệt.");
         }
-    }
-
-    /** Tính đơn giá thực trả của 1 sản phẩm trên hóa đơn gốc (đã trừ khuyến mãi dòng và phân bổ tiền giảm từ điểm tích lũy). */
-    public static BigDecimal tinhDonGiaThucTra(HoaDon hdGoc, ChiTietHoaDon ctGoc) {
-        BigDecimal donGiaSauKM = tinhDonGiaThucTra(ctGoc);
-        if (hdGoc == null || hdGoc.getDiemSuDung() == null || hdGoc.getDiemSuDung() <= 0) {
-            return donGiaSauKM;
-        }
-        BigDecimal tongSauKM = BigDecimal.ZERO;
-        for (ChiTietHoaDon ct : hdGoc.getDanhSachChiTietHoaDon()) {
-            BigDecimal thanhTienDong = BigDecimal.valueOf(ct.getDonGia())
-                    .multiply(BigDecimal.valueOf(ct.getSoLuong()))
-                    .subtract(BigDecimal.valueOf(ct.getSoTienGiam()))
-                    .max(BigDecimal.ZERO);
-            tongSauKM = tongSauKM.add(thanhTienDong);
-        }
-        if (tongSauKM.signum() <= 0) {
-            return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
-        }
-        BigDecimal tienGiamDiem = BigDecimal.valueOf(hdGoc.getDiemSuDung()).multiply(GIA_TRI_MOT_DIEM);
-        BigDecimal thucThuHoaDon = tongSauKM.subtract(tienGiamDiem).max(BigDecimal.ZERO);
-        return donGiaSauKM.multiply(thucThuHoaDon)
-                .divide(tongSauKM, 2, RoundingMode.HALF_UP)
-                .max(BigDecimal.ZERO);
-    }
-
-    /** Tính đơn giá thực trả của 1 sản phẩm trên hóa đơn gốc (đã trừ phần giảm giá chia đều). */
-    public static BigDecimal tinhDonGiaThucTra(ChiTietHoaDon ctGoc) {
-        BigDecimal donGiaGoc = BigDecimal.valueOf(ctGoc.getDonGia());
-        BigDecimal giam = BigDecimal.valueOf(ctGoc.getSoTienGiam());
-        BigDecimal giamMoiSP = giam.divide(BigDecimal.valueOf(ctGoc.getSoLuong()), 2, RoundingMode.HALF_UP);
-        return donGiaGoc.subtract(giamMoiSP).max(BigDecimal.ZERO);
     }
 
     private void kiemTraThongTinPhieu(String maHD, String tenLienHe, String sdt, String lyDo,
                                      String hienTrang, String phuKien,
-                                     String huongXuLy, String tinhTrangSP,
-                                     List<DongDoiTraDTO> dongs) {
+                                     HinhThucXuLy huongXuLy, TinhTrangKhiDoiTra tinhTrangSP,
+                                     List<DoiTraDTO.DongYeuCau> dongs) {
         if (maHD == null || !maHD.matches("HD[0-9]{8}")) {
             throw new IllegalArgumentException("Mã hóa đơn gốc không hợp lệ.");
         }
@@ -251,11 +356,11 @@ public class DoiTraBUS {
         kiemTraChuoi(lyDo, "Lý do đổi/trả", 10, 500);
         kiemTraChuoi(hienTrang, "Hiện trạng sản phẩm", 2, 500);
         kiemTraChuoi(phuKien, "Phụ kiện đi kèm", 2, 255);
-        if (!"HOAN_TIEN".equals(huongXuLy) && !"DOI_SAN_PHAM".equals(huongXuLy)) {
+        if (huongXuLy != HinhThucXuLy.HOAN_TIEN && huongXuLy != HinhThucXuLy.DOI_SAN_PHAM) {
             throw new IllegalArgumentException("Hướng xử lý chỉ nhận Hoàn tiền hoặc Đổi sản phẩm tương đương.");
         }
-        if (!TINH_TRANG_HOP_LE.contains(tinhTrangSP)) {
-            throw new IllegalArgumentException("Tình trạng sản phẩm không hợp lệ.");
+        if (tinhTrangSP == null) {
+            throw new IllegalArgumentException("Tình trạng sản phẩm không được để trống.");
         }
         if (dongs == null || dongs.isEmpty()) {
             throw new IllegalArgumentException("Vui lòng chọn ít nhất 1 sản phẩm và số lượng > 0.");

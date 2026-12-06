@@ -1,19 +1,24 @@
 package ui;
 
 import bus.ThongKeBUS;
-import dto.BaoCaoThongKeDTO;
-import dto.DuLieuThongKeDTO;
-import dto.KpiDTO;
+import dto.ThongKeDTO;
 import java.awt.BorderLayout;
+import java.awt.BasicStroke;
+import java.awt.Component;
+import java.awt.Cursor;
+import java.awt.Dialog;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Insets;
+import java.awt.Window;
 import java.awt.GridLayout;
 import java.awt.RenderingHints;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
@@ -22,18 +27,25 @@ import java.util.List;
 import java.util.Map;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.BorderFactory;
+import javax.swing.Icon;
+import javax.swing.JDialog;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTable;
 import javax.swing.JTextField;
+import javax.swing.JSpinner;
+import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
+import javax.swing.SpinnerNumberModel;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
 import ui.theme.UiTheme;
 import util.HoTroPhimTat;
 import util.PhienDangNhap;
-
+import javax.swing.JOptionPane;
 /**
  * Màn hình Báo cáo & Thống kê (UC003, BC-01..BC-04 - Studio Light Mode).
  * Thiết kế gọn gàng, trực quan; chỉ gọi ThongKeBUS và dùng DTO.
@@ -45,13 +57,15 @@ public class ThongKePanel extends JPanel implements HoTroPhimTat {
     private static final String[] DANH_SACH_TAB = {"Doanh thu", "Sản phẩm", "Khách hàng", "Đổi / trả"};
 
     private final ThongKeBUS thongKeBUS;
-    private DuLieuThongKeDTO duLieu = new DuLieuThongKeDTO(List.of(), List.of());
+    private ThongKeDTO.DuLieu duLieu = new ThongKeDTO.DuLieu(List.of(), List.of());
     private String tabHienTai = "Doanh thu";
 
     private final JComboBox<String> cmbKhoangNhanh = new JComboBox<>(
             new String[]{"7 ngày gần nhất", "Hôm nay", "Tháng này", "Tùy chọn ngày"});
     private final JTextField txtTuNgay = new JTextField(9);
     private final JTextField txtDenNgay = new JTextField(9);
+    private final JButton btnLichTuNgay = taoNutLich("Chọn ngày bắt đầu");
+    private final JButton btnLichDenNgay = taoNutLich("Chọn ngày kết thúc");
     private final JComboBox<String> cmbNhom = new JComboBox<>(new String[]{"Theo ngày", "Theo tuần", "Theo tháng"});
     private final JButton btnXem = UiTheme.taoNutChinh("Xem");
 
@@ -133,18 +147,243 @@ public class ThongKePanel extends JPanel implements HoTroPhimTat {
         UiTheme.dinhDangComboBox(cmbKhoangNhanh);
         UiTheme.dinhDangInput(txtTuNgay);
         UiTheme.dinhDangInput(txtDenNgay);
+        txtTuNgay.setToolTipText("Có thể nhập dd/MM/yyyy hoặc chọn bằng biểu tượng lịch");
+        txtDenNgay.setToolTipText("Có thể nhập dd/MM/yyyy hoặc chọn bằng biểu tượng lịch");
 
+        btnLichTuNgay.addActionListener(e -> moLichChonNgay(txtTuNgay));
+        btnLichDenNgay.addActionListener(e -> moLichChonNgay(txtDenNgay));
         cmbKhoangNhanh.addActionListener(e -> apDungKhoangNhanh());
         btnXem.addActionListener(e -> lamMoiDuLieu());
 
         pnl.add(UiTheme.taoNhan("Thời gian:", 13, Font.BOLD, UiTheme.TEXT_MUTED));
         pnl.add(cmbKhoangNhanh);
         pnl.add(UiTheme.taoNhan("Từ:", 13, Font.PLAIN, UiTheme.TEXT_MUTED));
-        pnl.add(txtTuNgay);
+        pnl.add(taoOChonNgay(txtTuNgay, btnLichTuNgay));
         pnl.add(UiTheme.taoNhan("Đến:", 13, Font.PLAIN, UiTheme.TEXT_MUTED));
-        pnl.add(txtDenNgay);
+        pnl.add(taoOChonNgay(txtDenNgay, btnLichDenNgay));
         pnl.add(btnXem);
         return pnl;
+    }
+
+    private JPanel taoOChonNgay(JTextField txtNgay, JButton btnLich) {
+        JPanel pnl = new JPanel(new BorderLayout(4, 0));
+        pnl.setOpaque(false);
+        pnl.add(txtNgay, BorderLayout.CENTER);
+        pnl.add(btnLich, BorderLayout.EAST);
+        return pnl;
+    }
+
+    private JButton taoNutLich(String tooltip) {
+        JButton btn = new JButton(new BieuTuongLich());
+        btn.setToolTipText(tooltip);
+        btn.setPreferredSize(new Dimension(34, 32));
+        btn.setMinimumSize(new Dimension(34, 32));
+        btn.setFocusPainted(false);
+        btn.setContentAreaFilled(true);
+        btn.setOpaque(true);
+        btn.setBackground(UiTheme.BTN_SECONDARY_BG);
+        btn.setForeground(UiTheme.ACCENT_BLUE);
+        btn.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(UiTheme.BORDER_INPUT, 1, true),
+                BorderFactory.createEmptyBorder(5, 7, 5, 7)));
+        btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        return btn;
+    }
+
+    private void moLichChonNgay(JTextField truongNgay) {
+        LocalDate ngayBanDau = LocalDate.now();
+        try {
+            ngayBanDau = docNgay(truongNgay.getText().trim(), "Ngày");
+        } catch (IllegalArgumentException ignored) {
+            // Nếu ô ngày đang trống hoặc sai định dạng, mở lịch tại ngày hiện tại.
+        }
+
+        Window cuaSoCha = SwingUtilities.getWindowAncestor(this);
+        HopChonNgay hopChon = new HopChonNgay(cuaSoCha, ngayBanDau);
+        hopChon.setVisible(true);
+        if (hopChon.getNgayDaChon() != null) {
+            truongNgay.setText(DINH_DANG_NGAY.format(hopChon.getNgayDaChon()));
+        }
+    }
+
+    /** Icon lịch vẽ bằng Java2D, không phụ thuộc emoji hoặc thư viện bên ngoài. */
+    private static final class BieuTuongLich implements Icon {
+        @Override
+        public int getIconWidth() {
+            return 18;
+        }
+
+        @Override
+        public int getIconHeight() {
+            return 18;
+        }
+
+        @Override
+        public void paintIcon(Component c, Graphics g, int x, int y) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setStroke(new BasicStroke(1.5f));
+            g2.setColor(UiTheme.ACCENT_BLUE);
+            g2.drawRoundRect(x + 2, y + 3, 14, 13, 3, 3);
+            g2.drawLine(x + 2, y + 7, x + 16, y + 7);
+            g2.drawLine(x + 6, y + 1, x + 6, y + 5);
+            g2.drawLine(x + 12, y + 1, x + 12, y + 5);
+            g2.setStroke(new BasicStroke(1.2f));
+            g2.drawLine(x + 5, y + 10, x + 5, y + 10);
+            g2.drawLine(x + 9, y + 10, x + 9, y + 10);
+            g2.drawLine(x + 13, y + 10, x + 13, y + 10);
+            g2.drawLine(x + 5, y + 13, x + 5, y + 13);
+            g2.drawLine(x + 9, y + 13, x + 9, y + 13);
+            g2.dispose();
+        }
+    }
+
+    /** Hộp lịch chọn ngày: có điều hướng tháng và chỉnh năm trực tiếp. */
+    private static final class HopChonNgay extends JDialog {
+        private static final String[] TEN_THANG = {
+            "Tháng 1", "Tháng 2", "Tháng 3", "Tháng 4", "Tháng 5", "Tháng 6",
+            "Tháng 7", "Tháng 8", "Tháng 9", "Tháng 10", "Tháng 11", "Tháng 12"
+        };
+        private static final String[] TEN_THU = {"T2", "T3", "T4", "T5", "T6", "T7", "CN"};
+
+        private final JComboBox<String> cmbThang = new JComboBox<>(TEN_THANG);
+        private final JSpinner spnNam;
+        private final JPanel pnlNgay = new JPanel(new GridLayout(7, 7, 4, 4));
+        private final LocalDate ngayBanDau;
+        private LocalDate ngayDaChon;
+
+        HopChonNgay(Window owner, LocalDate ngayBanDau) {
+            super(owner, "Chọn ngày", Dialog.ModalityType.APPLICATION_MODAL);
+            LocalDate ngay = ngayBanDau != null ? ngayBanDau : LocalDate.now();
+            this.ngayBanDau = ngay;
+            ngayDaChon = null;
+            spnNam = new JSpinner(new SpinnerNumberModel(ngay.getYear(), 1900, 2100, 1));
+            JSpinner.NumberEditor editor = new JSpinner.NumberEditor(spnNam, "####");
+            spnNam.setEditor(editor);
+            spnNam.setPreferredSize(new Dimension(82, 32));
+            cmbThang.setSelectedIndex(ngay.getMonthValue() - 1);
+            cmbThang.setFont(UiTheme.font(13, Font.PLAIN));
+            spnNam.setFont(UiTheme.font(13, Font.PLAIN));
+
+            JPanel noiDung = new JPanel(new BorderLayout(0, 12));
+            noiDung.setBackground(UiTheme.BG_SURFACE);
+            noiDung.setBorder(BorderFactory.createEmptyBorder(14, 14, 14, 14));
+
+            JButton btnThangTruoc = taoNutDieuHuong("‹");
+            JButton btnThangSau = taoNutDieuHuong("›");
+            JPanel tieuDeLich = new JPanel(new BorderLayout(8, 0));
+            tieuDeLich.setOpaque(false);
+            JPanel chonThangNam = new JPanel(new FlowLayout(FlowLayout.CENTER, 6, 0));
+            chonThangNam.setOpaque(false);
+            chonThangNam.add(cmbThang);
+            chonThangNam.add(spnNam);
+            tieuDeLich.add(btnThangTruoc, BorderLayout.WEST);
+            tieuDeLich.add(chonThangNam, BorderLayout.CENTER);
+            tieuDeLich.add(btnThangSau, BorderLayout.EAST);
+
+            pnlNgay.setOpaque(false);
+            JPanel chan = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+            chan.setOpaque(false);
+            JButton btnHuy = UiTheme.taoNutPhu("Hủy");
+            btnHuy.addActionListener(e -> dispose());
+            chan.add(btnHuy);
+
+            noiDung.add(tieuDeLich, BorderLayout.NORTH);
+            noiDung.add(pnlNgay, BorderLayout.CENTER);
+            noiDung.add(chan, BorderLayout.SOUTH);
+            setContentPane(noiDung);
+
+            cmbThang.addActionListener(e -> capNhatLich());
+            spnNam.addChangeListener(e -> capNhatLich());
+            btnThangTruoc.addActionListener(e -> dichThang(-1));
+            btnThangSau.addActionListener(e -> dichThang(1));
+
+            capNhatLich();
+            setResizable(false);
+            pack();
+            setSize(Math.max(getWidth(), 370), Math.max(getHeight(), 380));
+            setMinimumSize(new Dimension(370, 380));
+            setLocationRelativeTo(owner);
+        }
+
+        private JButton taoNutDieuHuong(String kyTu) {
+            JButton btn = new JButton(kyTu);
+            btn.setFont(UiTheme.font(21, Font.PLAIN));
+            btn.setForeground(UiTheme.TEXT_PRIMARY);
+            btn.setBackground(UiTheme.BG_SURFACE_ALT);
+            btn.setBorder(BorderFactory.createEmptyBorder(2, 10, 2, 10));
+            btn.setFocusPainted(false);
+            btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            return btn;
+        }
+
+        private void dichThang(int soThang) {
+            YearMonth moi = layThangDangXem().plusMonths(soThang);
+            cmbThang.setSelectedIndex(moi.getMonthValue() - 1);
+            spnNam.setValue(moi.getYear());
+            capNhatLich();
+        }
+
+        private YearMonth layThangDangXem() {
+            return YearMonth.of((Integer) spnNam.getValue(), cmbThang.getSelectedIndex() + 1);
+        }
+
+        private void capNhatLich() {
+            pnlNgay.removeAll();
+            for (String thu : TEN_THU) {
+                JLabel lblThu = new JLabel(thu, SwingConstants.CENTER);
+                lblThu.setFont(UiTheme.font(12, Font.BOLD));
+                lblThu.setForeground(UiTheme.TEXT_MUTED);
+                pnlNgay.add(lblThu);
+            }
+
+            YearMonth thang = layThangDangXem();
+            int lech = thang.atDay(1).getDayOfWeek().getValue() - 1;
+            int soNgay = thang.lengthOfMonth();
+            LocalDate homNay = LocalDate.now();
+
+            for (int o = 0; o < 42; o++) {
+                int ngayTrongThang = o - lech + 1;
+                if (ngayTrongThang < 1 || ngayTrongThang > soNgay) {
+                    pnlNgay.add(new JLabel(""));
+                    continue;
+                }
+
+                LocalDate ngay = thang.atDay(ngayTrongThang);
+                JButton btnNgay = new JButton(String.valueOf(ngayTrongThang));
+                btnNgay.setFont(UiTheme.font(12, Font.PLAIN));
+                btnNgay.setFocusPainted(false);
+                btnNgay.setMargin(new Insets(3, 2, 3, 2));
+                btnNgay.setPreferredSize(new Dimension(36, 32));
+                btnNgay.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+                btnNgay.setOpaque(true);
+                btnNgay.setBackground(UiTheme.WHITE);
+                btnNgay.setForeground(UiTheme.TEXT_PRIMARY);
+                btnNgay.setBorder(BorderFactory.createLineBorder(UiTheme.BORDER, 1, true));
+                if (ngay.equals(ngayBanDau)) {
+                    btnNgay.setBackground(UiTheme.BG_ROW_SELECTED);
+                    btnNgay.setForeground(UiTheme.ACCENT_BLUE);
+                    btnNgay.setBorder(BorderFactory.createLineBorder(UiTheme.ACCENT_BLUE, 2, true));
+                    btnNgay.setFont(UiTheme.font(12, Font.BOLD));
+                } else if (ngay.equals(homNay)) {
+                    btnNgay.setBorder(BorderFactory.createLineBorder(UiTheme.BRAND_EMERALD, 2, true));
+                    btnNgay.setForeground(UiTheme.BRAND_EMERALD_DARK);
+                    btnNgay.setFont(UiTheme.font(12, Font.BOLD));
+                }
+                btnNgay.addActionListener(e -> {
+                    ngayDaChon = ngay;
+                    dispose();
+                });
+                pnlNgay.add(btnNgay);
+            }
+
+            pnlNgay.revalidate();
+            pnlNgay.repaint();
+        }
+
+        private LocalDate getNgayDaChon() {
+            return ngayDaChon;
+        }
     }
 
     private JPanel taoThanhTabVaNhom() {
@@ -185,6 +424,8 @@ public class ThongKePanel extends JPanel implements HoTroPhimTat {
         boolean tuyChon = (chon == 3);
         txtTuNgay.setEnabled(tuyChon);
         txtDenNgay.setEnabled(tuyChon);
+        btnLichTuNgay.setEnabled(tuyChon);
+        btnLichDenNgay.setEnabled(tuyChon);
 
         if (chon == 0) {
             txtTuNgay.setText(DINH_DANG_NGAY.format(homNay.minusDays(6)));
@@ -205,15 +446,56 @@ public class ThongKePanel extends JPanel implements HoTroPhimTat {
     }
 
     /** Tải lại dữ liệu từ SQL Server qua ThongKeBUS. */
+    /** Tải dữ liệu thống kê và kiểm tra khoảng ngày hợp lệ. */
     public void lamMoiDuLieu() {
+
+        LocalDate tu;
+        LocalDate den;
+
+        // Kiểm tra định dạng ngày
         try {
-            LocalDate tu = docNgay(txtTuNgay.getText().trim(), "Từ ngày");
-            LocalDate den = docNgay(txtDenNgay.getText().trim(), "Đến ngày");
-            if (tu.isAfter(den)) {
-                throw new IllegalArgumentException("Từ ngày không được lớn hơn Đến ngày.");
-            }
-            duLieu = thongKeBUS.taiDuLieu(PhienDangNhap.maNVAnToan(), tu, den);
+            tu = docNgay(txtTuNgay.getText().trim(), "Từ ngày");
+            den = docNgay(txtDenNgay.getText().trim(), "Đến ngày");
+
+        } catch (IllegalArgumentException ex) {
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    ex.getMessage(),
+                    "Ngày không hợp lệ",
+                    JOptionPane.ERROR_MESSAGE
+            );
+
+            return;
+        }
+
+        // Kiểm tra ngày bắt đầu không được lớn hơn ngày kết thúc
+        if (tu.isAfter(den)) {
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Ngày bắt đầu không được lớn hơn ngày kết thúc!\n"
+                    + "Vui lòng kiểm tra lại khoảng thời gian.",
+                    "Lỗi chọn khoảng thời gian",
+                    JOptionPane.ERROR_MESSAGE
+            );
+
+            txtTuNgay.requestFocusInWindow();
+            txtTuNgay.selectAll();
+
+            return;
+        }
+
+        // Nếu hợp lệ mới tải dữ liệu thống kê
+        try {
+            duLieu = thongKeBUS.taiDuLieu(
+                    PhienDangNhap.maNVAnToan(),
+                    tu,
+                    den
+            );
+
             capNhatHienThi();
+
         } catch (Exception ex) {
             UiTheme.hienThiLoi(this, ex);
         }
@@ -229,16 +511,16 @@ public class ThongKePanel extends JPanel implements HoTroPhimTat {
 
     private void capNhatHienThi() {
         String nhom = String.valueOf(cmbNhom.getSelectedItem());
-        BaoCaoThongKeDTO baoCao = thongKeBUS.tongHop(duLieu, tabHienTai, nhom);
+        ThongKeDTO.BaoCao baoCao = thongKeBUS.tongHop(duLieu, tabHienTai, nhom);
 
         lblTieuDeBieuDo.setText(baoCao.getTieuDe());
         lblGhiChu.setText(baoCao.getGhiChu());
 
         pnlKpi.removeAll();
         Color[] mauKpi = layMauKpiTheoTab();
-        List<KpiDTO> kpis = baoCao.getDanhSachKpi();
+        List<ThongKeDTO.Kpi> kpis = baoCao.getDanhSachKpi();
         for (int i = 0; i < kpis.size(); i++) {
-            KpiDTO kpi = kpis.get(i);
+            ThongKeDTO.Kpi kpi = kpis.get(i);
             JLabel lblVal = UiTheme.taoNhan(kpi.getGiaTri(), 20, Font.BOLD, mauKpi[i % mauKpi.length]);
             pnlKpi.add(UiTheme.taoTheKpi(kpi.getTen(), lblVal, kpi.getMoTa(), mauKpi[i % mauKpi.length]));
         }
