@@ -279,6 +279,51 @@ public class BanHangBUS {
         return tachDanhSachSerial(chuoiSerial).size();
     }
 
+    /**
+     * Tạo thông báo nếu giỏ hàng còn thiếu Serial/IMEI cho từng đơn vị sản phẩm.
+     * Trả về null khi mọi sản phẩm đã có đủ Serial/IMEI.
+     */
+    public static String taoThongBaoSerialConThieu(Map<String, Integer> gioHang,
+                                                   Map<String, String> serials) {
+        if (gioHang == null || gioHang.isEmpty()) {
+            return "Giỏ hàng đang trống.";
+        }
+
+        List<String> dsCanQuet = new ArrayList<>();
+        for (Map.Entry<String, Integer> dong : gioHang.entrySet()) {
+            String maSP = dong.getKey();
+            int soLuong = dong.getValue() == null ? 0 : dong.getValue();
+            if (maSP == null || maSP.isBlank() || soLuong <= 0) {
+                continue;
+            }
+
+            String chuoiSerial = serials == null ? "" : serials.get(maSP);
+            int daQuet = demSoSerial(chuoiSerial);
+            if (daQuet < soLuong) {
+                dsCanQuet.add("• " + maSP + ": đã quét " + daQuet + "/" + soLuong
+                        + " Serial/IMEI (còn thiếu " + (soLuong - daQuet) + ").");
+            } else if (daQuet > soLuong) {
+                dsCanQuet.add("• " + maSP + ": có " + daQuet
+                        + " Serial/IMEI nhưng số lượng mua chỉ là " + soLuong + ".");
+            }
+        }
+
+        if (dsCanQuet.isEmpty()) {
+            return null;
+        }
+        return "Vui lòng quét đầy đủ Serial/IMEI cho tất cả sản phẩm trong giỏ hàng trước khi tiếp tục:\\n"
+                + String.join("\\n", dsCanQuet)
+                + "\\n\\nHãy nhấp chọn dòng sản phẩm trong giỏ hàng rồi quét Serial/IMEI.";
+    }
+
+    /** Chặn chuyển bước hoặc thanh toán nếu còn sản phẩm chưa đủ Serial/IMEI. */
+    public static void kiemTraDuSerial(Map<String, Integer> gioHang, Map<String, String> serials) {
+        String thongBao = taoThongBaoSerialConThieu(gioHang, serials);
+        if (thongBao != null) {
+            throw new IllegalArgumentException(thongBao);
+        }
+    }
+
     /** Xóa một mã Serial/IMEI cụ thể khỏi danh sách Serial của một sản phẩm trong giỏ. */
     public static void xoaMotSerial(GioHangDTO gioHang, String maSP, String serialCanXoa) {
         if (gioHang == null || maSP == null || serialCanXoa == null) {
@@ -892,6 +937,9 @@ public class BanHangBUS {
             kiemTraHoaDonTrungLap(hoaDonDaLuu, maNV, baoGiaXacNhan, phuongThuc);
             return maHD;
         }
+
+        // Kiểm tra ở tầng nghiệp vụ để không thể lưu hóa đơn thiếu Serial dù bỏ qua giao diện.
+        kiemTraDuSerial(gioHang, serials);
 
         KhachHang kh = layKhachDeTinhTien(baoGiaXacNhan.getMaKH());
         List<SanPham> dsSP = banHangDAO.laySanPhamTheoDanhSachMa(gioHang.keySet());

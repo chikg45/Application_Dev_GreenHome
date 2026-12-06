@@ -192,6 +192,13 @@ public class BanHangPanel extends JPanel implements HoTroPhimTat {
             UiTheme.hienThiThongBao(this, "Giỏ hàng đang trống.");
             return;
         }
+        try {
+            // Bắt buộc mỗi đơn vị sản phẩm trong giỏ phải có một Serial/IMEI trước khi sang bước 2.
+            BanHangBUS.kiemTraDuSerial(gioHang.getSoLuongMap(), gioHang.getSerialMap());
+        } catch (IllegalArgumentException ex) {
+            UiTheme.hienThiCanhBao(this, ex.getMessage());
+            return;
+        }
         pnlChonSanPham.dongCamera();
         buocHienTai = CARD_KHACH_KM;
         crdBuoc.show(pnlNoiDungBuoc, CARD_KHACH_KM);
