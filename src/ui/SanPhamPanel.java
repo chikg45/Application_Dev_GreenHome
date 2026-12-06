@@ -99,6 +99,52 @@ public class SanPhamPanel extends JPanel implements HoTroPhimTat {
     @Override public void phimThemMoi() { if (laQuanLy) moFormSanPham(null); }
     @Override public void phimTimKiem() { txtTimKiem.requestFocusInWindow(); txtTimKiem.selectAll(); }
     @Override public void phimLamMoi() { taiDuLieu(); }
+
+    /** Hien thi popup canh bao san pham het hang / sap het hang khi chuyen sang tab San pham. */
+    public void hienThiCanhBaoTonKhoPopup() {
+        List<SanPham> dsHetHang = new ArrayList<>();
+        List<SanPham> dsSapHet = new ArrayList<>();
+        for (SanPham sp : dsTatCa) {
+            if (sp.getTinhTrang() == TinhTrangSP.NgungBan) {
+                continue;
+            }
+            if (sp.getSoLuongCoTheBan() <= 0) {
+                dsHetHang.add(sp);
+            } else if (SanPhamBUS.sapHetHang(sp)) {
+                dsSapHet.add(sp);
+            }
+        }
+        if (dsHetHang.isEmpty() && dsSapHet.isEmpty()) {
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("Cảnh báo tồn kho hiện tại:\n");
+        if (!dsHetHang.isEmpty()) {
+            sb.append("• Đã hết hàng: ").append(dsHetHang.size()).append(" sản phẩm\n");
+        }
+        if (!dsSapHet.isEmpty()) {
+            sb.append("• Sắp hết hàng: ").append(dsSapHet.size()).append(" sản phẩm\n");
+        }
+        sb.append("\nDanh sách cần nhập thêm:");
+        int dem = 0;
+        for (SanPham sp : dsHetHang) {
+            if (dem++ >= 6) break;
+            sb.append("\n  - [HẾT] ").append(sp.getMaSP()).append(" · ").append(sp.getTenSP())
+                    .append(" (có thể bán: 0)");
+        }
+        for (SanPham sp : dsSapHet) {
+            if (dem++ >= 8) break;
+            sb.append("\n  - [SẮP HẾT] ").append(sp.getMaSP()).append(" · ").append(sp.getTenSP())
+                    .append(" (còn: ").append(sp.getSoLuongCoTheBan())
+                    .append(" / tối thiểu: ").append(SanPhamBUS.nguongCanhBao(sp)).append(")");
+        }
+        int tong = dsHetHang.size() + dsSapHet.size();
+        if (tong > dem) {
+            sb.append("\n  ... và ").append(tong - dem).append(" sản phẩm khác.");
+        }
+        JOptionPane.showMessageDialog(this, sb.toString(),
+                "Cảnh báo tồn kho", JOptionPane.WARNING_MESSAGE);
+    }
     @Override public void phimXoa() { if (laQuanLy && laySanPhamDangChon() != null) xoaSanPham(); }
 
     @Override
