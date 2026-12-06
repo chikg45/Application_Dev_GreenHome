@@ -53,6 +53,7 @@ import util.ExcelXlsx;
 import util.MatKhau;
 import util.MayQuetCamera;
 import util.QuanLyHoanTac;
+import util.TaiAnhVietQR;
 import java.io.ByteArrayInputStream;
 import javax.imageio.ImageIO;
 import java.math.BigDecimal;
@@ -890,12 +891,12 @@ public class GreenHomeTestRunner {
 
         kiemTra("T55 Normal - BanHangBUS tạo nội dung chuyển khoản & URL VietQR Timo (963388, 9021737673043, compact2, GreenHome)", () -> {
             String moTa = BanHangBUS.taoMoTaChuyenKhoan("HD00000075");
-            xacNhanBang("GH TT HD00000075", moTa, "Nội dung chuyển khoản tự động ngắn gọn, có mã hóa đơn");
+            xacNhanBang("Thanh toan HD00000075 GH", moTa, "Nội dung chuyển khoản tự động ngắn gọn, có mã hóa đơn");
             String url = BanHangBUS.taoUrlVietQR("HD00000075", new BigDecimal("14321000.00"));
             xacNhanDung(url.startsWith("https://img.vietqr.io/image/963388-9021737673043-compact2.svg?"),
                     "URL đúng ngân hàng Timo (963388), STK 9021737673043, template compact2");
             xacNhanDung(url.contains("amount=14321000"), "URL chứa đúng số tiền 14321000");
-            xacNhanDung(url.contains("GH%20TT%20HD00000075"), "URL chứa mã hóa đơn trong addInfo");
+            xacNhanDung(url.contains("Thanh%20toan%20HD00000075%20GH"), "URL chứa mã hóa đơn trong addInfo");
             xacNhanBang("GreenHome", BanHangBUS.VIETQR_CHU_TAI_KHOAN, "Tên người nhận là GreenHome");
             xacNhanDung(url.contains("accountName=GreenHome"), "URL chứa đúng accountName=GreenHome");
         });
@@ -1283,7 +1284,7 @@ public class GreenHomeTestRunner {
             }
         });
 
-        kiemTra("T65 Normal - API api.vietqr.io/v2/generate trả PNG Timo (9021737673043) quét chuẩn + Sắp xếp SP", () -> {
+        kiemTra("T65 Normal - API api.vietqr.io/v2/generate trả PNG Timo (9021737673043) quét chuẩn", () -> {
             try {
                 byte[] png = BanHangBUS.taiAnhPngVietQR("HD00000088", new BigDecimal("2550000"));
                 BufferedImage anhQR = ImageIO.read(new ByteArrayInputStream(png));
@@ -1292,8 +1293,15 @@ public class GreenHomeTestRunner {
                 xacNhanDung(giaiMa != null && giaiMa.contains("0006963388"), "Mã QR chứa BIN Timo 963388");
                 xacNhanDung(giaiMa.contains("9021737673043"), "Mã QR chứa đúng STK 9021737673043");
                 xacNhanDung(giaiMa.contains("54072550000"), "Mã QR chứa đúng số tiền 2550000");
-                xacNhanDung(giaiMa.contains("GH TT HD00000088"), "Mã QR chứa đúng nội dung chuyển khoản");
+                xacNhanDung(giaiMa.contains("Thanh toan HD00000088 GH"), "Mã QR chứa đúng nội dung chuyển khoản");
 
+            } catch (Exception ex) {
+                throw new RuntimeException(ex);
+            }
+        });
+
+        kiemTra("T66 Normal - Sắp xếp SP (độc lập với mạng VietQR)", () -> {
+            try {
                 ThuongHieu th = new ThuongHieu("TH001", "Samsung");
                 List<SanPham> ds = new ArrayList<>(List.of(
                         new SanPham("SP0002", "Máy lạnh Inverter", DanhMucSP.MAY_LANH, th, "", 12000000, "", "Cái", "", TinhTrangSP.DangBan, 5, 0, 1),
@@ -1314,6 +1322,38 @@ public class GreenHomeTestRunner {
                 throw new RuntimeException(ex);
             }
         });
+
+        kiemTra("T67 Normal + Abnormal - Tiện ích VietQR kiểm tra người nhận, số tiền, nội dung", () -> {
+            try {
+                String bin = BanHangBUS.VIETQR_BANK_ID;
+                String stk = BanHangBUS.VIETQR_SO_TAI_KHOAN;
+                String moTa = BanHangBUS.taoMoTaChuyenKhoan("HD00000075");
+                BigDecimal tien = new BigDecimal("14321000");
+                String tk = tlvTest("00", bin) + tlvTest("01", stk);
+                String nhan = tlvTest("00", "A000000727") + tlvTest("01", tk) + tlvTest("02", "QRIBFTTA");
+                // Payload giả lập kiểm thử nội bộ, KHÔNG dùng làm mã giao dịch thật.
+                String qr = tlvTest("00", "01") + tlvTest("38", nhan) + tlvTest("53", "704")
+                        + tlvTest("54", "14321000") + tlvTest("62", tlvTest("08", moTa));
+                xacNhanDung(TaiAnhVietQR.khopNoiDung(qr, bin, stk, tien, moTa), "Khớp đủ thông tin TLV");
+                xacNhanDung(!TaiAnhVietQR.khopNoiDung(qr, bin, "000000", tien, moTa), "Chặn sai tài khoản");
+                xacNhanDung(!TaiAnhVietQR.khopNoiDung(qr, bin, stk, BigDecimal.ONE, moTa), "Chặn sai số tiền");
+                xacNhanDung(!TaiAnhVietQR.khopNoiDung(qr, bin, stk, tien, "Sai"), "Chặn sai nội dung");
+                xacNhanDung(!TaiAnhVietQR.khopNoiDung("invalid", bin, stk, tien, moTa), "Chặn TLV hỏng");
+                BufferedImage img = MatrixToImageWriter.toBufferedImage(new MultiFormatWriter()
+                        .encode(qr, BarcodeFormat.QR_CODE, 540, 540));
+                java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                ImageIO.write(img, "PNG", out);
+                xacNhanDung(TaiAnhVietQR.tuPng(out.toByteArray(), 300, bin, stk, tien, moTa).getIconWidth() == 300,
+                        "Đọc ảnh PNG và thu nhỏ đúng kích thước");
+            } catch (Exception ex) {
+                throw new RuntimeException(ex);
+            }
+        });
+
+    }
+
+    private static String tlvTest(String tag, String value) {
+        return tag + String.format(Locale.ROOT, "%02d", value.length()) + value;
     }
 
     /**

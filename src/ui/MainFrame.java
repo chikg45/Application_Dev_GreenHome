@@ -18,7 +18,9 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayDeque;
 import java.util.Arrays;
+import java.util.Deque;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -87,6 +89,9 @@ public class MainFrame extends JFrame {
     private final JLabel lblNgayGio = UiTheme.taoNhan(
             LocalDateTime.now().format(DINH_DANG_NGAY_GIO), 13, Font.BOLD, UiTheme.TEXT_MUTED);
     private final Timer boDemNgayGio;
+    // Lịch sử chuyển trang chủ động; không ghi các luồng nghiệp vụ tạm thời.
+    private final Deque<String> lichSuTrang = new ArrayDeque<>();
+    private final JButton btnQuayVeTrang = UiTheme.taoNutPhu("← Quay lại");
 
     public MainFrame(String tenNguoiDung, boolean laQuanLy) {
         this.tenNguoiDung = tenNguoiDung;
@@ -366,8 +371,11 @@ public class MainFrame extends JFrame {
         pnlHeaderTrai.add(lblTieuDeTrang);
         pnlHeader.add(pnlHeaderTrai, BorderLayout.WEST);
 
-        JPanel pnlHeaderPhai = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 12));
+        JPanel pnlHeaderPhai = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 12));
         pnlHeaderPhai.setOpaque(false);
+        btnQuayVeTrang.setVisible(false);
+        btnQuayVeTrang.addActionListener(e -> quayVeTrangTruoc());
+        pnlHeaderPhai.add(btnQuayVeTrang);
         pnlHeaderPhai.add(lblNgayGio);
         pnlHeader.add(pnlHeaderPhai, BorderLayout.EAST);
 
@@ -406,12 +414,33 @@ public class MainFrame extends JFrame {
         };
     }
 
-    /** Chuyển trang từ menu hoặc nút tra cứu. */
+    /** Chuyển trang từ menu hoặc nút tra cứu, giữ lại trang trước để quay về. */
     private void showPage(String name) {
-        hienThiTrang(name);
+        String truoc = lblTieuDeTrang.getText();
+        if (hienThiTrang(name) && !truoc.equals(name)) {
+            lichSuTrang.push(truoc);
+            if (lichSuTrang.size() > 30) {
+                lichSuTrang.removeLast();
+            }
+        }
+        capNhatNutQuayLai();
     }
 
-    /** Chuyển sang màn hình sở hữu chức năng khác. */
+    private void capNhatNutQuayLai() {
+        btnQuayVeTrang.setVisible(!lichSuTrang.isEmpty());
+        if (!lichSuTrang.isEmpty()) {
+            btnQuayVeTrang.setText("← " + lichSuTrang.peek());
+        }
+    }
+
+    private void quayVeTrangTruoc() {
+        if (!lichSuTrang.isEmpty() && hienThiTrang(lichSuTrang.peek())) {
+            lichSuTrang.pop();
+        }
+        capNhatNutQuayLai();
+    }
+
+    /** Chuyển sang màn hình sở hữu chức năng khác (có nút quay lại trên thanh Header). */
     public static void chuyenTrang(Component nguon, String dich) {
         MainFrame frame = layMainFrame(nguon);
         if (frame != null) {
@@ -449,6 +478,7 @@ public class MainFrame extends JFrame {
             if (!truoc.equals(dich)) {
                 frame.hienThiTrang(truoc);
             }
+            frame.capNhatNutQuayLai();
         }
     }
 

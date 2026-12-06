@@ -11,17 +11,12 @@ import java.awt.Dialog;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
-import java.awt.Graphics2D;
 import java.awt.GridLayout;
-import java.awt.RenderingHints;
 import java.awt.Window;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
-import java.awt.image.BufferedImage;
-import java.io.ByteArrayInputStream;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import javax.imageio.ImageIO;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.ButtonGroup;
@@ -39,6 +34,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
 import ui.theme.UiTheme;
 import util.PhienDangNhap;
+import util.TaiAnhVietQR;
 
 /**
  * Màn hình 3 của quy trình Bán hàng: Chọn hình thức thanh toán, nhập tiền thực tế và xuất hóa đơn.
@@ -75,7 +71,7 @@ public class ThanhToanPanel extends JPanel {
     private final JTextField txtTienChuyenKhoan = new JTextField();
     private final JLabel lblNoiDungCK = UiTheme.taoNhanTrai("Nội dung CK: —", 12, Font.PLAIN, UiTheme.TEXT_MUTED);
     private final JLabel lblAnhQR = new JLabel("Chọn Chuyển khoản để tải mã VietQR", SwingConstants.CENTER);
-    private final JCheckBox chkDaNhanCK = new JCheckBox("Đã kiểm tra tiền chuyển khoản vào tài khoản cửa hàng");
+    private final JCheckBox chkDaNhanCK = new JCheckBox("Đã kiểm tra tiền chuyển khoản vào tài khoản cửa hàng (TT-03)");
 
     private final JButton btnXacNhan = UiTheme.taoNutXanhLa("Xác nhận thanh toán");
 
@@ -583,19 +579,25 @@ public class ThanhToanPanel extends JPanel {
     }
 
     private static ImageIcon taiIconVietQR(String maHD, BigDecimal soTien, int chieuRong) throws Exception {
-        byte[] pngBytes = BanHangBUS.taiAnhPngVietQR(maHD, soTien);
-        BufferedImage anhGoc = ImageIO.read(new ByteArrayInputStream(pngBytes));
-        if (anhGoc == null) {
-            throw new IllegalStateException("Không đọc được ảnh PNG từ API VietQR.");
+        String noiDung = BanHangBUS.taoMoTaChuyenKhoan(maHD);
+        String bin = BanHangBUS.VIETQR_BANK_ID;
+        String stk = BanHangBUS.VIETQR_SO_TAI_KHOAN;
+        try {
+            return TaiAnhVietQR.tuPng(BanHangBUS.taiAnhPngVietQR(maHD, soTien),
+                    chieuRong, bin, stk, soTien, noiDung);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw ex;
+        } catch (Exception loiApi) {
+            // Giữ API PNG của develop; nếu lỗi, thử Quick Link của VCL cùng thông tin nhận tiền.
+            try {
+                return TaiAnhVietQR.taiIcon(BanHangBUS.taoUrlVietQR(maHD, soTien),
+                        chieuRong, bin, stk, soTien, noiDung);
+            } catch (Exception loiQuickLink) {
+                loiQuickLink.addSuppressed(loiApi);
+                throw loiQuickLink;
+            }
         }
-        int chieuCao = (int) Math.round((double) anhGoc.getHeight() * chieuRong / anhGoc.getWidth());
-        BufferedImage anhThu = new BufferedImage(chieuRong, chieuCao, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g2 = anhThu.createGraphics();
-        g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-        g2.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
-        g2.drawImage(anhGoc, 0, 0, chieuRong, chieuCao, null);
-        g2.dispose();
-        return new ImageIcon(anhThu);
     }
 
     private void moHopThoaiPhongToQR() {

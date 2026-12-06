@@ -83,7 +83,7 @@ public class BanHangBUS {
     /** Tạo nội dung chuyển khoản tự động, không dấu, ngắn gọn, có nghĩa theo mã hóa đơn. */
     public static String taoMoTaChuyenKhoan(String maHD) {
         String ma = (maHD == null || maHD.isBlank()) ? "DONHANG" : maHD.trim().toUpperCase(Locale.ROOT);
-        return "GH TT " + ma;
+        return "Thanh toan " + ma + " GH";
     }
 
     /** Tạo URL ảnh VietQR thật (Timo - compact2) từ img.vietqr.io. */
@@ -98,7 +98,7 @@ public class BanHangBUS {
 
     /**
      * Gọi thẳng API chính thức api.vietqr.io/v2/generate để lấy ảnh PNG thật (compact2) —
-     * không cần tự vẽ SVG, đảm bảo mọi app ngân hàng quét chính xác 100%.
+     * không cần tự vẽ SVG. API cũ được giữ để tương thích; có đường dự phòng trong UI.
      */
     public static byte[] taiAnhPngVietQR(String maHD, BigDecimal soTien) throws Exception {
         long tienVnd = (soTien == null || soTien.signum() < 0)
