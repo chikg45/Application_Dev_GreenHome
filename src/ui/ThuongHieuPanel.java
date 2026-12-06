@@ -8,10 +8,12 @@ import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Window;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -36,6 +38,11 @@ public class ThuongHieuPanel extends JPanel implements HoTroPhimTat {
     private final List<ThuongHieu> dsDangHienThi = new ArrayList<>();
 
     private final JTextField txtTimKiem = new JTextField();
+    private final JComboBox<String> cmbSapXep = new JComboBox<>(new String[]{
+        "Tên: A → Z",
+        "Tên: Z → A",
+        "Mã thương hiệu: A → Z"
+    });
     private final JLabel lblTong = UiTheme.taoNhan("0", 22, Font.BOLD, UiTheme.ACCENT_BLUE);
 
     private final DefaultTableModel mdlThuongHieu = UiTheme.taoModelBang(
@@ -117,8 +124,10 @@ public class ThuongHieuPanel extends JPanel implements HoTroPhimTat {
         UiTheme.dinhDangInput(txtTimKiem);
         txtTimKiem.setToolTipText("Tìm theo mã hoặc tên thương hiệu (Ctrl + F)");
         UiTheme.khiThayDoiText(txtTimKiem, this::locBang);
+        cmbSapXep.addActionListener(e -> locBang());
         pnlTim.add(UiTheme.taoNhan("Tìm kiếm:", 13, Font.BOLD, UiTheme.TEXT_MUTED), BorderLayout.WEST);
         pnlTim.add(txtTimKiem, BorderLayout.CENTER);
+        pnlTim.add(UiTheme.taoCumSapXep(cmbSapXep, 195), BorderLayout.EAST);
         pnlBang.add(pnlTim, BorderLayout.NORTH);
 
         UiTheme.dinhDangBang(tblThuongHieu);
@@ -147,13 +156,31 @@ public class ThuongHieuPanel extends JPanel implements HoTroPhimTat {
             String ten = th.getTenThuongHieu().toLowerCase();
             if (tuKhoa.isEmpty() || ma.contains(tuKhoa) || ten.contains(tuKhoa)) {
                 dsDangHienThi.add(th);
-                mdlThuongHieu.addRow(new Object[]{
-                    th.getMaThuongHieu(),
-                    th.getTenThuongHieu(),
-                    th.getMoTaThuongHieu() == null ? "" : th.getMoTaThuongHieu()
-                });
             }
         }
+        sapXepThuongHieu(dsDangHienThi, String.valueOf(cmbSapXep.getSelectedItem()));
+        for (ThuongHieu th : dsDangHienThi) {
+            mdlThuongHieu.addRow(new Object[]{
+                th.getMaThuongHieu(),
+                th.getTenThuongHieu(),
+                th.getMoTaThuongHieu() == null ? "" : th.getMoTaThuongHieu()
+            });
+        }
+    }
+
+    private static void sapXepThuongHieu(List<ThuongHieu> ds, String kieu) {
+        Comparator<ThuongHieu> cmpMa = Comparator.comparing(
+                ThuongHieu::getMaThuongHieu, String.CASE_INSENSITIVE_ORDER);
+        Comparator<ThuongHieu> cmpTenAZ = (a, b) -> {
+            int kq = UiTheme.soSanhChuoiVN(a.getTenThuongHieu(), b.getTenThuongHieu());
+            return kq != 0 ? kq : cmpMa.compare(a, b);
+        };
+        Comparator<ThuongHieu> cmp = switch (kieu) {
+            case "Tên: Z → A" -> cmpTenAZ.reversed();
+            case "Mã thương hiệu: A → Z" -> cmpMa;
+            default -> cmpTenAZ;
+        };
+        ds.sort(cmp);
     }
 
     private ThuongHieu layDangChon() {

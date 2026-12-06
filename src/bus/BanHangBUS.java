@@ -19,10 +19,16 @@ import enums.TinhTrangSP;
 import enums.TrangThaiDonHang;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.net.URI;
 import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -36,9 +42,10 @@ import java.util.TreeSet;
 public class BanHangBUS {
     public static final String VIETQR_BANK_ID = "963388";
     public static final String VIETQR_TEN_NGAN_HANG = "Timo (BVBank)";
-    public static final String VIETQR_SO_TAI_KHOAN = "03032006799244";
-    public static final String VIETQR_CHU_TAI_KHOAN = "GREENHOME Thanh Toan";
+    public static final String VIETQR_SO_TAI_KHOAN = "9021737673043";
+    public static final String VIETQR_CHU_TAI_KHOAN = "GreenHome";
     public static final String VIETQR_TEMPLATE = "compact2";
+    public static final String VIETQR_API_GENERATE = "https://api.vietqr.io/v2/generate";
 
     private final BanHangDAO banHangDAO = new BanHangDAO();
     private final KhachHangDAO khachHangDAO = new KhachHangDAO();
@@ -73,10 +80,10 @@ public class BanHangBUS {
         return khachHangDAO.timTheoSDT(sdt.trim());
     }
 
-    /** Tạo nội dung chuyển khoản tự động, không dấu, có nghĩa theo mã hóa đơn. */
+    /** Tạo nội dung chuyển khoản tự động, không dấu, ngắn gọn, có nghĩa theo mã hóa đơn. */
     public static String taoMoTaChuyenKhoan(String maHD) {
-        String ma = (maHD == null || maHD.isBlank()) ? "DONHANG" : maHD.trim();
-        return "Thanh toan hoa don " + ma + " Green Home";
+        String ma = (maHD == null || maHD.isBlank()) ? "DONHANG" : maHD.trim().toUpperCase(Locale.ROOT);
+        return "GH TT " + ma;
     }
 
     /** Tạo URL ảnh VietQR thật (Timo - compact2) từ img.vietqr.io. */
@@ -87,6 +94,46 @@ public class BanHangBUS {
                 + "-" + VIETQR_TEMPLATE + ".svg?amount=" + tienChuan.toPlainString()
                 + "&addInfo=" + maHoaUrl(taoMoTaChuyenKhoan(maHD))
                 + "&accountName=" + maHoaUrl(VIETQR_CHU_TAI_KHOAN);
+    }
+
+    /**
+     * Gọi thẳng API chính thức api.vietqr.io/v2/generate để lấy ảnh PNG thật (compact2) —
+     * không cần tự vẽ SVG, đảm bảo mọi app ngân hàng quét chính xác 100%.
+     */
+    public static byte[] taiAnhPngVietQR(String maHD, BigDecimal soTien) throws Exception {
+        long tienVnd = (soTien == null || soTien.signum() < 0)
+                ? 0L : soTien.setScale(0, RoundingMode.HALF_UP).longValue();
+        String addInfo = taoMoTaChuyenKhoan(maHD).replace("\\", "\\\\").replace("\"", "\\\"");
+        String json = "{\"accountNo\":\"" + VIETQR_SO_TAI_KHOAN + "\","
+                + "\"accountName\":\"" + VIETQR_CHU_TAI_KHOAN + "\","
+                + "\"acqId\":" + VIETQR_BANK_ID + ","
+                + "\"amount\":" + tienVnd + ","
+                + "\"addInfo\":\"" + addInfo + "\","
+                + "\"format\":\"text\","
+                + "\"template\":\"" + VIETQR_TEMPLATE + "\"}";
+
+        HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+        HttpRequest req = HttpRequest.newBuilder(URI.create(VIETQR_API_GENERATE))
+                .timeout(Duration.ofSeconds(8))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(json, StandardCharsets.UTF_8))
+                .build();
+        HttpResponse<String> res = client.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        if (res.statusCode() != 200) {
+            throw new IllegalStateException("API VietQR phản hồi mã HTTP " + res.statusCode());
+        }
+        String body = res.body();
+        String moc = "data:image/png;base64,";
+        int batDau = body.indexOf(moc);
+        if (batDau < 0) {
+            throw new IllegalStateException("API VietQR không trả về ảnh PNG hợp lệ.");
+        }
+        int viTriBase64 = batDau + moc.length();
+        int ketThuc = body.indexOf('"', viTriBase64);
+        if (ketThuc < 0) {
+            throw new IllegalStateException("Dữ liệu ảnh VietQR bị thiếu.");
+        }
+        return Base64.getDecoder().decode(body.substring(viTriBase64, ketThuc));
     }
 
     /** Phát sinh mã hóa đơn mới (HD + 8 chữ số). */

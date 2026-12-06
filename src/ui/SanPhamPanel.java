@@ -56,6 +56,7 @@ public class SanPhamPanel extends JPanel implements HoTroPhimTat {
     private final JComboBox<Object> cmbDanhMuc = new JComboBox<>();
     private final JComboBox<Object> cmbTrangThai = new JComboBox<>();
     private final JComboBox<Object> cmbThuongHieu = new JComboBox<>();
+    private final JComboBox<String> cmbSapXep = new JComboBox<>(SanPhamBUS.TUY_CHON_SAP_XEP);
     private final JCheckBox chkChiXemSapHet = new JCheckBox("Chỉ sắp hết hàng");
 
     private final JLabel lblThongBao = UiTheme.taoNhan("Sẵn sàng.", 12, Font.PLAIN, UiTheme.TEXT_MUTED);
@@ -239,7 +240,7 @@ public class SanPhamPanel extends JPanel implements HoTroPhimTat {
     }
 
     private JPanel taoThanhLoc() {
-        JPanel pnlLoc = new JPanel(new GridLayout(1, 5, 10, 0));
+        JPanel pnlLoc = new JPanel(new BorderLayout(0, 8));
         pnlLoc.setOpaque(false);
         UiTheme.dinhDangInput(txtTimKiem);
         txtTimKiem.putClientProperty("JTextField.placeholderText", "Tìm mã, tên hoặc model...");
@@ -247,6 +248,7 @@ public class SanPhamPanel extends JPanel implements HoTroPhimTat {
         UiTheme.dinhDangComboBox(cmbDanhMuc);
         UiTheme.dinhDangComboBox(cmbThuongHieu);
         UiTheme.dinhDangComboBox(cmbTrangThai);
+        UiTheme.dinhDangComboBox(cmbSapXep);
         UiTheme.dinhDangCheckBox(chkChiXemSapHet);
         chkChiXemSapHet.setForeground(UiTheme.WARN_AMBER_TEXT);
         chkChiXemSapHet.setFont(UiTheme.font(12, Font.BOLD));
@@ -258,11 +260,20 @@ public class SanPhamPanel extends JPanel implements HoTroPhimTat {
         cmbTrangThai.addItem("Mọi trạng thái");
         for (TinhTrangSP tt : TinhTrangSP.values()) cmbTrangThai.addItem(tt);
 
-        pnlLoc.add(txtTimKiem);
-        pnlLoc.add(cmbDanhMuc);
-        pnlLoc.add(cmbThuongHieu);
-        pnlLoc.add(cmbTrangThai);
-        pnlLoc.add(chkChiXemSapHet);
+        JPanel pnlHangTren = new JPanel(new BorderLayout(10, 0));
+        pnlHangTren.setOpaque(false);
+        pnlHangTren.add(txtTimKiem, BorderLayout.CENTER);
+        pnlHangTren.add(chkChiXemSapHet, BorderLayout.EAST);
+
+        JPanel pnlHangDuoi = new JPanel(new GridLayout(1, 4, 10, 0));
+        pnlHangDuoi.setOpaque(false);
+        pnlHangDuoi.add(cmbDanhMuc);
+        pnlHangDuoi.add(cmbThuongHieu);
+        pnlHangDuoi.add(cmbTrangThai);
+        pnlHangDuoi.add(cmbSapXep);
+
+        pnlLoc.add(pnlHangTren, BorderLayout.NORTH);
+        pnlLoc.add(pnlHangDuoi, BorderLayout.SOUTH);
         return pnlLoc;
     }
 
@@ -317,6 +328,12 @@ public class SanPhamPanel extends JPanel implements HoTroPhimTat {
         cmbDanhMuc.addActionListener(e -> apDungBoLoc());
         cmbThuongHieu.addActionListener(e -> apDungBoLoc());
         cmbTrangThai.addActionListener(e -> apDungBoLoc());
+        cmbSapXep.addActionListener(e -> {
+            if (tblSanPham.getRowSorter() != null) {
+                tblSanPham.getRowSorter().setSortKeys(null);
+            }
+            apDungBoLoc();
+        });
         chkChiXemSapHet.addActionListener(e -> apDungBoLoc());
 
         tblSanPham.getSelectionModel().addListSelectionListener(e -> {
@@ -435,6 +452,9 @@ public class SanPhamPanel extends JPanel implements HoTroPhimTat {
             if (chkChiXemSapHet.isSelected() && !SanPhamBUS.sapHetHang(sp)) continue;
 
             dsDangHienThi.add(sp);
+        }
+        SanPhamBUS.sapXepDanhSach(dsDangHienThi, String.valueOf(cmbSapXep.getSelectedItem()));
+        for (SanPham sp : dsDangHienThi) {
             mdlSanPham.addRow(new Object[]{
                     sp.getMaSP(), sp.getTenSP(), sp.getDanhMuc(), sp.getThuongHieu().getTenThuongHieu(),
                     UiTheme.dinhDangTien(sp.getGiaNiemYet()), sp.getSoLuongTon(),

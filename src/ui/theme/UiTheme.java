@@ -15,8 +15,15 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.RoundRectangle2D;
 import java.math.BigDecimal;
+import java.text.Collator;
 import java.text.NumberFormat;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.Locale;
+import java.util.TreeSet;
+import java.awt.FlowLayout;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.DefaultListCellRenderer;
@@ -589,6 +596,191 @@ public final class UiTheme {
     /** Dinh dang so tien VND. */
     public static String dinhDangTien(double soTien) {
         return dinhDangTien(BigDecimal.valueOf(soTien));
+    }
+
+    /** So sanh chuoi tieng Viet khong phan biet hoa/thuong (phuc vu sap xep A -> Z / Z -> A). */
+    public static int soSanhChuoiVN(String a, String b) {
+        String s1 = (a == null) ? "" : a.trim();
+        String s2 = (b == null) ? "" : b.trim();
+        Collator col = Collator.getInstance(Locale.forLanguageTag("vi-VN"));
+        col.setStrength(Collator.SECONDARY);
+        return col.compare(s1, s2);
+    }
+
+    /** Tao cum nhan + hop chon Sap xep dong bo cho thanh bo loc cac man hinh. */
+    public static JPanel taoCumSapXep(JComboBox<String> cmb, int chieuRong) {
+        dinhDangComboBox(cmb);
+        cmb.setPreferredSize(new Dimension(chieuRong, 36));
+        JPanel pnl = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        pnl.setOpaque(false);
+        pnl.add(taoNhan("Sắp xếp:", 13, Font.BOLD, TEXT_MUTED));
+        pnl.add(cmb);
+        return pnl;
+    }
+
+    /** Bo loc theo Ngay / Thang / Nam dung chung cho Hoa don, Khach hang, Khuyen mai va Doi/tra. */
+    public static final class BoLocNgay extends JPanel {
+        private final JComboBox<String> cmbNgay = new JComboBox<>();
+        private final JComboBox<String> cmbThang = new JComboBox<>();
+        private final JComboBox<String> cmbNam = new JComboBox<>();
+        private boolean dangCapNhat;
+        private Runnable khiThayDoi;
+
+        public BoLocNgay() {
+            super(new FlowLayout(FlowLayout.LEFT, 6, 0));
+            setOpaque(false);
+
+            dinhDangComboBox(cmbNgay);
+            dinhDangComboBox(cmbThang);
+            dinhDangComboBox(cmbNam);
+            cmbNgay.setPreferredSize(new Dimension(112, 36));
+            cmbThang.setPreferredSize(new Dimension(118, 36));
+            cmbNam.setPreferredSize(new Dimension(112, 36));
+
+            cmbThang.addItem("Tất cả tháng");
+            for (int t = 1; t <= 12; t++) {
+                cmbThang.addItem("Tháng " + t);
+            }
+            capNhatDanhSachNam(null);
+            capNhatSoNgayTrongThang();
+
+            cmbNam.addActionListener(e -> {
+                if (dangCapNhat) return;
+                capNhatSoNgayTrongThang();
+                thongBaoThayDoi();
+            });
+            cmbThang.addActionListener(e -> {
+                if (dangCapNhat) return;
+                capNhatSoNgayTrongThang();
+                thongBaoThayDoi();
+            });
+            cmbNgay.addActionListener(e -> {
+                if (!dangCapNhat) thongBaoThayDoi();
+            });
+
+            add(taoNhan("Lọc thời gian:", 12, Font.BOLD, TEXT_MUTED));
+            add(cmbNgay);
+            add(cmbThang);
+            add(cmbNam);
+        }
+
+        public void khiThayDoi(Runnable hanhDong) {
+            this.khiThayDoi = hanhDong;
+        }
+
+        public void capNhatDanhSachNam(Collection<LocalDate> cacNgay) {
+            dangCapNhat = true;
+            try {
+                Object daChon = cmbNam.getSelectedItem();
+                TreeSet<Integer> dsNam = new TreeSet<>(Comparator.reverseOrder());
+                dsNam.add(LocalDate.now().getYear());
+                if (cacNgay != null) {
+                    for (LocalDate d : cacNgay) {
+                        if (d != null) dsNam.add(d.getYear());
+                    }
+                }
+                cmbNam.removeAllItems();
+                cmbNam.addItem("Tất cả năm");
+                for (int nam : dsNam) {
+                    cmbNam.addItem("Năm " + nam);
+                }
+                if (daChon != null) {
+                    cmbNam.setSelectedItem(daChon);
+                }
+            } finally {
+                dangCapNhat = false;
+            }
+        }
+
+        public boolean dangLoc() {
+            return layNgayChon() != null || layThangChon() != null || layNamChon() != null;
+        }
+
+        public boolean khop(LocalDate ngay) {
+            if (!dangLoc()) {
+                return true;
+            }
+            if (ngay == null) {
+                return false;
+            }
+            Integer nam = layNamChon();
+            Integer thang = layThangChon();
+            Integer ng = layNgayChon();
+            return (nam == null || ngay.getYear() == nam)
+                    && (thang == null || ngay.getMonthValue() == thang)
+                    && (ng == null || ngay.getDayOfMonth() == ng);
+        }
+
+        /** Kiem tra khoang [batDau..ketThuc] co giao voi Ngay/Thang/Nam dang chon khong (dung cho Khuyen mai). */
+        public boolean khopKhoang(LocalDate batDau, LocalDate ketThuc) {
+            if (!dangLoc()) {
+                return true;
+            }
+            if (batDau == null || ketThuc == null) {
+                return false;
+            }
+            Integer nam = layNamChon();
+            Integer thang = layThangChon();
+            Integer ng = layNgayChon();
+            if (nam != null && thang != null && ng != null) {
+                LocalDate moc = LocalDate.of(nam, thang, Math.min(ng, YearMonth.of(nam, thang).lengthOfMonth()));
+                return !moc.isBefore(batDau) && !moc.isAfter(ketThuc);
+            }
+            if (nam != null && thang != null) {
+                YearMonth ym = YearMonth.of(nam, thang);
+                return !ketThuc.isBefore(ym.atDay(1)) && !batDau.isAfter(ym.atEndOfMonth());
+            }
+            if (nam != null) {
+                return batDau.getYear() <= nam && ketThuc.getYear() >= nam;
+            }
+            return khop(batDau) || khop(ketThuc);
+        }
+
+        private Integer layNgayChon() {
+            int idx = cmbNgay.getSelectedIndex();
+            return idx > 0 ? idx : null;
+        }
+
+        private Integer layThangChon() {
+            int idx = cmbThang.getSelectedIndex();
+            return idx > 0 ? idx : null;
+        }
+
+        private Integer layNamChon() {
+            Object item = cmbNam.getSelectedItem();
+            if (item instanceof String s && s.startsWith("Năm ")) {
+                return Integer.parseInt(s.substring(4).trim());
+            }
+            return null;
+        }
+
+        private void capNhatSoNgayTrongThang() {
+            dangCapNhat = true;
+            try {
+                int ngayCu = cmbNgay.getSelectedIndex();
+                Integer nam = layNamChon();
+                Integer thang = layThangChon();
+                int soNgay = (thang != null)
+                        ? YearMonth.of(nam != null ? nam : LocalDate.now().getYear(), thang).lengthOfMonth()
+                        : 31;
+                cmbNgay.removeAllItems();
+                cmbNgay.addItem("Tất cả ngày");
+                for (int d = 1; d <= soNgay; d++) {
+                    cmbNgay.addItem("Ngày " + d);
+                }
+                if (ngayCu > 0 && ngayCu <= soNgay) {
+                    cmbNgay.setSelectedIndex(ngayCu);
+                }
+            } finally {
+                dangCapNhat = false;
+            }
+        }
+
+        private void thongBaoThayDoi() {
+            if (khiThayDoi != null) {
+                khiThayDoi.run();
+            }
+        }
     }
 
     public static String dinhDangTien(BigDecimal soTien) {

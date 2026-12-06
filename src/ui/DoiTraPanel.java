@@ -13,8 +13,10 @@ import java.awt.GridLayout;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import javax.swing.Box;
 import javax.swing.JButton;
@@ -54,6 +56,9 @@ public class DoiTraPanel extends JPanel implements HoTroPhimTat {
                 HinhThucXuLy.DOI_SAN_PHAM.getTenHienThi()});
     private final JComboBox<String> cmbTrangThai = new JComboBox<>(
             new String[]{"Tất cả trạng thái", "Chờ duyệt", "Đã duyệt", "Từ chối"});
+    private final JComboBox<String> cmbSapXep = new JComboBox<>(
+            new String[]{"Thời gian: Mới nhất", "Thời gian: Trễ nhất (cũ nhất)"});
+    private final UiTheme.BoLocNgay boLocNgay = new UiTheme.BoLocNgay();
     private final JLabel lblChoDuyet = UiTheme.taoNhan("0", 22, Font.BOLD, UiTheme.WARN_AMBER);
     private final JLabel lblDaDuyet = UiTheme.taoNhan("0", 22, Font.BOLD, UiTheme.BRAND_EMERALD);
     private final JLabel lblTuChoi = UiTheme.taoNhan("0", 22, Font.BOLD, UiTheme.DANGER_RED);
@@ -111,8 +116,8 @@ public class DoiTraPanel extends JPanel implements HoTroPhimTat {
         pnlChu.add(UiTheme.taoNhan("Xử lý Đổi / Trả hàng (Hạn 7 ngày)", 22, Font.BOLD, UiTheme.TEXT_PRIMARY));
         pnlChu.add(Box.createVerticalStrut(4));
         pnlChu.add(UiTheme.taoNhan(
-                laQuanLy ? "Bước 3: Quản lý đối chiếu hóa đơn gốc, kiểm tra hàng nhận lại và phê duyệt cập nhật kho & điểm."
-                         : "Bước 1–2: Tra cứu hóa đơn trong 7 ngày, kiểm tra Serial/tình trạng hàng và gửi Quản lý duyệt.",
+                laQuanLy ? "Đối chiếu hóa đơn gốc, kiểm tra hàng nhận lại và phê duyệt cập nhật kho & điểm."
+                         : "Tra cứu hóa đơn trong hạn 7 ngày, lập phiếu đổi/trả và gửi Quản lý duyệt.",
                 13, Font.PLAIN, UiTheme.TEXT_MUTED));
         pnlTieuDe.add(pnlChu, BorderLayout.WEST);
 
@@ -120,11 +125,11 @@ public class DoiTraPanel extends JPanel implements HoTroPhimTat {
         pnlNut.setOpaque(false);
         if (!laQuanLy) {
             JButton btnTiepNhan = UiTheme.taoNutChinh("+ Tiếp nhận đổi / trả");
-            btnTiepNhan.setToolTipText("Mở Bước 1 chọn hóa đơn trong hạn 7 ngày (Ctrl + N)");
+            btnTiepNhan.setToolTipText("Chọn hóa đơn trong hạn 7 ngày để lập phiếu đổi/trả (Ctrl + N)");
             btnTiepNhan.addActionListener(e -> DoiTraDialog.moChonHoaDon(this, doiTraBUS, this::lamMoiTuCSDL));
             pnlNut.add(btnTiepNhan);
         }
-        JButton btnXemChiTiet = UiTheme.taoNutChinh(laQuanLy ? "Xem & Phê duyệt (Bước 3)" : "Xem chi tiết phiếu");
+        JButton btnXemChiTiet = UiTheme.taoNutChinh(laQuanLy ? "Xem & Phê duyệt" : "Xem chi tiết phiếu");
         JButton btnInPhieu = UiTheme.taoNutPhu("In phiếu");
         btnInPhieu.setToolTipText("Xem trước bản in A4 & in phiếu đổi/trả bằng JasperReports");
         JButton btnLamMoi = UiTheme.taoNutPhu("Làm mới");
@@ -138,15 +143,6 @@ public class DoiTraPanel extends JPanel implements HoTroPhimTat {
         pnlTieuDe.add(pnlNut, BorderLayout.EAST);
         pnlDau.add(pnlTieuDe, BorderLayout.NORTH);
 
-        JPanel pnlQuyTrinh = new JPanel(new GridLayout(1, 3, 12, 0));
-        pnlQuyTrinh.setOpaque(false);
-        pnlQuyTrinh.add(taoBuocCard("Bước 1 · Tiếp nhận (NV bán hàng)",
-                "Tra cứu HĐ gốc (≤ 7 ngày) bằng Mã HĐ / SĐT."));
-        pnlQuyTrinh.add(taoBuocCard("Bước 2 · Kiểm tra & Lập phiếu",
-                "Kiểm tra Serial, SL còn trả & dự tính hoàn tiền."));
-        pnlQuyTrinh.add(taoBuocCard("Bước 3 · Phê duyệt (Quản lý)",
-                "Duyệt phiếu -> tự cập nhật kho bán/lỗi & điểm."));
-
         JPanel pnlKpi = new JPanel(new GridLayout(1, 3, 14, 0));
         pnlKpi.setOpaque(false);
         pnlKpi.setPreferredSize(new Dimension(0, 96));
@@ -154,11 +150,7 @@ public class DoiTraPanel extends JPanel implements HoTroPhimTat {
         pnlKpi.add(UiTheme.taoTheKpi("Đã duyệt", lblDaDuyet, "Đã cập nhật tồn kho & điểm", UiTheme.BRAND_EMERALD));
         pnlKpi.add(UiTheme.taoTheKpi("Từ chối", lblTuChoi, "Không đủ điều kiện đổi/trả", UiTheme.DANGER_RED));
 
-        JPanel pnlGiuaDau = UiTheme.taoBoxDoc();
-        pnlGiuaDau.add(pnlQuyTrinh);
-        pnlGiuaDau.add(Box.createVerticalStrut(10));
-        pnlGiuaDau.add(pnlKpi);
-        pnlDau.add(pnlGiuaDau, BorderLayout.CENTER);
+        pnlDau.add(pnlKpi, BorderLayout.CENTER);
         return pnlDau;
     }
 
@@ -167,28 +159,35 @@ public class DoiTraPanel extends JPanel implements HoTroPhimTat {
         pnlBang.setLayout(new BorderLayout(0, 12));
         pnlBang.setBorder(new EmptyBorder(14, 16, 14, 16));
 
-        JPanel pnlLoc = new JPanel(new BorderLayout(10, 0));
+        JPanel pnlLoc = new JPanel(new BorderLayout(0, 8));
         pnlLoc.setOpaque(false);
         cauHinhOTimKiem();
 
-        JPanel pnlBoLocPhai = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        pnlBoLocPhai.setOpaque(false);
+        JPanel pnlBoLocDuoi = new JPanel(new GridLayout(1, 4, 8, 0));
+        pnlBoLocDuoi.setOpaque(false);
         UiTheme.dinhDangComboBox(cmbTinhTrangSP);
         UiTheme.dinhDangComboBox(cmbHuongXuLy);
         UiTheme.dinhDangComboBox(cmbTrangThai);
-        cmbTinhTrangSP.setPreferredSize(new Dimension(170, 36));
-        cmbHuongXuLy.setPreferredSize(new Dimension(175, 36));
-        cmbTrangThai.setPreferredSize(new Dimension(155, 36));
-        pnlBoLocPhai.add(cmbTinhTrangSP);
-        pnlBoLocPhai.add(cmbHuongXuLy);
-        pnlBoLocPhai.add(cmbTrangThai);
+        UiTheme.dinhDangComboBox(cmbSapXep);
+        pnlBoLocDuoi.add(cmbTinhTrangSP);
+        pnlBoLocDuoi.add(cmbHuongXuLy);
+        pnlBoLocDuoi.add(cmbTrangThai);
+        pnlBoLocDuoi.add(cmbSapXep);
 
         UiTheme.khiThayDoiText(txtTimKiem, this::locBang);
         cmbTinhTrangSP.addActionListener(e -> locBang());
         cmbHuongXuLy.addActionListener(e -> locBang());
         cmbTrangThai.addActionListener(e -> locBang());
-        pnlLoc.add(txtTimKiem, BorderLayout.CENTER);
-        pnlLoc.add(pnlBoLocPhai, BorderLayout.EAST);
+        cmbSapXep.addActionListener(e -> {
+            if (tblPhieu.getRowSorter() != null) {
+                tblPhieu.getRowSorter().setSortKeys(null);
+            }
+            locBang();
+        });
+        boLocNgay.khiThayDoi(this::locBang);
+        pnlLoc.add(txtTimKiem, BorderLayout.NORTH);
+        pnlLoc.add(pnlBoLocDuoi, BorderLayout.CENTER);
+        pnlLoc.add(boLocNgay, BorderLayout.SOUTH);
         pnlBang.add(pnlLoc, BorderLayout.NORTH);
 
         cauHinhBang();
@@ -204,15 +203,6 @@ public class DoiTraPanel extends JPanel implements HoTroPhimTat {
 
     private boolean laGoiYTimKiem() {
         return GOI_Y_TIM_KIEM.equals(txtTimKiem.getText());
-    }
-
-    private JPanel taoBuocCard(String tieuDe, String moTa) {
-        UiTheme.RoundedPanel card = new UiTheme.RoundedPanel(UiTheme.BRAND_EMERALD_SOFT, UiTheme.BORDER, 10);
-        card.setLayout(new BorderLayout(0, 3));
-        card.setBorder(new EmptyBorder(9, 12, 9, 12));
-        card.add(UiTheme.taoNhan(tieuDe, 12, Font.BOLD, UiTheme.BRAND_EMERALD_DARK), BorderLayout.NORTH);
-        card.add(UiTheme.taoNhan(moTa, 11, Font.PLAIN, UiTheme.TEXT_MUTED), BorderLayout.CENTER);
-        return card;
     }
 
     private void cauHinhBang() {
@@ -262,6 +252,13 @@ public class DoiTraPanel extends JPanel implements HoTroPhimTat {
         try {
             dsTatCaPhieu.clear();
             dsTatCaPhieu.addAll(doiTraBUS.layDanhSachPhieu());
+            List<LocalDate> dsNgay = new ArrayList<>();
+            for (DoiTraDTO.Phieu p : dsTatCaPhieu) {
+                if (p.getNgayLap() != null) {
+                    dsNgay.add(p.getNgayLap().toLocalDate());
+                }
+            }
+            boLocNgay.capNhatDanhSachNam(dsNgay);
             capNhatKpi();
             locBang();
         } catch (Exception ex) {
@@ -311,26 +308,39 @@ public class DoiTraPanel extends JPanel implements HoTroPhimTat {
                     || p.getTenNguoiDuyet().toLowerCase().contains(tuKhoa)
                     || p.getLyDo().toLowerCase().contains(tuKhoa)
                     || ngayLapStr.toLowerCase().contains(tuKhoa);
-            if (khopTinhTrang && khopTT && khopHuong && khopTK) {
+            LocalDate ngayLap = p.getNgayLap() == null ? null : p.getNgayLap().toLocalDate();
+            if (khopTinhTrang && khopTT && khopHuong && khopTK && boLocNgay.khop(ngayLap)) {
                 dsPhieuHienThi.add(p);
-                BigDecimal hoan = p.getTongTienHoan();
-                String hienThiTienHoan = hoan.signum() > 0
-                        ? UiTheme.dinhDangTien(hoan)
-                        : "0 đ (Đổi mới)";
-                mdlBang.addRow(new Object[]{
-                    p.getMaPhieu(),
-                    p.getMaHD(),
-                    p.getTomTatSanPham().isEmpty() ? "—" : p.getTomTatSanPham(),
-                    p.getTenLienHe(),
-                    p.getSdtLienHe(),
-                    tenTinhTrang,
-                    tenHuong,
-                    hienThiTienHoan,
-                    tenTrangThai,
-                    ngayLapStr
-                });
             }
         }
+        sapXepPhieu(dsPhieuHienThi, String.valueOf(cmbSapXep.getSelectedItem()));
+        for (DoiTraDTO.Phieu p : dsPhieuHienThi) {
+            BigDecimal hoan = p.getTongTienHoan();
+            String hienThiTienHoan = hoan.signum() > 0
+                    ? UiTheme.dinhDangTien(hoan)
+                    : "0 đ (Đổi mới)";
+            mdlBang.addRow(new Object[]{
+                p.getMaPhieu(),
+                p.getMaHD(),
+                p.getTomTatSanPham().isEmpty() ? "—" : p.getTomTatSanPham(),
+                p.getTenLienHe(),
+                p.getSdtLienHe(),
+                p.getTinhTrangSP().getTenHienThi(),
+                p.getHuongXuLy().getTenHienThi(),
+                hienThiTienHoan,
+                p.getTrangThai().getTenHienThi(),
+                p.getNgayLap().format(DINH_DANG_GIO)
+            });
+        }
+    }
+
+    private static void sapXepPhieu(List<DoiTraDTO.Phieu> ds, String kieu) {
+        Comparator<DoiTraDTO.Phieu> cmp = "Thời gian: Trễ nhất (cũ nhất)".equals(kieu)
+                ? Comparator.comparing(DoiTraDTO.Phieu::getNgayLap, Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparing(DoiTraDTO.Phieu::getMaPhieu)
+                : Comparator.comparing(DoiTraDTO.Phieu::getNgayLap, Comparator.nullsLast(Comparator.reverseOrder()))
+                        .thenComparing(DoiTraDTO.Phieu::getMaPhieu, Comparator.reverseOrder());
+        ds.sort(cmp);
     }
 
     private void moChiTietPhieu() {

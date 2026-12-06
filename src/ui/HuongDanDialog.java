@@ -129,7 +129,7 @@ public final class HuongDanDialog {
                     + Cách 2 (Quét liên tiếp): Không nhấn dropdown mà chỉ nhấn chọn dòng sản phẩm, sau đó quét Serial liên tiếp nhiều lần cho đến khi đủ số lượng cần quét.
                   - Quét bằng Camera trực tiếp (hỗ trợ cả iOS & Android cắm cáp USB và Webcam laptop): Cắm cáp USB điện thoại (dùng Iriun Webcam / DroidCam / Camo miễn phí) hoặc dùng Webcam laptop, bấm nút [Quét Camera] ngay trên thanh quét. Cửa sổ Camera nổi tự chọn camera điện thoại, giơ mã QR/mã vạch vào khung xanh là tự trả mã lên thanh trên cùng và nhận diện vào danh sách trong 0.1 giây (cũng hỗ trợ máy quét mã vạch USB vật lý).
                 • Bước 2 — Khách hàng & Khuyến mãi: Để trống để chọn mặc định Khách vãng lai (VL00000000); nhập SĐT 10 số để tìm khách thành viên, nhập Mã KM riêng (nếu có) và chọn dùng điểm tích lũy.
-                • Bước 3 — Thanh toán: Chọn Tiền mặt (bấm nhanh các nút mệnh giá +50k, +100k, +200k, +500k... hoặc nhập số tự phân tách hàng nghìn) hoặc Chuyển khoản (xác nhận TT-03), bấm [Xác nhận thanh toán] để xuất hóa đơn bán hàng (nhiều Serial cùng loại được phân cách bởi dấu phẩy).
+                • Thanh toán: Chọn Tiền mặt (bấm nhanh các nút mệnh giá +50k, +100k, +200k, +500k... hoặc nhập số tự phân tách hàng nghìn) hoặc Chuyển khoản (xác nhận đã nhận tiền), bấm [Xác nhận thanh toán] để xuất hóa đơn bán hàng (nhiều Serial cùng loại được phân cách bởi dấu phẩy).
                 """;
             case "Hóa đơn" -> """
                 • Tra cứu hóa đơn: Nhập Mã HĐ, SĐT hoặc tên khách hàng/nhân viên vào ô tìm kiếm (Ctrl + F).

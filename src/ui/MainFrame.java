@@ -16,11 +16,9 @@ import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayDeque;
 import java.util.Arrays;
-import java.util.Deque;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -44,6 +42,7 @@ import javax.swing.JTextField;
 import javax.swing.KeyStroke;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import javax.swing.border.CompoundBorder;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.MatteBorder;
@@ -83,9 +82,11 @@ public class MainFrame extends JFrame {
     private final Set<String> trangDaMo = new HashSet<>();
     private final JLabel lblTieuDeTrang = UiTheme.taoNhanTrai("Tổng quan", 18, Font.BOLD, UiTheme.TEXT_PRIMARY);
     private TongQuanPanel pnlTongQuan;
-    // Lịch sử chuyển trang chủ động; các luồng nghiệp vụ tạm thời không ghi vào đây.
-    private final Deque<String> lichSuTrang = new ArrayDeque<>();
-    private final JButton btnQuayVeTrang = UiTheme.taoNutPhu("← Quay lại");
+    private static final DateTimeFormatter DINH_DANG_NGAY_GIO =
+            DateTimeFormatter.ofPattern("HH:mm:ss  ·  dd/MM/yyyy");
+    private final JLabel lblNgayGio = UiTheme.taoNhan(
+            LocalDateTime.now().format(DINH_DANG_NGAY_GIO), 13, Font.BOLD, UiTheme.TEXT_MUTED);
+    private final Timer boDemNgayGio;
 
     public MainFrame(String tenNguoiDung, boolean laQuanLy) {
         this.tenNguoiDung = tenNguoiDung;
@@ -104,11 +105,14 @@ public class MainFrame extends JFrame {
         setContentPane(pnlGoc);
 
         dangKyPhimTatToanCuc();
+        boDemNgayGio = new Timer(1000, e -> lblNgayGio.setText(LocalDateTime.now().format(DINH_DANG_NGAY_GIO)));
+        boDemNgayGio.start();
         showPage("Tổng quan");
     }
 
     @Override
     public void dispose() {
+        boDemNgayGio.stop();
         dongCameraBanHangNeuMo();
         super.dispose();
     }
@@ -265,6 +269,16 @@ public class MainFrame extends JFrame {
         pnlTaiKhoan.add(pnlChuTK, BorderLayout.CENTER);
         pnlTaiKhoan.add(taoNutIconDangXuat(16), BorderLayout.EAST);
         pnlFooter.add(pnlTaiKhoan);
+        pnlFooter.add(Box.createVerticalStrut(10));
+
+        JButton btnDoiMatKhau = UiTheme.taoNutPhu("Đổi mật khẩu");
+        btnDoiMatKhau.setFont(UiTheme.font(12, Font.BOLD));
+        btnDoiMatKhau.setAlignmentX(Component.LEFT_ALIGNMENT);
+        btnDoiMatKhau.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
+        btnDoiMatKhau.setPreferredSize(new Dimension(202, 32));
+        btnDoiMatKhau.setToolTipText("Đổi mật khẩu đăng nhập của tài khoản hiện tại");
+        btnDoiMatKhau.addActionListener(e -> moHopThoaiDoiMatKhau());
+        pnlFooter.add(btnDoiMatKhau);
         pnlSidebar.add(pnlFooter, BorderLayout.SOUTH);
         return pnlSidebar;
     }
@@ -352,18 +366,9 @@ public class MainFrame extends JFrame {
         pnlHeaderTrai.add(lblTieuDeTrang);
         pnlHeader.add(pnlHeaderTrai, BorderLayout.WEST);
 
-        JPanel pnlHeaderPhai = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 6));
+        JPanel pnlHeaderPhai = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 12));
         pnlHeaderPhai.setOpaque(false);
-        btnQuayVeTrang.setVisible(false);
-        btnQuayVeTrang.addActionListener(e -> quayVeTrangTruoc());
-        pnlHeaderPhai.add(btnQuayVeTrang);
-        JButton btnDoiMatKhau = UiTheme.taoNutPhu("Đổi mật khẩu");
-        btnDoiMatKhau.setToolTipText("Đổi mật khẩu đăng nhập của tài khoản hiện tại");
-        btnDoiMatKhau.addActionListener(e -> moHopThoaiDoiMatKhau());
-        pnlHeaderPhai.add(btnDoiMatKhau);
-        pnlHeaderPhai.add(UiTheme.taoNhan(LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy")),
-                12, Font.PLAIN, UiTheme.TEXT_MUTED));
-        pnlHeaderPhai.add(taoNutIconDangXuat(17));
+        pnlHeaderPhai.add(lblNgayGio);
         pnlHeader.add(pnlHeaderPhai, BorderLayout.EAST);
 
         pnlChinh.add(pnlHeader, BorderLayout.NORTH);
@@ -401,33 +406,12 @@ public class MainFrame extends JFrame {
         };
     }
 
-    /** Chuyển trang từ menu hoặc nút tra cứu, giữ lại trang trước để quay về. */
+    /** Chuyển trang từ menu hoặc nút tra cứu. */
     private void showPage(String name) {
-        String truoc = lblTieuDeTrang.getText();
-        if (hienThiTrang(name) && !truoc.equals(name)) {
-            lichSuTrang.push(truoc);
-            if (lichSuTrang.size() > 30) {
-                lichSuTrang.removeLast();
-            }
-        }
-        capNhatNutQuayLai();
+        hienThiTrang(name);
     }
 
-    private void capNhatNutQuayLai() {
-        btnQuayVeTrang.setVisible(!lichSuTrang.isEmpty());
-        if (!lichSuTrang.isEmpty()) {
-            btnQuayVeTrang.setText("← " + lichSuTrang.peek());
-        }
-    }
-
-    private void quayVeTrangTruoc() {
-        if (!lichSuTrang.isEmpty() && hienThiTrang(lichSuTrang.peek())) {
-            lichSuTrang.pop();
-        }
-        capNhatNutQuayLai();
-    }
-
-    /** Chuyển sang màn hình sở hữu chức năng khác (có nút quay lại trên thanh Header). */
+    /** Chuyển sang màn hình sở hữu chức năng khác. */
     public static void chuyenTrang(Component nguon, String dich) {
         MainFrame frame = layMainFrame(nguon);
         if (frame != null) {
@@ -465,7 +449,6 @@ public class MainFrame extends JFrame {
             if (!truoc.equals(dich)) {
                 frame.hienThiTrang(truoc);
             }
-            frame.capNhatNutQuayLai();
         }
     }
 

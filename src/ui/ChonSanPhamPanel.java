@@ -1,6 +1,7 @@
 package ui;
 
 import bus.BanHangBUS;
+import bus.SanPhamBUS;
 import dto.BaoGiaDTO;
 import dto.GioHangDTO;
 import dto.KetQuaQuetDTO;
@@ -121,6 +122,7 @@ public class ChonSanPhamPanel extends JPanel {
     private final JComboBox<Object> cmbDanhMuc = new JComboBox<>();
     private final JComboBox<String> cmbTinhTrang = new JComboBox<>(
             new String[]{"Tất cả tình trạng", "Đang bán", "Hết hàng"});
+    private final JComboBox<String> cmbSapXep = new JComboBox<>(SanPhamBUS.TUY_CHON_SAP_XEP);
     private final DefaultTableModel mdlSanPham = UiTheme.taoModelBang(
             "Mã SP", "Tên sản phẩm", "Danh mục", "Giá niêm yết", "Có thể bán", "Trạng thái");
     private final JTable tblSanPham = new JTable(mdlSanPham);
@@ -425,6 +427,7 @@ public class ChonSanPhamPanel extends JPanel {
         pnlCombo.setOpaque(false);
         UiTheme.dinhDangComboBox(cmbDanhMuc);
         UiTheme.dinhDangComboBox(cmbTinhTrang);
+        UiTheme.dinhDangComboBox(cmbSapXep);
         cmbDanhMuc.addActionListener(e -> {
             locSanPham();
             duaConTroVeOQuetMa();
@@ -433,16 +436,26 @@ public class ChonSanPhamPanel extends JPanel {
             locSanPham();
             duaConTroVeOQuetMa();
         });
+        cmbSapXep.addActionListener(e -> {
+            locSanPham();
+            duaConTroVeOQuetMa();
+        });
         pnlCombo.add(cmbDanhMuc);
         pnlCombo.add(cmbTinhTrang);
-        JPanel pnlLocVaTraCuu = new JPanel(new BorderLayout(8, 0));
-        pnlLocVaTraCuu.setOpaque(false);
-        pnlLocVaTraCuu.add(pnlCombo, BorderLayout.CENTER);
+
+        JPanel pnlSapXepVaTraCuu = new JPanel(new BorderLayout(8, 0));
+        pnlSapXepVaTraCuu.setOpaque(false);
+        pnlSapXepVaTraCuu.add(cmbSapXep, BorderLayout.CENTER);
         JButton btnTrangSP = UiTheme.taoNutPhu("Trang sản phẩm →");
         btnTrangSP.setToolTipText("Chuyển sang màn hình Sản phẩm để xem chi tiết / quản lý kho");
         btnTrangSP.addActionListener(e -> MainFrame.chuyenTrang(this, "Sản phẩm"));
-        pnlLocVaTraCuu.add(btnTrangSP, BorderLayout.EAST);
-        pnlLoc.add(pnlLocVaTraCuu, BorderLayout.SOUTH);
+        pnlSapXepVaTraCuu.add(btnTrangSP, BorderLayout.EAST);
+
+        JPanel pnlLocDuoi = new JPanel(new BorderLayout(0, 6));
+        pnlLocDuoi.setOpaque(false);
+        pnlLocDuoi.add(pnlCombo, BorderLayout.NORTH);
+        pnlLocDuoi.add(pnlSapXepVaTraCuu, BorderLayout.SOUTH);
+        pnlLoc.add(pnlLocDuoi, BorderLayout.SOUTH);
         pnl.add(pnlLoc, BorderLayout.NORTH);
 
         cauHinhBangSanPham();
@@ -913,12 +926,15 @@ public class ChonSanPhamPanel extends JPanel {
                     || ("Hết hàng".equals(ttChon) && sp.getTinhTrang() == TinhTrangSP.HetHang);
             if (khopTK && khopDM && khopTT) {
                 dsSanPhamHienThi.add(sp);
-                mdlSanPham.addRow(new Object[]{
-                    sp.getMaSP(), sp.getTenSP(), sp.getDanhMuc().getTenHienThi(),
-                    UiTheme.dinhDangTien(sp.getGiaNiemYet()), sp.getSoLuongCoTheBan(),
-                    sp.getTinhTrang().getTenHienThi()
-                });
             }
+        }
+        SanPhamBUS.sapXepDanhSach(dsSanPhamHienThi, String.valueOf(cmbSapXep.getSelectedItem()));
+        for (SanPham sp : dsSanPhamHienThi) {
+            mdlSanPham.addRow(new Object[]{
+                sp.getMaSP(), sp.getTenSP(), sp.getDanhMuc().getTenHienThi(),
+                UiTheme.dinhDangTien(sp.getGiaNiemYet()), sp.getSoLuongCoTheBan(),
+                sp.getTinhTrang().getTenHienThi()
+            });
         }
     }
 

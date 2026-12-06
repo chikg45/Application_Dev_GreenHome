@@ -53,8 +53,8 @@ public final class NhanVienFormDialog {
         Window cuaSoCha = SwingUtilities.getWindowAncestor(parent);
         JDialog dlg = new JDialog(cuaSoCha, dangSua ? "Cập nhật nhân viên" : "Thêm nhân viên",
                 Dialog.ModalityType.APPLICATION_MODAL);
-        dlg.setSize(770, 680);
-        dlg.setMinimumSize(new Dimension(640, 560));
+        dlg.setSize(770, 610);
+        dlg.setMinimumSize(new Dimension(640, 520));
         dlg.setLocationRelativeTo(cuaSoCha);
         dlg.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
 
@@ -185,21 +185,11 @@ public final class NhanVienFormDialog {
         pnlCheck.setAlignmentX(Component.LEFT_ALIGNMENT);
         pnlCheck.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
 
-        JPanel pnlChuY = UiTheme.taoOThongBao(
-                "Tài khoản mới được cấp mật khẩu mặc định 123456 (đã băm an toàn trong CSDL).");
-        pnlChuY.setAlignmentX(Component.LEFT_ALIGNMENT);
-        pnlChuY.setMaximumSize(new Dimension(Integer.MAX_VALUE, 48));
-
-        JPanel pnlDuoiForm = UiTheme.taoBoxDoc();
-        pnlDuoiForm.add(pnlCheck);
-        pnlDuoiForm.add(Box.createVerticalStrut(14));
-        pnlDuoiForm.add(pnlChuY);
-
         JPanel pnlGiua = new JPanel(new BorderLayout(0, 16));
         pnlGiua.setBackground(UiTheme.BG_SURFACE);
         pnlGiua.setBorder(new EmptyBorder(22, 24, 22, 24));
         pnlGiua.add(pnlTruong, BorderLayout.NORTH);
-        pnlGiua.add(pnlDuoiForm, BorderLayout.CENTER);
+        pnlGiua.add(pnlCheck, BorderLayout.CENTER);
 
         JScrollPane scrForm = new JScrollPane(pnlGiua);
         scrForm.setBorder(null);

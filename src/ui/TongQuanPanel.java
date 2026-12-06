@@ -180,14 +180,7 @@ public class TongQuanPanel extends JPanel {
         pnlNut.setOpaque(false);
         JButton btnLamMoi = UiTheme.taoNutPhu("Làm mới");
         btnLamMoi.addActionListener(e -> taiDuLieuTongQuan());
-        JButton btnBanHang = UiTheme.taoNutChinh("Bán hàng", new UiIcon("cart", UiTheme.WHITE, 14));
-        btnBanHang.addActionListener(e -> {
-            if (dieuHuongBanHang != null) {
-                dieuHuongBanHang.run();
-            }
-        });
         pnlNut.add(btnLamMoi);
-        pnlNut.add(btnBanHang);
         pnlChao.add(pnlNut, BorderLayout.EAST);
         return pnlChao;
     }

@@ -7,20 +7,28 @@ import entity.KhachHang;
 import enums.PhuongThucThanhToan;
 import java.awt.BorderLayout;
 import java.awt.Component;
+import java.awt.Dialog;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.Graphics2D;
 import java.awt.GridLayout;
+import java.awt.RenderingHints;
+import java.awt.Window;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import javax.imageio.ImageIO;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.ButtonGroup;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
+import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JRadioButton;
@@ -31,7 +39,6 @@ import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
 import ui.theme.UiTheme;
 import util.PhienDangNhap;
-import util.TaiAnhVietQR;
 
 /**
  * Màn hình 3 của quy trình Bán hàng: Chọn hình thức thanh toán, nhập tiền thực tế và xuất hóa đơn.
@@ -68,7 +75,7 @@ public class ThanhToanPanel extends JPanel {
     private final JTextField txtTienChuyenKhoan = new JTextField();
     private final JLabel lblNoiDungCK = UiTheme.taoNhanTrai("Nội dung CK: —", 12, Font.PLAIN, UiTheme.TEXT_MUTED);
     private final JLabel lblAnhQR = new JLabel("Chọn Chuyển khoản để tải mã VietQR", SwingConstants.CENTER);
-    private final JCheckBox chkDaNhanCK = new JCheckBox("Đã kiểm tra tiền chuyển khoản vào tài khoản cửa hàng (TT-03)");
+    private final JCheckBox chkDaNhanCK = new JCheckBox("Đã kiểm tra tiền chuyển khoản vào tài khoản cửa hàng");
 
     private final JButton btnXacNhan = UiTheme.taoNutXanhLa("Xác nhận thanh toán");
 
@@ -367,7 +374,8 @@ public class ThanhToanPanel extends JPanel {
         pnlKhungQR.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         String thongTinTK = "Ngân hàng: " + BanHangBUS.VIETQR_TEN_NGAN_HANG
-                + "  ·  STK: " + BanHangBUS.VIETQR_SO_TAI_KHOAN;
+                + "  ·  STK: " + BanHangBUS.VIETQR_SO_TAI_KHOAN
+                + "  ·  Người nhận: " + BanHangBUS.VIETQR_CHU_TAI_KHOAN;
         pnlKhungQR.add(UiTheme.taoNhanTrai(thongTinTK, 12, Font.BOLD, UiTheme.TEXT_PRIMARY));
         pnlKhungQR.add(Box.createVerticalStrut(3));
         pnlKhungQR.add(lblNoiDungCK);
@@ -376,22 +384,29 @@ public class ThanhToanPanel extends JPanel {
         lblAnhQR.setFont(UiTheme.font(12, Font.PLAIN));
         lblAnhQR.setForeground(UiTheme.TEXT_MUTED);
         lblAnhQR.setAlignmentX(Component.CENTER_ALIGNMENT);
-        lblAnhQR.setPreferredSize(new Dimension(220, 260));
+        lblAnhQR.setPreferredSize(new Dimension(300, 356));
         JPanel pnlAnhGiua = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
         pnlAnhGiua.setOpaque(false);
         pnlAnhGiua.setAlignmentX(Component.LEFT_ALIGNMENT);
         pnlAnhGiua.add(lblAnhQR);
         pnlKhungQR.add(pnlAnhGiua);
-        pnlKhungQR.add(Box.createVerticalStrut(6));
+        pnlKhungQR.add(Box.createVerticalStrut(8));
 
         JButton btnTaiLaiQR = UiTheme.taoNutPhu("Tải lại mã QR");
-        btnTaiLaiQR.setAlignmentX(Component.LEFT_ALIGNMENT);
         btnTaiLaiQR.addActionListener(e -> {
             khoaQRDangHienThi = null;
             khoaQRCanTai = null;
             taiMaVietQR();
         });
-        pnlKhungQR.add(btnTaiLaiQR);
+        JButton btnPhongToQR = UiTheme.taoNutPhu("Phóng to mã QR");
+        btnPhongToQR.addActionListener(e -> moHopThoaiPhongToQR());
+
+        JPanel pnlNutQR = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        pnlNutQR.setOpaque(false);
+        pnlNutQR.setAlignmentX(Component.LEFT_ALIGNMENT);
+        pnlNutQR.add(btnTaiLaiQR);
+        pnlNutQR.add(btnPhongToQR);
+        pnlKhungQR.add(pnlNutQR);
 
         UiTheme.dinhDangCheckBox(chkDaNhanCK);
         chkDaNhanCK.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -535,20 +550,17 @@ public class ThanhToanPanel extends JPanel {
         lblAnhQR.setIcon(null);
         lblAnhQR.setText("Đang tải mã VietQR...");
 
-        String urlQR = BanHangBUS.taoUrlVietQR(maHDMoi, soTien);
+        String maHoaDon = maHDMoi;
         Thread luongTai = new Thread(() -> {
             ImageIcon anhQR = null;
-            String thongBaoLoi = null;
+            String loi = null;
             try {
-                anhQR = taiAnhTuVietQR(urlQR);
-                if (anhQR == null) {
-                    thongBaoLoi = "Không đọc được ảnh VietQR.";
-                }
+                anhQR = taiIconVietQR(maHoaDon, soTien, 300);
             } catch (Exception ex) {
-                thongBaoLoi = "Không tải được mã VietQR (kiểm tra mạng).";
+                loi = "Không tải được mã VietQR (kiểm tra mạng và bấm Tải lại).";
             }
             final ImageIcon ketQuaAnh = anhQR;
-            final String ketQuaLoi = thongBaoLoi;
+            final String ketQuaLoi = loi;
             SwingUtilities.invokeLater(() -> {
                 if (!khoaMoi.equals(khoaQRCanTai)) {
                     return;
@@ -557,10 +569,12 @@ public class ThanhToanPanel extends JPanel {
                 if (ketQuaAnh != null) {
                     lblAnhQR.setIcon(ketQuaAnh);
                     lblAnhQR.setText(null);
+                    lblAnhQR.setPreferredSize(new Dimension(ketQuaAnh.getIconWidth(), ketQuaAnh.getIconHeight()));
+                    lblAnhQR.revalidate();
                     khoaQRDangHienThi = khoaMoi;
                 } else {
                     lblAnhQR.setIcon(null);
-                    lblAnhQR.setText(ketQuaLoi);
+                    lblAnhQR.setText(ketQuaLoi != null ? ketQuaLoi : "Không tải được mã VietQR.");
                 }
             });
         }, "VietQR-Loader");
@@ -568,8 +582,82 @@ public class ThanhToanPanel extends JPanel {
         luongTai.start();
     }
 
-    public static ImageIcon taiAnhTuVietQR(String urlStr) throws Exception {
-        return TaiAnhVietQR.taiIcon(urlStr, 220);
+    private static ImageIcon taiIconVietQR(String maHD, BigDecimal soTien, int chieuRong) throws Exception {
+        byte[] pngBytes = BanHangBUS.taiAnhPngVietQR(maHD, soTien);
+        BufferedImage anhGoc = ImageIO.read(new ByteArrayInputStream(pngBytes));
+        if (anhGoc == null) {
+            throw new IllegalStateException("Không đọc được ảnh PNG từ API VietQR.");
+        }
+        int chieuCao = (int) Math.round((double) anhGoc.getHeight() * chieuRong / anhGoc.getWidth());
+        BufferedImage anhThu = new BufferedImage(chieuRong, chieuCao, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g2 = anhThu.createGraphics();
+        g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        g2.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+        g2.drawImage(anhGoc, 0, 0, chieuRong, chieuCao, null);
+        g2.dispose();
+        return new ImageIcon(anhThu);
+    }
+
+    private void moHopThoaiPhongToQR() {
+        if (baoGiaChot == null || maHDMoi == null) {
+            return;
+        }
+        String maHoaDon = maHDMoi;
+        BigDecimal soTien = baoGiaChot.getTienCanThanhToan();
+        String noiDungCK = BanHangBUS.taoMoTaChuyenKhoan(maHoaDon);
+
+        Window owner = SwingUtilities.getWindowAncestor(this);
+        JDialog dlg = new JDialog(owner, "Mã VietQR thanh toán — " + maHoaDon, Dialog.ModalityType.APPLICATION_MODAL);
+        dlg.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+
+        JPanel pnl = new JPanel(new BorderLayout(0, 10));
+        pnl.setBackground(UiTheme.BG_SURFACE);
+        pnl.setBorder(new EmptyBorder(16, 20, 16, 20));
+        pnl.add(UiTheme.taoNhan(
+                "Quét bằng ứng dụng ngân hàng · " + BanHangBUS.VIETQR_TEN_NGAN_HANG
+                + " · " + BanHangBUS.VIETQR_SO_TAI_KHOAN + " (" + BanHangBUS.VIETQR_CHU_TAI_KHOAN + ")",
+                13, Font.BOLD, UiTheme.TEXT_PRIMARY), BorderLayout.NORTH);
+
+        JLabel lblLon = new JLabel("Đang tải mã VietQR...", SwingConstants.CENTER);
+        lblLon.setPreferredSize(new Dimension(440, 522));
+        pnl.add(lblLon, BorderLayout.CENTER);
+
+        JPanel pnlChan = new JPanel(new BorderLayout());
+        pnlChan.setOpaque(false);
+        pnlChan.add(UiTheme.taoNhan("Nội dung CK: " + noiDungCK, 12, Font.BOLD, UiTheme.BRAND_EMERALD_DARK),
+                BorderLayout.WEST);
+        JButton btnDong = UiTheme.taoNutPhu("Đóng");
+        btnDong.addActionListener(e -> dlg.dispose());
+        pnlChan.add(btnDong, BorderLayout.EAST);
+        pnl.add(pnlChan, BorderLayout.SOUTH);
+
+        Thread t = new Thread(() -> {
+            ImageIcon anhLon = null;
+            try {
+                anhLon = taiIconVietQR(maHoaDon, soTien, 440);
+            } catch (Exception ignored) {
+                // Giữ thông báo lỗi nhẹ nếu mất mạng.
+            }
+            final ImageIcon ketQua = anhLon;
+            SwingUtilities.invokeLater(() -> {
+                if (ketQua != null) {
+                    lblLon.setIcon(ketQua);
+                    lblLon.setText(null);
+                    lblLon.setPreferredSize(new Dimension(ketQua.getIconWidth(), ketQua.getIconHeight()));
+                    dlg.pack();
+                    dlg.setLocationRelativeTo(this);
+                } else {
+                    lblLon.setText("Không tải được mã VietQR (kiểm tra kết nối mạng).");
+                }
+            });
+        }, "VietQR-Zoom");
+        t.setDaemon(true);
+        t.start();
+
+        dlg.setContentPane(pnl);
+        dlg.pack();
+        dlg.setLocationRelativeTo(this);
+        dlg.setVisible(true);
     }
 
     private void capNhatTienThoi() {

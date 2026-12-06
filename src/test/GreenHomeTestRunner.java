@@ -53,6 +53,8 @@ import util.ExcelXlsx;
 import util.MatKhau;
 import util.MayQuetCamera;
 import util.QuanLyHoanTac;
+import java.io.ByteArrayInputStream;
+import javax.imageio.ImageIO;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -886,16 +888,16 @@ public class GreenHomeTestRunner {
             xacNhanDung(chanSaiCK, "Chuyển khoản lệch số tiền phải trả bị chặn");
         });
 
-        kiemTra("T55 Normal - BanHangBUS tạo nội dung chuyển khoản & URL VietQR Timo (963388, compact2)", () -> {
+        kiemTra("T55 Normal - BanHangBUS tạo nội dung chuyển khoản & URL VietQR Timo (963388, 9021737673043, compact2, GreenHome)", () -> {
             String moTa = BanHangBUS.taoMoTaChuyenKhoan("HD00000075");
-            xacNhanBang("Thanh toan hoa don HD00000075 Green Home", moTa, "Nội dung chuyển khoản tự động có mã hóa đơn");
+            xacNhanBang("GH TT HD00000075", moTa, "Nội dung chuyển khoản tự động ngắn gọn, có mã hóa đơn");
             String url = BanHangBUS.taoUrlVietQR("HD00000075", new BigDecimal("14321000.00"));
-            xacNhanDung(url.startsWith("https://img.vietqr.io/image/963388-03032006799244-compact2.svg?"),
-                    "URL đúng ngân hàng Timo (963388), STK 03032006799244, template compact2");
+            xacNhanDung(url.startsWith("https://img.vietqr.io/image/963388-9021737673043-compact2.svg?"),
+                    "URL đúng ngân hàng Timo (963388), STK 9021737673043, template compact2");
             xacNhanDung(url.contains("amount=14321000"), "URL chứa đúng số tiền 14321000");
-            xacNhanDung(url.contains("HD00000075"), "URL chứa mã hóa đơn trong addInfo");
-            String expectedName = BanHangBUS.VIETQR_CHU_TAI_KHOAN.replace(" ", "%20");
-            xacNhanDung(url.contains("accountName=" + expectedName), "URL chứa đúng tên chủ tài khoản VietQR");
+            xacNhanDung(url.contains("GH%20TT%20HD00000075"), "URL chứa mã hóa đơn trong addInfo");
+            xacNhanBang("GreenHome", BanHangBUS.VIETQR_CHU_TAI_KHOAN, "Tên người nhận là GreenHome");
+            xacNhanDung(url.contains("accountName=GreenHome"), "URL chứa đúng accountName=GreenHome");
         });
 
         kiemTraNgoaiLe("T56 Abnormal - KhuyenMaiBUS chặn thao tác ghi khi chưa đăng nhập (SecurityException)",
@@ -1276,6 +1278,38 @@ public class GreenHomeTestRunner {
                 BufferedImage anhTrang = new BufferedImage(120, 120, BufferedImage.TYPE_INT_RGB);
                 xacNhanBang(null, MayQuetCamera.giaiMaHinhAnh(anhTrang), "Ảnh trống không có mã trả null an toàn");
                 xacNhanBang(null, MayQuetCamera.giaiMaHinhAnh(null), "Ảnh null trả null an toàn");
+            } catch (Exception ex) {
+                throw new RuntimeException(ex);
+            }
+        });
+
+        kiemTra("T65 Normal - API api.vietqr.io/v2/generate trả PNG Timo (9021737673043) quét chuẩn + Sắp xếp SP", () -> {
+            try {
+                byte[] png = BanHangBUS.taiAnhPngVietQR("HD00000088", new BigDecimal("2550000"));
+                BufferedImage anhQR = ImageIO.read(new ByteArrayInputStream(png));
+                xacNhanDung(anhQR != null && anhQR.getWidth() >= 400, "API VietQR trả ảnh PNG hợp lệ");
+                String giaiMa = MayQuetCamera.giaiMaHinhAnh(anhQR);
+                xacNhanDung(giaiMa != null && giaiMa.contains("0006963388"), "Mã QR chứa BIN Timo 963388");
+                xacNhanDung(giaiMa.contains("9021737673043"), "Mã QR chứa đúng STK 9021737673043");
+                xacNhanDung(giaiMa.contains("54072550000"), "Mã QR chứa đúng số tiền 2550000");
+                xacNhanDung(giaiMa.contains("GH TT HD00000088"), "Mã QR chứa đúng nội dung chuyển khoản");
+
+                ThuongHieu th = new ThuongHieu("TH001", "Samsung");
+                List<SanPham> ds = new ArrayList<>(List.of(
+                        new SanPham("SP0002", "Máy lạnh Inverter", DanhMucSP.MAY_LANH, th, "", 12000000, "", "Cái", "", TinhTrangSP.DangBan, 5, 0, 1),
+                        new SanPham("SP0001", "Tủ lạnh 400L", DanhMucSP.TU_LANH, th, "", 8500000, "", "Cái", "", TinhTrangSP.DangBan, 20, 0, 2),
+                        new SanPham("SP0003", "Bếp từ đôi", DanhMucSP.PHU_KIEN_DIEN_TU, th, "", 15900000, "", "Cái", "", TinhTrangSP.DangBan, 2, 0, 1)
+                ));
+                SanPhamBUS.sapXepDanhSach(ds, "Tên: A → Z");
+                xacNhanBang("SP0003", ds.get(0).getMaSP(), "Tên A→Z đặt Bếp từ đôi lên đầu");
+                SanPhamBUS.sapXepDanhSach(ds, "Giá: Thấp → cao");
+                xacNhanBang("SP0001", ds.get(0).getMaSP(), "Giá thấp→cao đặt 8.5tr lên đầu");
+                SanPhamBUS.sapXepDanhSach(ds, "Giá: Cao → thấp");
+                xacNhanBang("SP0003", ds.get(0).getMaSP(), "Giá cao→thấp đặt 15.9tr lên đầu");
+                SanPhamBUS.sapXepDanhSach(ds, "Tồn kho: Nhiều → ít");
+                xacNhanBang("SP0001", ds.get(0).getMaSP(), "Tồn nhiều→ít đặt 20 lên đầu");
+                SanPhamBUS.sapXepDanhSach(ds, "Tồn kho: Ít → nhiều");
+                xacNhanBang("SP0003", ds.get(0).getMaSP(), "Tồn ít→nhiều đặt 2 lên đầu");
             } catch (Exception ex) {
                 throw new RuntimeException(ex);
             }

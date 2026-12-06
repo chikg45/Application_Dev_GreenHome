@@ -8,7 +8,9 @@ import entity.ThuongHieu;
 import enums.DanhMucSP;
 import enums.TinhTrangSP;
 import java.nio.file.Path;
+import java.text.Collator;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -26,6 +28,16 @@ import util.ExcelXlsx;
  * </p>
  */
 public class SanPhamBUS {
+    public static final String[] TUY_CHON_SAP_XEP = {
+        "Mặc định (Mã SP)",
+        "Tên: A → Z",
+        "Tên: Z → A",
+        "Giá: Thấp → cao",
+        "Giá: Cao → thấp",
+        "Tồn kho: Nhiều → ít",
+        "Tồn kho: Ít → nhiều"
+    };
+
     private final String maNVDangNhap;
     private final SanPhamDAO sanPhamDAO = new SanPhamDAO();
     private final ThuongHieuDAO thuongHieuDAO = new ThuongHieuDAO();
@@ -38,6 +50,29 @@ public class SanPhamBUS {
      */
     public SanPhamBUS(String maNVDangNhap) {
         this.maNVDangNhap = maNVDangNhap;
+    }
+
+    /** Sắp xếp danh sách sản phẩm theo tiêu chí cơ bản dùng chung cho Sản phẩm và Bán hàng. */
+    public static void sapXepDanhSach(List<SanPham> ds, String kieuSapXep) {
+        if (ds == null || ds.size() <= 1 || kieuSapXep == null) {
+            return;
+        }
+        Collator col = Collator.getInstance(Locale.forLanguageTag("vi-VN"));
+        col.setStrength(Collator.SECONDARY);
+        Comparator<SanPham> cmpMa = Comparator.comparing(
+                sp -> sp.getMaSP() == null ? "" : sp.getMaSP(), String.CASE_INSENSITIVE_ORDER);
+        Comparator<SanPham> cmp = switch (kieuSapXep) {
+            case "Tên: A → Z" -> Comparator.comparing(
+                    (SanPham sp) -> sp.getTenSP() == null ? "" : sp.getTenSP().trim(), col).thenComparing(cmpMa);
+            case "Tên: Z → A" -> Comparator.comparing(
+                    (SanPham sp) -> sp.getTenSP() == null ? "" : sp.getTenSP().trim(), col.reversed()).thenComparing(cmpMa);
+            case "Giá: Thấp → cao" -> Comparator.comparingDouble(SanPham::getGiaNiemYet).thenComparing(cmpMa);
+            case "Giá: Cao → thấp" -> Comparator.comparingDouble(SanPham::getGiaNiemYet).reversed().thenComparing(cmpMa);
+            case "Tồn kho: Nhiều → ít" -> Comparator.comparingInt(SanPham::getSoLuongCoTheBan).reversed().thenComparing(cmpMa);
+            case "Tồn kho: Ít → nhiều" -> Comparator.comparingInt(SanPham::getSoLuongCoTheBan).thenComparing(cmpMa);
+            default -> cmpMa;
+        };
+        ds.sort(cmp);
     }
 
     /**

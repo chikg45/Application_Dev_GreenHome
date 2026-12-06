@@ -69,7 +69,7 @@ public final class DoiTraDialog {
         try {
             List<DoiTraDTO.HoaDonGoc> dsHDGoc = doiTraBUS.layDanhSachHoaDon();
             Window owner = SwingUtilities.getWindowAncestor(parent);
-            JDialog dlg = new JDialog(owner, "Bước 1 / 3 — Chọn hóa đơn gốc (trong hạn 7 ngày)",
+            JDialog dlg = new JDialog(owner, "Chọn hóa đơn gốc đổi/trả (hạn 7 ngày)",
                     JDialog.ModalityType.APPLICATION_MODAL);
             dlg.setSize(860, 520);
             dlg.setLocationRelativeTo(parent);
@@ -113,10 +113,6 @@ public final class DoiTraDialog {
     }
 
     private static JPanel taoThanhLocHoaDon(JTextField txtTim, JCheckBox chkChiConHan) {
-        JPanel pnlDau = UiTheme.taoBoxDoc();
-        pnlDau.add(taoBannerBuoc("BƯỚC 1 / 3 · CHỌN HÓA ĐƠN GỐC HỢP LỆ (DT-01: TỐI ĐA 7 NGÀY KỂ TỪ NGÀY MUA)"));
-        pnlDau.add(Box.createVerticalStrut(10));
-
         JPanel pnlLoc = new JPanel(new BorderLayout(10, 0));
         pnlLoc.setOpaque(false);
         pnlLoc.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -127,8 +123,7 @@ public final class DoiTraDialog {
         pnlLoc.add(UiTheme.taoNhan("Tìm kiếm:", 13, Font.BOLD, UiTheme.TEXT_MUTED), BorderLayout.WEST);
         pnlLoc.add(txtTim, BorderLayout.CENTER);
         pnlLoc.add(chkChiConHan, BorderLayout.EAST);
-        pnlDau.add(pnlLoc);
-        return pnlDau;
+        return pnlLoc;
     }
 
     private static String layTuKhoaTimHD(JTextField txtTim) {
@@ -223,7 +218,7 @@ public final class DoiTraDialog {
         JPanel pnlNut = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         pnlNut.setOpaque(false);
         JButton btnDong = UiTheme.taoNutPhu("Đóng");
-        JButton btnChon = UiTheme.taoNutChinh("Tiếp tục Bước 2: Kiểm tra & Lập phiếu →");
+        JButton btnChon = UiTheme.taoNutChinh("Tiếp tục lập phiếu →");
         Runnable tiepTucBuoc2 = () -> {
             int r = tblHD.getSelectedRow();
             if (r < 0) {
@@ -264,20 +259,18 @@ public final class DoiTraDialog {
     public static void moLapPhieu(Component parent, DoiTraBUS doiTraBUS,
                                   DoiTraDTO.HoaDonGoc hd, Runnable khiThanhCong) {
         Window owner = SwingUtilities.getWindowAncestor(parent);
-        JDialog dlg = new JDialog(owner, "Bước 2 / 3 — Kiểm tra hàng & Lập phiếu (" + hd.getMaHD() + ")",
+        JDialog dlg = new JDialog(owner, "Lập phiếu đổi/trả (" + hd.getMaHD() + ")",
                 JDialog.ModalityType.APPLICATION_MODAL);
-        dlg.setSize(680, 680);
+        dlg.setSize(680, 660);
         dlg.setLocationRelativeTo(parent);
 
-        JButton btnGui = UiTheme.taoNutChinh("Gửi Quản lý duyệt (Bước 3)");
+        JButton btnGui = UiTheme.taoNutChinh("Gửi Quản lý duyệt");
         FormLapPhieu f = new FormLapPhieu(doiTraBUS, hd, btnGui);
         JPanel pnl = new JPanel();
         pnl.setLayout(new BoxLayout(pnl, BoxLayout.Y_AXIS));
         pnl.setBackground(UiTheme.BG_SURFACE);
         pnl.setBorder(new EmptyBorder(16, 22, 16, 22));
 
-        pnl.add(taoBannerBuoc("BƯỚC 2 / 3 · KIỂM TRA SERIAL/IMEI, TÌNH TRẠNG HÀNG & DỰ TÍNH HOÀN TIỀN"));
-        pnl.add(Box.createVerticalStrut(8));
         pnl.add(UiTheme.taoNhanTrai(
                 "Hóa đơn: " + hd.getMaHD() + " | Khách: " + hd.getTenKhachHang()
                 + " | SĐT: " + hd.getSoDienThoai() + " | Ngày mua: " + hd.getNgayMua().format(NGAY_FMT),
@@ -618,16 +611,14 @@ public final class DoiTraDialog {
     public static void moChiTietPhieu(Component parent, DoiTraBUS doiTraBUS, DoiTraDTO.Phieu p,
                                       boolean laQuanLy, String tenTrangThai, Runnable khiThanhCong) {
         Window owner = SwingUtilities.getWindowAncestor(parent);
-        JDialog dlg = new JDialog(owner, "Bước 3 / 3 — Chi tiết & Phê duyệt phiếu " + p.getMaPhieu(),
+        JDialog dlg = new JDialog(owner, "Chi tiết phiếu đổi/trả " + p.getMaPhieu(),
                 JDialog.ModalityType.APPLICATION_MODAL);
-        dlg.setSize(600, 500);
+        dlg.setSize(600, 480);
         dlg.setLocationRelativeTo(parent);
 
         JPanel pnl = new JPanel(new BorderLayout(0, 14));
         pnl.setBackground(UiTheme.BG_SURFACE);
         pnl.setBorder(new EmptyBorder(18, 22, 18, 22));
-
-        pnl.add(taoBannerBuoc("BƯỚC 3 / 3 · ĐỐI CHIẾU THÔNG TIN & XÉT DUYỆT PHIẾU ĐỔI / TRẢ"), BorderLayout.NORTH);
 
         JPanel pnlThongTin = UiTheme.taoBoxDoc();
         pnlThongTin.add(UiTheme.taoNhan("Phiếu " + p.getMaPhieu() + " (" + tenTrangThai + ")",
@@ -714,16 +705,6 @@ public final class DoiTraDialog {
                 return null;
             });
         }
-    }
-
-    private static JPanel taoBannerBuoc(String tieuDe) {
-        UiTheme.RoundedPanel banner = new UiTheme.RoundedPanel(UiTheme.DATE_BADGE_BG, UiTheme.DATE_BADGE_BORDER, 8);
-        banner.setLayout(new BorderLayout());
-        banner.setBorder(new EmptyBorder(8, 12, 8, 12));
-        banner.setAlignmentX(Component.LEFT_ALIGNMENT);
-        banner.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
-        banner.add(UiTheme.taoNhan(tieuDe, 12, Font.BOLD, UiTheme.DATE_BADGE_FG), BorderLayout.CENTER);
-        return banner;
     }
 
     private static String moTaTacDongKho(HinhThucXuLy huong, TinhTrangKhiDoiTra tt, int sl) {
