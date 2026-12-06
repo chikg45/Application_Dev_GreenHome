@@ -215,8 +215,6 @@ GO
 
 IF COL_LENGTH(N'dbo.SanPham', N'hinhAnh') IS NOT NULL
     ALTER TABLE [dbo].[SanPham] DROP COLUMN [hinhAnh];
-IF COL_LENGTH(N'dbo.SanPham', N'maTemGhep') IS NOT NULL
-    ALTER TABLE [dbo].[SanPham] DROP COLUMN [maTemGhep];
 GO
 
 -- 3.9 LichSuSanPham
@@ -300,8 +298,6 @@ END
 GO
 IF COL_LENGTH(N'dbo.ChiTietDonHang', N'serialIMEI') IS NOT NULL AND COL_LENGTH(N'dbo.ChiTietDonHang', N'serialIMEI') < 500
     ALTER TABLE [dbo].[ChiTietDonHang] ALTER COLUMN [serialIMEI] [varchar](500) NULL;
-IF COL_LENGTH(N'dbo.ChiTietDonHang', N'maTemGhep') IS NOT NULL
-    ALTER TABLE [dbo].[ChiTietDonHang] DROP COLUMN [maTemGhep];
 GO
 
 -- 3.14 HoaDon (gom san 4 cot thanh toan thuc te & diemSuDung)
@@ -354,8 +350,6 @@ END
 GO
 IF COL_LENGTH(N'dbo.ChiTietHoaDon', N'serialIMEI') IS NOT NULL AND COL_LENGTH(N'dbo.ChiTietHoaDon', N'serialIMEI') < 500
     ALTER TABLE [dbo].[ChiTietHoaDon] ALTER COLUMN [serialIMEI] [varchar](500) NULL;
-IF COL_LENGTH(N'dbo.ChiTietHoaDon', N'maTemGhep') IS NOT NULL
-    ALTER TABLE [dbo].[ChiTietHoaDon] DROP COLUMN [maTemGhep];
 GO
 
 -- 3.16 PhieuDoiTra
@@ -400,8 +394,6 @@ END
 GO
 IF COL_LENGTH(N'dbo.ChiTietPhieuDoiTra', N'serialIMEI') IS NOT NULL AND COL_LENGTH(N'dbo.ChiTietPhieuDoiTra', N'serialIMEI') < 500
     ALTER TABLE [dbo].[ChiTietPhieuDoiTra] ALTER COLUMN [serialIMEI] [varchar](500) NULL;
-IF COL_LENGTH(N'dbo.ChiTietPhieuDoiTra', N'maTemGhep') IS NOT NULL
-    ALTER TABLE [dbo].[ChiTietPhieuDoiTra] DROP COLUMN [maTemGhep];
 GO
 
 -- ============================================================================
