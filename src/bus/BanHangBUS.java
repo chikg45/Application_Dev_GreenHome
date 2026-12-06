@@ -37,7 +37,7 @@ public class BanHangBUS {
     public static final String VIETQR_BANK_ID = "963388";
     public static final String VIETQR_TEN_NGAN_HANG = "Timo (BVBank)";
     public static final String VIETQR_SO_TAI_KHOAN = "03032006799244";
-    public static final String VIETQR_CHU_TAI_KHOAN = "GREENHOME thanh toan chuyen khoan";
+    public static final String VIETQR_CHU_TAI_KHOAN = "GREENHOME Thanh Toan";
     public static final String VIETQR_TEMPLATE = "compact2";
 
     private final BanHangDAO banHangDAO = new BanHangDAO();
