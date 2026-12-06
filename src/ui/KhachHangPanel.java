@@ -219,13 +219,27 @@ public class KhachHangPanel extends JPanel implements HoTroPhimTat {
 
     private KhachHangThongKeDTO layDongDangChon() {
         int row = tblKhachHang.getSelectedRow();
-        if (row < 0 || row >= dsDangHienThi.size()) {
+        if (row < 0) {
             return null;
         }
-        return dsDangHienThi.get(row);
+        int modelRow = tblKhachHang.convertRowIndexToModel(row);
+        if (modelRow < 0 || modelRow >= dsDangHienThi.size()) {
+            return null;
+        }
+        return dsDangHienThi.get(modelRow);
     }
 
     private void moHopThoaiKhach(KhachHang khachCu) {
+        moHopThoaiKhach(khachCu, "");
+    }
+
+    /** Điểm vào dùng chung 1 form và KhachHangBUS của trang Khách hàng, trả về hồ sơ vừa lưu. */
+    public KhachHang themKhachChoDonHang(String sdtGoiY) {
+        return moHopThoaiKhach(null, sdtGoiY == null ? "" : sdtGoiY);
+    }
+
+    private KhachHang moHopThoaiKhach(KhachHang khachCu, String sdtGoiY) {
+        final KhachHang[] ketQua = new KhachHang[1];
         boolean laThem = (khachCu == null);
         Window owner = SwingUtilities.getWindowAncestor(this);
         JDialog dlg = new JDialog(owner,
@@ -240,7 +254,7 @@ public class KhachHangPanel extends JPanel implements HoTroPhimTat {
         pnlForm.setBorder(new EmptyBorder(20, 24, 20, 24));
 
         JTextField txtHoTen = new JTextField(laThem ? "" : khachCu.getTenKH());
-        JTextField txtSdt = new JTextField(laThem ? "" : khachCu.getSdtKH());
+        JTextField txtSdt = new JTextField(laThem ? sdtGoiY : khachCu.getSdtKH());
         JTextField txtDiaChi = new JTextField(laThem || khachCu.getDiaChi() == null ? "" : khachCu.getDiaChi());
         UiTheme.dinhDangInput(txtHoTen);
         UiTheme.dinhDangInput(txtSdt);
@@ -269,7 +283,7 @@ public class KhachHangPanel extends JPanel implements HoTroPhimTat {
         btnLuu.addActionListener(e -> {
             try {
                 if (laThem) {
-                    khachHangBUS.them(txtHoTen.getText(), txtSdt.getText(), txtDiaChi.getText());
+                    ketQua[0] = khachHangBUS.them(txtHoTen.getText(), txtSdt.getText(), txtDiaChi.getText());
                     UiTheme.hienThiThongBao(dlg, "Thêm khách hàng mới thành công!");
                 } else {
                     khachHangBUS.capNhat(khachCu.getMaKH(), txtHoTen.getText(), txtSdt.getText(), txtDiaChi.getText());
@@ -287,7 +301,9 @@ public class KhachHangPanel extends JPanel implements HoTroPhimTat {
 
         dlg.getRootPane().setDefaultButton(btnLuu);
         dlg.setContentPane(pnlForm);
+        dlg.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
         dlg.setVisible(true);
+        return ketQua[0];
     }
 
     private void moLichSuKhach() {
@@ -329,13 +345,15 @@ public class KhachHangPanel extends JPanel implements HoTroPhimTat {
         pnlNut.setOpaque(false);
         JButton btnXemHD = UiTheme.taoNutChinh("Xem chi tiết hóa đơn");
         JButton btnDong = UiTheme.taoNutPhu("Đóng");
+        final String[] maHD = new String[1];
         btnXemHD.addActionListener(e -> {
             int r = tblLichSu.getSelectedRow();
             if (r < 0) {
                 UiTheme.hienThiThongBao(dlg, "Chọn một hóa đơn để xem chi tiết.");
                 return;
             }
-            HoaDonPanel.moChiTiet(dlg, String.valueOf(mdlLichSu.getValueAt(r, 0)));
+            maHD[0] = String.valueOf(mdlLichSu.getValueAt(tblLichSu.convertRowIndexToModel(r), 0));
+            dlg.dispose();
         });
         btnDong.addActionListener(e -> dlg.dispose());
         pnlNut.add(btnXemHD);
@@ -343,6 +361,13 @@ public class KhachHangPanel extends JPanel implements HoTroPhimTat {
         pnl.add(pnlNut, BorderLayout.SOUTH);
 
         dlg.setContentPane(pnl);
+        dlg.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
         dlg.setVisible(true);
+        if (maHD[0] != null) {
+            MainFrame.thucHienTaiTrang(this, "Hóa đơn", page -> {
+                ((HoaDonPanel) page).moHoaDonTheoMa(maHD[0]);
+                return null;
+            });
+        }
     }
 }

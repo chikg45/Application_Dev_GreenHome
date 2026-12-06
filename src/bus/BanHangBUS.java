@@ -109,18 +109,6 @@ public class BanHangBUS {
         return KhachHang.taoKhachVangLai();
     }
 
-    /** Thêm nhanh khách hàng mới tại quầy qua KhachHangDAO. */
-    public KhachHang themKhach(String ten, String sdt, String diaChi) {
-        KhachHangBUS.kiemTra(ten, sdt, diaChi);
-        String sdtChuan = sdt.trim();
-        KhachHang daTonTai = khachHangDAO.timTheoSDT(sdtChuan);
-        if (daTonTai != null) {
-            throw new IllegalArgumentException(
-                    "Số điện thoại " + sdtChuan + " đã tồn tại ở hồ sơ " + daTonTai.getMaKH() + ".");
-        }
-        return khachHangDAO.them(ten.trim(), sdtChuan, diaChi == null ? "" : diaChi.trim());
-    }
-
     /** Giá niêm yết đã gồm 10% VAT nên giá chưa thuế = làm tròn(giaNiemYet / 1.1). */
     public static long tinhGiaChuaThueVAT(double giaNiemYet) {
         if (!Double.isFinite(giaNiemYet) || giaNiemYet < 0) {

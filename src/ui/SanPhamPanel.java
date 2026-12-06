@@ -38,8 +38,8 @@ import util.PhienDangNhap;
 import util.QuanLyHoanTac;
 
 /**
- * Giao dien quan ly san pham va thuong hieu (UC002 - Studio Light Mode).
- * Du lieu doc/ghi qua SanPhamBUS va ThuongHieuBUS.
+ * Giao dien quan ly san pham (UC002 - Studio Light Mode).
+ * Quan ly danh muc thuong hieu duoc tach rieng tai ThuongHieuPanel.
  */
 public class SanPhamPanel extends JPanel implements HoTroPhimTat {
 
@@ -68,7 +68,8 @@ public class SanPhamPanel extends JPanel implements HoTroPhimTat {
     private final JButton btnXoa = UiTheme.taoNutNguyHiem("Xóa");
     private final JButton btnDoiTrangThai = UiTheme.taoNutPhu("Ngừng / Mở bán");
     private final JButton btnLamMoi = UiTheme.taoNutPhu("Làm mới");
-    private final JButton btnExcelMenu = UiTheme.taoNutPhu("Nhập Excel ▾");
+    private final JButton btnThuongHieu = UiTheme.taoNutPhu("Thương hiệu →");
+    private final JButton btnExcelMenu = UiTheme.taoNutPhu("Nhập Excel");
 
     private final DefaultTableModel mdlSanPham = UiTheme.taoModelBang(
             "Mã SP", "Tên sản phẩm", "Danh mục", "Thương hiệu", "Giá niêm yết",
@@ -91,6 +92,7 @@ public class SanPhamPanel extends JPanel implements HoTroPhimTat {
             btnSua.setVisible(false);
             btnXoa.setVisible(false);
             btnDoiTrangThai.setVisible(false);
+            btnThuongHieu.setVisible(false);
             btnExcelMenu.setVisible(false);
         }
         taiDuLieu();
@@ -161,8 +163,11 @@ public class SanPhamPanel extends JPanel implements HoTroPhimTat {
         btnSua.setToolTipText("Sửa thông tin sản phẩm đang chọn (Hoàn tác bằng Ctrl + Z)");
         btnXoa.setToolTipText("Xóa sản phẩm đang chọn (Delete) · Hoàn tác bằng Ctrl + Z");
         btnDoiTrangThai.setToolTipText("Ngừng bán hoặc mở bán lại sản phẩm (Hoàn tác bằng Ctrl + Z)");
+        btnThuongHieu.setToolTipText("Chuyển sang màn hình Thương hiệu để thêm / sửa thương hiệu");
+        btnThuongHieu.addActionListener(e -> MainFrame.chuyenTrang(this, "Thương hiệu"));
         btnExcelMenu.setToolTipText("Nhập sản phẩm mới, cộng thêm tồn kho hoặc tải file Excel mẫu (.xlsx)");
         pnlNutTren.add(btnLamMoi);
+        pnlNutTren.add(btnThuongHieu);
         pnlNutTren.add(btnExcelMenu);
         pnlNutTren.add(btnThem);
         pnlDau.add(pnlNutTren, BorderLayout.EAST);

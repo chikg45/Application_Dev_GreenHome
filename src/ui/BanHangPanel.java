@@ -145,7 +145,7 @@ public class BanHangPanel extends JPanel implements HoTroPhimTat {
             if (CARD_CHON_SP.equals(buocHienTai)) {
                 pnlChonSanPham.taiLaiHienThi();
             } else if (CARD_KHACH_KM.equals(buocHienTai)) {
-                pnlKhachHangKhuyenMai.taiLaiHienThi();
+                pnlKhachHangKhuyenMai.lamMoiSauChuyenTrang();
             }
         } catch (Exception ex) {
             UiTheme.hienThiLoi(this, ex);
@@ -217,8 +217,12 @@ public class BanHangPanel extends JPanel implements HoTroPhimTat {
     }
 
     private void xuLyThanhToanXong(String maHD) {
-        HoaDonPanel.moChiTiet(this, maHD);
+        // Đơn đã lưu: xóa giỏ về Bước 1 trước khi mở bản in tại trang Hóa đơn để tránh thanh toán lại.
         lamMoiToanBoDon();
+        MainFrame.thucHienTaiTrang(this, "Hóa đơn", page -> {
+            ((HoaDonPanel) page).moHoaDonTheoMa(maHD);
+            return null;
+        });
     }
 
     private void capNhatThanhBuoc(int buoc) {

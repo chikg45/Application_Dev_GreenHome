@@ -435,7 +435,14 @@ public class ChonSanPhamPanel extends JPanel {
         });
         pnlCombo.add(cmbDanhMuc);
         pnlCombo.add(cmbTinhTrang);
-        pnlLoc.add(pnlCombo, BorderLayout.SOUTH);
+        JPanel pnlLocVaTraCuu = new JPanel(new BorderLayout(8, 0));
+        pnlLocVaTraCuu.setOpaque(false);
+        pnlLocVaTraCuu.add(pnlCombo, BorderLayout.CENTER);
+        JButton btnTrangSP = UiTheme.taoNutPhu("Trang sản phẩm →");
+        btnTrangSP.setToolTipText("Chuyển sang màn hình Sản phẩm để xem chi tiết / quản lý kho");
+        btnTrangSP.addActionListener(e -> MainFrame.chuyenTrang(this, "Sản phẩm"));
+        pnlLocVaTraCuu.add(btnTrangSP, BorderLayout.EAST);
+        pnlLoc.add(pnlLocVaTraCuu, BorderLayout.SOUTH);
         pnl.add(pnlLoc, BorderLayout.NORTH);
 
         cauHinhBangSanPham();

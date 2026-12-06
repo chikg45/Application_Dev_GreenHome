@@ -58,7 +58,7 @@ flowchart LR
 - `bus/` chứa toàn bộ kiểm tra hợp lệ, tính toán nghiệp vụ và phân quyền — **không** chứa câu SQL hay component Swing.
 - `dao/` làm việc trực tiếp với SQL Server thông qua `ConnectDB.getInstance()`, dùng `PreparedStatement`, `try-with-resources`, `TRANSACTION_SERIALIZABLE` (cho Thanh toán / Đổi trả), `ConnectDB.rollbackAnToan()` và `ConnectDB.khoiPhucMacDinh()`.
 
-### Cây thư mục dự án (`91` file `.java` trong `12` package)
+### Cây thư mục dự án (`92` file `.java` trong `12` package)
 
 ```text
 Application_Dev_GreenHome/
@@ -77,7 +77,7 @@ Application_Dev_GreenHome/
 ├── resources/
 │   └── reports/                        # HoaDon.jrxml & PhieuDoiTra.jrxml (JasperReports 6.x)
 └── src/
-    ├── ui/           (25 file)         # 11 màn hình chính (*Panel), hộp thoại (*Dialog, QuetCameraDialog) & khung chính (*Frame)
+    ├── ui/           (26 file)         # 11 màn hình chính (*Panel), hộp thoại (*Dialog, HoaDonDialog, QuetCameraDialog) & khung chính (*Frame)
     ├── ui/theme/     (1 file)          # UiTheme (Studio Light Mode hợp nhất)
     ├── bus/          (11 file)         # Nghiệp vụ & phân quyền đối xứng 1-1 với tầng DAO
     ├── dao/          (11 file)         # Truy vấn SQL Server & giao dịch đa bảng (chỉ SQL, không tính toán nghiệp vụ)

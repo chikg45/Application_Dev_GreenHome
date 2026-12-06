@@ -3,7 +3,6 @@ package ui;
 import bus.HoaDonBUS;
 import entity.HoaDon;
 import java.awt.BorderLayout;
-import java.awt.Component;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
@@ -19,8 +18,6 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
-import net.sf.jasperreports.engine.JasperPrint;
-import report.InBaoCaoJasper;
 import ui.theme.UiTheme;
 import util.HoTroPhimTat;
 
@@ -156,30 +153,17 @@ public class HoaDonPanel extends JPanel implements HoTroPhimTat {
         }
     }
 
+    /** Điểm vào duy nhất cho xem/in hóa đơn từ các trang khác. */
+    public void moHoaDonTheoMa(String maHD) {
+        HoaDonDialog.moChiTiet(this, maHD);
+    }
+
     private void moChiTietDangChon() {
         int dong = tblHoaDon.getSelectedRow();
         if (dong < 0 || dong >= dsDangHienThi.size()) {
             UiTheme.hienThiThongBao(this, "Vui lòng chọn một hóa đơn để xem và in.");
             return;
         }
-        moChiTiet(this, dsDangHienThi.get(dong).getMaHD());
-    }
-
-    /** Mở cửa sổ xem trước và in hóa đơn bằng JasperReports theo mã hóa đơn. */
-    public static void moChiTiet(Component parent, String maHoaDon) {
-        HoaDonBUS bus = new HoaDonBUS();
-        try {
-            List<HoaDon> ds = bus.layDanhSach(maHoaDon);
-            if (ds.isEmpty()) {
-                UiTheme.hienThiThongBao(parent, "Không tìm thấy hóa đơn " + maHoaDon + ".");
-                return;
-            }
-            HoaDon hd = ds.get(0);
-            List<String> phieuDoiTra = bus.layPhieuLienQuan(maHoaDon);
-            JasperPrint banIn = InBaoCaoJasper.taoBanInHoaDon(hd, phieuDoiTra);
-            InBaoCaoJasper.xemTruocVaIn(parent, "Hóa đơn " + hd.getMaHD(), banIn);
-        } catch (Exception ex) {
-            UiTheme.hienThiLoi(parent, ex);
-        }
+        moHoaDonTheoMa(dsDangHienThi.get(tblHoaDon.convertRowIndexToModel(dong)).getMaHD());
     }
 }

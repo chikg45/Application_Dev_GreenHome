@@ -11,18 +11,15 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
-import java.awt.Window;
 import java.time.LocalDateTime;
 import java.util.List;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
-import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
-import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
 import ui.theme.UiTheme;
 
@@ -116,6 +113,7 @@ public class KhachHangKhuyenMaiPanel extends JPanel {
         JButton btnTim = UiTheme.taoNutPhu("Tìm KH");
         JButton btnThemKH = UiTheme.taoNutChinh("+ Khách mới");
         btnTim.addActionListener(e -> timKhachHang());
+        btnThemKH.setToolTipText("Chuyển sang trang Khách hàng để thêm hồ sơ, sau đó tự quay lại đơn hàng");
         btnThemKH.addActionListener(e -> moThemKhachNhanh());
 
         JPanel pnlNutKH = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
@@ -153,6 +151,11 @@ public class KhachHangKhuyenMaiPanel extends JPanel {
         pnlKM.add(txtMaKhuyenMai, BorderLayout.CENTER);
         pnlKM.add(btnApDung, BorderLayout.EAST);
         pnl.add(pnlKM);
+        JButton btnXemKM = UiTheme.taoNutPhu("Tra cứu tại trang Khuyến mãi →");
+        btnXemKM.setAlignmentX(Component.LEFT_ALIGNMENT);
+        btnXemKM.addActionListener(e -> MainFrame.chuyenTrang(this, "Khuyến mãi"));
+        pnl.add(Box.createVerticalStrut(8));
+        pnl.add(btnXemKM);
         pnl.add(Box.createVerticalStrut(14));
 
         UiTheme.dinhDangCheckBox(chkDungDiem);
@@ -297,62 +300,15 @@ public class KhachHangKhuyenMaiPanel extends JPanel {
     }
 
     private void moThemKhachNhanh() {
-        Window owner = SwingUtilities.getWindowAncestor(this);
-        JDialog dlg = new JDialog(owner, "Thêm khách hàng mới", JDialog.ModalityType.APPLICATION_MODAL);
-        dlg.setSize(440, 340);
-        dlg.setLocationRelativeTo(this);
-
-        JPanel pnl = new JPanel();
-        pnl.setLayout(new BoxLayout(pnl, BoxLayout.Y_AXIS));
-        pnl.setBackground(UiTheme.BG_SURFACE);
-        pnl.setBorder(new EmptyBorder(20, 24, 20, 24));
-
-        JTextField txtHoTen = new JTextField();
-        JTextField txtSdt = new JTextField();
-        JTextField txtDiaChi = new JTextField();
-        UiTheme.dinhDangInput(txtHoTen);
-        UiTheme.dinhDangInput(txtSdt);
-        UiTheme.dinhDangInput(txtDiaChi);
-
-        pnl.add(UiTheme.taoNhan("Họ tên *", 13, Font.BOLD, UiTheme.TEXT_MUTED));
-        pnl.add(Box.createVerticalStrut(6));
-        pnl.add(txtHoTen);
-        pnl.add(Box.createVerticalStrut(12));
-        pnl.add(UiTheme.taoNhan("Số điện thoại (10 số) *", 13, Font.BOLD, UiTheme.TEXT_MUTED));
-        pnl.add(Box.createVerticalStrut(6));
-        pnl.add(txtSdt);
-        pnl.add(Box.createVerticalStrut(12));
-        pnl.add(UiTheme.taoNhan("Địa chỉ", 13, Font.BOLD, UiTheme.TEXT_MUTED));
-        pnl.add(Box.createVerticalStrut(6));
-        pnl.add(txtDiaChi);
-        pnl.add(Box.createVerticalStrut(20));
-
-        final KhachHang[] ketQua = new KhachHang[1];
-        JPanel pnlNut = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        pnlNut.setOpaque(false);
-        JButton btnHuy = UiTheme.taoNutPhu("Hủy");
-        JButton btnLuu = UiTheme.taoNutChinh("Thêm & Chọn");
-        btnHuy.addActionListener(e -> dlg.dispose());
-        btnLuu.addActionListener(e -> {
-            try {
-                ketQua[0] = banHangBUS.themKhach(txtHoTen.getText(), txtSdt.getText(), txtDiaChi.getText());
-                dlg.dispose();
-            } catch (Exception ex) {
-                UiTheme.hienThiLoi(dlg, ex);
-            }
-        });
-        pnlNut.add(btnHuy);
-        pnlNut.add(btnLuu);
-        pnl.add(pnlNut);
-
-        dlg.getRootPane().setDefaultButton(btnLuu);
-        dlg.setContentPane(pnl);
-        dlg.setVisible(true);
-
-        KhachHang khMoi = ketQua[0];
+        String sdt = txtTimKhach.getText().trim();
+        String goiY = sdt.matches("0[0-9]{9}") ? sdt : "";
+        KhachHang khMoi = MainFrame.thucHienTaiTrang(this, "Khách hàng",
+                page -> ((KhachHangPanel) page).themKhachChoDonHang(goiY));
         if (khMoi != null) {
+            dsTatCaKhachHang.removeIf(kh -> khMoi.getMaKH().equals(kh.getMaKH()));
             dsTatCaKhachHang.add(khMoi);
             gioHang.setKhachHang(khMoi);
+            gioHang.setDungDiem(false);
             dangCapNhatO = true;
             try {
                 txtTimKhach.setText(khMoi.getSdtKH());
@@ -362,6 +318,23 @@ public class KhachHangKhuyenMaiPanel extends JPanel {
             capNhatHienThiKhach();
             tinhLaiTomTat();
         }
+    }
+
+    /** Tải dữ liệu mới khi quay lại trang mà không ghi đè các ô đang nhập dở. */
+    public void lamMoiSauChuyenTrang() {
+        KhachHang kh = gioHang.getKhachHang();
+        if (kh != null && !kh.laKhachVangLai()) {
+            for (KhachHang moi : dsTatCaKhachHang) {
+                if (kh.getMaKH().equals(moi.getMaKH())) {
+                    gioHang.setKhachHang(moi);
+                    break;
+                }
+            }
+        }
+        capNhatHienThiKhach();
+        String maDangNhap = txtMaKhuyenMai.getText();
+        tinhLaiTomTat();
+        txtMaKhuyenMai.setText(maDangNhap);
     }
 
     private void apDungMaKhuyenMai() {

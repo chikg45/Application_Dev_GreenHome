@@ -18,6 +18,7 @@ import java.math.BigDecimal;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
@@ -53,8 +54,18 @@ public final class DoiTraDialog {
     private DoiTraDialog() {
     }
 
-    /** Buoc 1: Tra cuu & chon hoa don goc trong han 7 ngay de lap phieu doi/tra. */
+    /** Bước 1: Chuyển sang màn hình Hóa đơn để chọn hóa đơn gốc (trong hạn 7 ngày), rồi quay lại lập phiếu. */
     public static void moChonHoaDon(Component parent, DoiTraBUS doiTraBUS, Runnable khiThanhCong) {
+        DoiTraDTO.HoaDonGoc hd = MainFrame.thucHienTaiTrang(parent, "Hóa đơn",
+                page -> chonHoaDonTaiTrang(page, doiTraBUS));
+        if (hd != null) {
+            moLapPhieu(parent, doiTraBUS, hd, khiThanhCong);
+        }
+    }
+
+    /** Chỉ chọn hóa đơn hợp lệ tại màn hình Hóa đơn; việc lập phiếu thực hiện tại màn hình Đổi / trả. */
+    private static DoiTraDTO.HoaDonGoc chonHoaDonTaiTrang(Component parent, DoiTraBUS doiTraBUS) {
+        final DoiTraDTO.HoaDonGoc[] ketQua = new DoiTraDTO.HoaDonGoc[1];
         try {
             List<DoiTraDTO.HoaDonGoc> dsHDGoc = doiTraBUS.layDanhSachHoaDon();
             Window owner = SwingUtilities.getWindowAncestor(parent);
@@ -89,14 +100,16 @@ public final class DoiTraDialog {
             locHD.run();
 
             pnl.add(UiTheme.bocScrollPane(tblHD), BorderLayout.CENTER);
-            pnl.add(taoThanhNutChonHoaDon(parent, dlg, tblHD, dsHienThi, doiTraBUS, khiThanhCong),
+            pnl.add(taoThanhNutChonHoaDon(dlg, tblHD, dsHienThi, doiTraBUS, hd -> ketQua[0] = hd),
                     BorderLayout.SOUTH);
 
             dlg.setContentPane(pnl);
+            dlg.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
             dlg.setVisible(true);
         } catch (Exception ex) {
             UiTheme.hienThiLoi(parent, ex);
         }
+        return ketQua[0];
     }
 
     private static JPanel taoThanhLocHoaDon(JTextField txtTim, JCheckBox chkChiConHan) {
@@ -203,20 +216,25 @@ public final class DoiTraDialog {
         }
     }
 
-    private static JPanel taoThanhNutChonHoaDon(Component parent, JDialog dlg, JTable tblHD,
+    private static JPanel taoThanhNutChonHoaDon(JDialog dlg, JTable tblHD,
                                                 List<DoiTraDTO.HoaDonGoc> dsHienThi,
-                                                DoiTraBUS doiTraBUS, Runnable khiThanhCong) {
+                                                DoiTraBUS doiTraBUS,
+                                                Consumer<DoiTraDTO.HoaDonGoc> khiChon) {
         JPanel pnlNut = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         pnlNut.setOpaque(false);
         JButton btnDong = UiTheme.taoNutPhu("Đóng");
         JButton btnChon = UiTheme.taoNutChinh("Tiếp tục Bước 2: Kiểm tra & Lập phiếu →");
         Runnable tiepTucBuoc2 = () -> {
             int r = tblHD.getSelectedRow();
-            if (r < 0 || r >= dsHienThi.size()) {
+            if (r < 0) {
                 UiTheme.hienThiThongBao(dlg, "Chọn một hóa đơn để lập phiếu đổi/trả.");
                 return;
             }
-            DoiTraDTO.HoaDonGoc hdChon = dsHienThi.get(r);
+            int modelRow = tblHD.convertRowIndexToModel(r);
+            if (modelRow < 0 || modelRow >= dsHienThi.size()) {
+                return;
+            }
+            DoiTraDTO.HoaDonGoc hdChon = dsHienThi.get(modelRow);
             if (!doiTraBUS.kiemTraConHanDoiTra(hdChon.getNgayMua())) {
                 UiTheme.hienThiCanhBao(dlg, "Hóa đơn " + hdChon.getMaHD() + " đã quá hạn đổi/trả 7 ngày (DT-01).");
                 return;
@@ -229,8 +247,8 @@ public final class DoiTraDialog {
                 UiTheme.hienThiCanhBao(dlg, "Hóa đơn " + hdChon.getMaHD() + " đã đổi/trả hết toàn bộ sản phẩm (DT-02).");
                 return;
             }
+            khiChon.accept(hdChon);
             dlg.dispose();
-            moLapPhieu(parent, doiTraBUS, hdChon, khiThanhCong);
         };
         btnDong.addActionListener(e -> dlg.dispose());
         btnChon.addActionListener(e -> tiepTucBuoc2.run());
@@ -532,6 +550,14 @@ public final class DoiTraDialog {
 
         JPanel pnlNut = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         pnlNut.setOpaque(false);
+        final boolean[] yeuCauXemHDGoc = new boolean[1];
+        JButton btnXemHDGoc = UiTheme.taoNutPhu("Xem HĐ gốc");
+        btnXemHDGoc.setToolTipText("Chuyển sang trang Hóa đơn để xem & đối chiếu hóa đơn gốc " + p.getMaHD());
+        btnXemHDGoc.addActionListener(e -> {
+            yeuCauXemHDGoc[0] = true;
+            dlg.dispose();
+        });
+        pnlNut.add(btnXemHDGoc);
         JButton btnInPhieu = UiTheme.taoNutPhu("Xem trước & In phiếu");
         btnInPhieu.setToolTipText("Xem trước và in phiếu đổi/trả chuẩn A4 bằng JasperReports");
         btnInPhieu.addActionListener(e -> {
@@ -557,7 +583,14 @@ public final class DoiTraDialog {
         pnl.add(pnlNut, BorderLayout.SOUTH);
 
         dlg.setContentPane(pnl);
+        dlg.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
         dlg.setVisible(true);
+        if (yeuCauXemHDGoc[0]) {
+            MainFrame.thucHienTaiTrang(parent, "Hóa đơn", page -> {
+                ((HoaDonPanel) page).moHoaDonTheoMa(p.getMaHD());
+                return null;
+            });
+        }
     }
 
     private static JPanel taoBannerBuoc(String tieuDe) {

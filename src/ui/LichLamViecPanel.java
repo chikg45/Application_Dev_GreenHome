@@ -145,6 +145,11 @@ public class LichLamViecPanel extends JPanel implements HoTroPhimTat {
         JPanel pnlNut = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         pnlNut.setOpaque(false);
         if (laQuanLy) {
+            JButton btnNhanVien = UiTheme.taoNutPhu("Trang nhân viên →");
+            btnNhanVien.setToolTipText("Chuyển sang màn hình Quản lý nhân viên");
+            btnNhanVien.addActionListener(e -> MainFrame.chuyenTrang(this, "Nhân viên"));
+            pnlNut.add(btnNhanVien);
+
             JButton btnPhanCong = UiTheme.taoNutChinh("+ Phân công ca");
             btnPhanCong.setToolTipText("Phân công nhanh cho nhiều ngày trong tuần (Ctrl + N)");
             btnPhanCong.addActionListener(e -> moHopThoaiPhanCongNhieuNgay());
