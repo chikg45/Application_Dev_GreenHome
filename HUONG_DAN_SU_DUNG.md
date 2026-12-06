@@ -51,14 +51,15 @@ java "-Dfile.encoding=UTF-8" -cp "bin;lib\*" ui.LoginFrame
 3. **Tắt gõ tiếng Việt & Bắt đầu quét trên Green Home:**
    - **Quan trọng:** Chuyển **UniKey / EVKey** trên Windows về chế độ **`E` (English)** để ký tự trong Serial (như `SN-AIR`, `SN-UA55`) không bị bỏ dấu tiếng Việt.
    - Mở màn hình **Bán hàng** trong Green Home (con trỏ tự động đứng sẵn ở ô Quét mã; nếu cần đưa lại con trỏ chỉ bấm **`Ctrl + F`**).
-   - Mở [`database/Ma_vach/Bang_Ma_Quet_GreenHome.html`](database/Ma_vach/Bang_Ma_Quet_GreenHome.html) (hoặc ảnh trong `Barcode_SanPham/` & `Serial_IMEI/`) → **đưa điện thoại quét ô mã QR bên trái** (nhạy 0.05 giây, nhận cả `Enter` lẫn `Tab` kèm tiếng *beep* xác nhận!).
+   - Mở [`database/Ma_vach/Bang_Ma_Quet_GreenHome.html`](database/Ma_vach/Bang_Ma_Quet_GreenHome.html) → **đưa điện thoại quét trực tiếp tem ghép QR** (QR trái = Mã SP, QR phải = Serial/IMEI; nhạy 0.05 giây, nhận cả `Enter`, `Tab` và tự nhận diện ngay!).
 
 ---
 
 ## 3. Quy trình quét cả Mã sản phẩm & Serial/IMEI tại quầy
 
-Bộ mã vạch mẫu của 50 sản phẩm và 50 Serial/IMEI đã có sẵn trong thư mục `database/Ma_vach/`:
-- Mở [`database/Ma_vach/Bang_Ma_Quet_GreenHome.html`](database/Ma_vach/Bang_Ma_Quet_GreenHome.html) trên điện thoại thứ 2 / máy tính bảng, **hoặc** in file [`database/Ma_vach/Ma_vach_va_Serial_A4.pdf`](database/Ma_vach/Ma_vach_va_Serial_A4.pdf) ra giấy A4 để demo cực kỳ chuyên nghiệp.
+Toàn bộ **50 sản phẩm và bộ 3 Serial/IMEI mỗi sản phẩm** được gộp gọn trong **1 file duy nhất**:
+- Mở [`database/Ma_vach/Bang_Ma_Quet_GreenHome.html`](database/Ma_vach/Bang_Ma_Quet_GreenHome.html) trên điện thoại thứ 2 / máy tính bảng, **hoặc** bấm nút **`In A4 / Lưu PDF`** ngay trên đầu trang để in ra giấy A4 khi demo bảo vệ.
+- Mỗi thẻ sản phẩm có sẵn **tem ghép mã QR** (Trái: `Mã SP`, Phải: `Serial/IMEI #1`) kèm nút đổi nhanh **`#1` / `#2` / `#3`** để test kịch bản mua 2–3 máy cùng loại khác Serial.
 
 ### Cơ chế quét hoàn toàn tự động (không cần chọn chế độ, tự nhận diện loại mã)
 Trên cùng màn hình **Bán hàng** là **Thanh Quét Mã Tự Động** luôn sẵn sàng bắt mã (kể cả khi con trỏ vừa bấm bảng hoặc nút khác, và tự xử lý cả khi máy quét gửi `Enter`, `Tab` hoặc bắn nhanh không gửi `Enter`):

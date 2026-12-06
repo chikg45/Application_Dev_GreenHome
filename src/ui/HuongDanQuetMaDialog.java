@@ -82,21 +82,21 @@ public final class HuongDanQuetMaDialog {
                    (Mẹo quan trọng khi bảo vệ tại trường: nếu Wi-Fi trường chặn kết nối nội bộ, hãy bật 4G Phát Wi-Fi / Điểm truy cập cá nhân trên điện thoại rồi cho Laptop kết nối vào!)
                 2. Mở "Barcode to PC server" trên Windows → mở app "Barcode to PC" trên điện thoại → quét mã QR ghép nối hiện trên màn hình Laptop.
                 3. TẮT GÕ TIẾNG VIỆT (chuyển UniKey / EVKey sang chữ E - English) trên Laptop để không bị biến đổi chữ cái trong mã Serial.
-                4. Mở màn hình Bán hàng trên Green Home → chỉ cần đưa điện thoại quét QR Code (hoặc vạch 1D Code 128B) trong database/Ma_vach/Bang_Ma_Quet_GreenHome.html — hệ thống TỰ BẮT MÃ toàn màn hình và TỰ NHẬN DIỆN ngay, không cần chọn chế độ!
+                4. Mở màn hình Bán hàng trên Green Home → mở file tổng hợp database/Ma_vach/Bang_Ma_Quet_GreenHome.html rồi đưa điện thoại quét tem ghép QR (QR trái = Mã SP, QR phải = Serial/IMEI) — hệ thống TỰ BẮT MÃ toàn màn hình và TỰ NHẬN DIỆN ngay, không cần chọn chế độ!
 
                 CÁCH QUÉT TỰ ĐỘNG & MUA 2 MÁY CÙNG LOẠI KHÁC SERIAL:
-                • Quét Mã Sản Phẩm (VD: SP0001 hoặc Model A3090):
+                • Quét QR Mã Sản Phẩm (VD: SP0001):
                   → Hệ thống tự nhận diện [✓ MÃ SẢN PHẨM], tự động +1 vào giỏ hàng ngay lập tức.
-                • Quét Mã Serial / IMEI (VD: 352981110126013 hoặc SN-I53520-2601):
+                • Quét QR Serial / IMEI (VD: 352981110126013):
                   → Hệ thống tự nhận diện [✓ SERIAL / IMEI], tự tìm đúng dòng sản phẩm đang thiếu Serial và gắn vào cột Serial/IMEI.
-                • Mua 2 (hoặc nhiều) máy cùng loại khác Serial:
-                  - Cách 1: Quét SP0001 → Quét SP0001 (SL lên 2, báo 0/2) → Quét Serial #1 (1/2) → Quét Serial #2 (✓ 2/2).
-                  - Cách 2: Quét SP0001 → Quét Serial #1 (1/1) → Quét SP0001 (SL lên 2, báo 1/2) → Quét Serial #2 (✓ 2/2).
+                • Mua 2–3 máy cùng loại khác Serial:
+                  - Cách 1: Quét QR SP0001 2 lần (SL = 2, 0/2) → quét QR Serial #1 → bấm nút #2 trên thẻ để quét QR Serial #2 (✓ 2/2).
+                  - Cách 2: Quét SP0001 → Serial #1 (1/1) → Quét SP0001 → bấm #2 quét Serial #2 (✓ 2/2).
                   - Hệ thống KHÔNG BAO GIỜ tự ghi đè Serial cũ và tự chặn nếu quét trùng Serial.
                   - Nhấp đúp bất kỳ dòng nào trong giỏ để xem danh sách Máy 1, Máy 2... hoặc xóa từng Serial.
 
-                BỘ MÃ VẠCH TEST SẴN:
-                • Mở file database/Ma_vach/Bang_Ma_Quet_GreenHome.html (có sẵn QR + Code 128B cho cả 50 SP và nhiều Serial/IMEI mỗi SP để test mua 2–3 máy cùng loại).
+                FILE TỔNG HỢP 50 SẢN PHẨM DUY NHẤT:
+                • database/Ma_vach/Bang_Ma_Quet_GreenHome.html (tem ghép QR 50 SP + 3 Serial/IMEI mỗi SP, có sẵn nút In A4 / Lưu PDF).
                 """;
     }
 }

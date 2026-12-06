@@ -889,7 +889,8 @@ public class GreenHomeTestRunner {
                     "URL đúng ngân hàng Timo (963388), STK 03032006799244, template compact2");
             xacNhanDung(url.contains("amount=14321000"), "URL chứa đúng số tiền 14321000");
             xacNhanDung(url.contains("HD00000075"), "URL chứa mã hóa đơn trong addInfo");
-            xacNhanDung(url.contains("accountName=GREEN%20HOME"), "URL chứa tên tài khoản GREEN HOME");
+            String expectedName = BanHangBUS.VIETQR_CHU_TAI_KHOAN.replace(" ", "%20");
+            xacNhanDung(url.contains("accountName=" + expectedName), "URL chứa đúng tên chủ tài khoản VietQR");
         });
 
         kiemTraNgoaiLe("T56 Abnormal - KhuyenMaiBUS chặn thao tác ghi khi chưa đăng nhập (SecurityException)",

@@ -34,7 +34,7 @@
 | **Ngôn ngữ & Giao diện** | Java 17 (`JavaSE-17`), Java Swing (`Studio Light Mode`) | Giao diện desktop mượt, chuẩn màu `UiTheme`, hỗ trợ phím tắt toàn cục & hoàn tác `Ctrl + Z` |
 | **Cơ sở dữ liệu** | Microsoft SQL Server (`QuanLyBanHang`), `mssql-jdbc-13.2.0.jre11.jar` | 17 bảng chuẩn 3NF, 3 `SEQUENCE`, 10 chỉ mục `IX_GH_*`, `READ_COMMITTED_SNAPSHOT ON` |
 | **In ấn & Báo cáo** | JasperReports `6.21.3` + 5 thư viện phụ thuộc trong `lib/` | Xuất & xem trước PDF cho `HoaDon.jrxml` và `PhieuDoiTra.jrxml` |
-| **Thanh toán & Quét mã** | Tiền mặt, **VietQR** (Timo `963388`, `util.TaiAnhVietQR`) & Quét Mã SP + Serial/IMEI | Hỗ trợ máy quét USB/Bluetooth hoặc điện thoại iOS/Android qua **Barcode to PC** (`CheDoQuet`: Tự động / Chỉ Mã SP / Chỉ Serial) |
+| **Thanh toán & Quét mã** | Tiền mặt, **VietQR** (Timo `963388`, `util.TaiAnhVietQR`) & Quét Mã SP + Serial/IMEI | Hỗ trợ máy quét USB/Bluetooth hoặc điện thoại iOS/Android qua **Barcode to PC** (tự động nhận diện `LoaiMaQuet`: `MA_SAN_PHAM` / `SERIAL_IMEI`) |
 | **Nhập / Xuất Excel** | `util.ExcelXlsx` (đọc/ghi `.xlsx` thuần Java) | Tải mẫu Excel, nhập sản phẩm mới & cộng tồn kho hàng loạt không cần thư viện ngoài |
 | **Bảo mật** | `util.MatKhau` (PBKDF2-HMAC-SHA256 & tương thích SHA-256) | Băm mật khẩu an toàn, không lưu plain-text, kiểm tra quyền Quản lý tại tầng BUS |
 | **Kiểm thử tự động** | `test.GreenHomeTestRunner` (`63`) + `KhuyenMaiTestRunner` (`10`) | 73 ca kiểm thử Normal / Boundary / Abnormal cho Entity, Nghiệp vụ, Excel, VietQR, Jasper, Quét Mã SP & Serial, Hoàn tác |
@@ -71,7 +71,8 @@ Application_Dev_GreenHome/
 │   └── db.properties.example           # Mẫu cấu hình kết nối JDBC (sao chép thành db.properties cục bộ)
 ├── database/
 │   ├── QuanLyBanHang_GreenHome.sql     # File SQL hợp nhất duy nhất (17 bảng, 2 ca cố định, 10 index, 3 SEQUENCE, 50 SP)
-│   └── Ma_vach/                        # Bộ mã vạch 50 SP & 50 Serial/IMEI (HTML, PDF A4, PNG, CSV)
+│   └── Ma_vach/
+│       └── Bang_Ma_Quet_GreenHome.html # File tổng hợp duy nhất tem ghép mã QR 50 SP & Serial/IMEI (#1, #2, #3) + in A4
 ├── lib/                                # 7 file JAR (mssql-jdbc 13.2.0, jasperreports 6.21.3, ...)
 ├── resources/
 │   └── reports/                        # HoaDon.jrxml & PhieuDoiTra.jrxml (JasperReports 6.x)
@@ -83,7 +84,7 @@ Application_Dev_GreenHome/
     ├── connectDB/    (1 file)          # Singleton ConnectDB (kết nối, LOCK_TIMEOUT, rollback, SEQUENCE)
     ├── entity/       (15 file)         # 15 Thực thể OOP đầy đủ Copy Constructor & phương thức nội tại
     ├── dto/          (6 file)          # GioHangDTO, BaoGiaDTO, KetQuaQuetDTO, DoiTraDTO, ThongKeDTO, KhachHangThongKeDTO
-    ├── enums/        (11 file)         # DanhMucSP, TinhTrangSP, CheDoQuet, TrangThaiPhanCong, LoaiGiam, VaiTro, ...
+    ├── enums/        (11 file)         # DanhMucSP, TinhTrangSP, LoaiMaQuet, TrangThaiPhanCong, LoaiGiam, VaiTro, ...
     ├── report/       (1 file)          # InBaoCaoJasper (tích hợp bean dòng in HoaDon & PhieuDoiTra)
     ├── util/         (6 file)          # PhienDangNhap, MatKhau, ExcelXlsx, HoTroPhimTat, QuanLyHoanTac, TaiAnhVietQR
     ├── exception/    (1 file)          # LoiDuLieu (ngoại lệ chuẩn hóa lỗi SQL Server tiếng Việt)
@@ -99,7 +100,7 @@ Hệ thống hỗ trợ 2 vai trò (`QUAN_LY` và `NHAN_VIEN_BAN_HANG`) với **
 | STT | Màn hình | Lớp chính (`UI / BUS / DAO`) | Nhân viên bán hàng | Quản lý | Điểm nổi bật nghiệp vụ |
 | :-: | :--- | :--- | :---: | :---: | :--- |
 | 1 | **Tổng quan** | `TongQuanPanel` / `ThongKeBUS` / `ThongKeDAO` | Xem cá nhân | Xem toàn cửa hàng | KPI 7 ngày, biểu đồ doanh thu, cảnh báo sắp hết hàng, phiếu chờ duyệt, lịch ca sắp tới |
-| 2 | **Bán hàng (POS)** | `BanHangPanel` (+ 3 panel con) / `BanHangBUS` / `BanHangDAO` | Đầy đủ | Đầy đủ | Tách VAT 10%, `KM-05` tự chọn 1 KM lợi nhất, nhập mã KM riêng, quét Mã SP & Serial/IMEI bằng Webcam laptop, tích/dùng điểm (`1 điểm = 1.000đ`), khách vãng lai `VL00000000`, Tiền mặt / VietQR, in A4 |
+| 2 | **Bán hàng (POS)** | `BanHangPanel` (+ 3 panel con) / `BanHangBUS` / `BanHangDAO` | Đầy đủ | Đầy đủ | Tách VAT 10%, `KM-05` tự chọn 1 KM lợi nhất, nhập mã KM riêng, quét tự động Mã SP & Serial/IMEI bằng điện thoại (Barcode to PC) hoặc súng quét USB, hỗ trợ mua nhiều máy cùng loại khác Serial, tích/dùng điểm (`1 điểm = 1.000đ`), khách vãng lai `VL00000000`, Tiền mặt / VietQR, in A4 |
 | 3 | **Hóa đơn** | `HoaDonPanel` / `HoaDonBUS` / `HoaDonDAO` | Xem & in | Xem & in | Tra cứu lịch sử hóa đơn, hiển thị phiếu đổi trả liên quan, xem trước & in lại hóa đơn JasperReports |
 | 4 | **Khách hàng** | `KhachHangPanel` / `KhachHangBUS` / `KhachHangDAO` | Xem & Thêm/Sửa | Xem & Thêm/Sửa | Quản lý điểm tích lũy, lịch sử hóa đơn, tự động bảo vệ hồ sơ `VL00000000` (chặn sửa/xóa) |
 | 5 | **Sản phẩm** | `SanPhamPanel`, `SanPhamFormDialog` / `SanPhamBUS` / `SanPhamDAO` | Chỉ xem | Đầy đủ + Excel | 7 danh mục cố định, quản lý tồn/lỗi/sẵn bán, tự chuyển `Đang bán ↔ Hết hàng`, nhập Excel `.xlsx` |
