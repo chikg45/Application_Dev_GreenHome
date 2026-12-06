@@ -41,6 +41,10 @@ import javax.swing.border.LineBorder;
 import javax.swing.border.MatteBorder;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
+import javax.swing.text.AbstractDocument;
+import javax.swing.text.AttributeSet;
+import javax.swing.text.BadLocationException;
+import javax.swing.text.DocumentFilter;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.JTableHeader;
@@ -291,16 +295,111 @@ public final class UiTheme {
                 new LineBorder(BORDER_INPUT, 1, true), new EmptyBorder(7, 11, 7, 11));
         CompoundBorder vienFocus = new CompoundBorder(
                 new LineBorder(BORDER_FOCUS, 2, true), new EmptyBorder(6, 10, 6, 10));
+        txt.putClientProperty("greenhome.vienMacDinh", vienMacDinh);
+        txt.putClientProperty("greenhome.vienFocus", vienFocus);
         txt.setBorder(vienMacDinh);
         txt.addFocusListener(new FocusAdapter() {
             @Override
             public void focusGained(FocusEvent e) {
-                txt.setBorder(vienFocus);
+                if (!Boolean.TRUE.equals(txt.getClientProperty("greenhome.hasError"))) {
+                    txt.setBorder(vienFocus);
+                }
             }
 
             @Override
             public void focusLost(FocusEvent e) {
-                txt.setBorder(vienMacDinh);
+                if (!Boolean.TRUE.equals(txt.getClientProperty("greenhome.hasError"))) {
+                    txt.setBorder(vienMacDinh);
+                }
+            }
+        });
+    }
+
+    /** Hien thi hoac xoa trang thai loi truc tiep tren o nhap va nhan dau *. */
+    public static void datTrangThaiLoi(JTextField txt, JLabel lblNhan, String nhanGoc, String thongBaoLoi) {
+        boolean coLoi = (thongBaoLoi != null && !thongBaoLoi.isBlank());
+        txt.putClientProperty("greenhome.hasError", coLoi);
+        if (coLoi) {
+            txt.setBorder(new CompoundBorder(
+                    new LineBorder(DANGER_RED, 2, true), new EmptyBorder(6, 10, 6, 10)));
+            txt.setToolTipText(thongBaoLoi);
+            if (lblNhan != null) {
+                String textLoi = nhanGoc.contains("*")
+                        ? nhanGoc + " (" + thongBaoLoi + ")"
+                        : nhanGoc + " * (" + thongBaoLoi + ")";
+                lblNhan.setText(textLoi);
+                lblNhan.setForeground(DANGER_RED);
+            }
+        } else {
+            Object border = txt.isFocusOwner()
+                    ? txt.getClientProperty("greenhome.vienFocus")
+                    : txt.getClientProperty("greenhome.vienMacDinh");
+            if (border instanceof javax.swing.border.Border b) {
+                txt.setBorder(b);
+            }
+            txt.setToolTipText(null);
+            if (lblNhan != null) {
+                lblNhan.setText(nhanGoc);
+                lblNhan.setForeground(TEXT_MUTED);
+            }
+        }
+    }
+
+    /** Chan nhap ky tu khong phai so va gioi han do dai toi da (0 = khong gioi han). */
+    public static void chiChoNhapSo(JTextField txt, int maxLength) {
+        if (!(txt.getDocument() instanceof AbstractDocument doc)) {
+            return;
+        }
+        doc.setDocumentFilter(new DocumentFilter() {
+            @Override
+            public void insertString(FilterBypass fb, int offset, String string, AttributeSet attr)
+                    throws BadLocationException {
+                replace(fb, offset, 0, string, attr);
+            }
+
+            @Override
+            public void replace(FilterBypass fb, int offset, int length, String text, AttributeSet attrs)
+                    throws BadLocationException {
+                String incoming = (text == null) ? "" : text;
+                if (!incoming.chars().allMatch(Character::isDigit)) {
+                    return;
+                }
+                int newLen = fb.getDocument().getLength() - length + incoming.length();
+                if (maxLength > 0 && newLen > maxLength) {
+                    return;
+                }
+                super.replace(fb, offset, length, incoming, attrs);
+            }
+        });
+    }
+
+    /** Chan nhap so va ky tu dac biet, chi cho phep chu cai va khoang trang. */
+    public static void chiChoNhapChu(JTextField txt, int maxLength) {
+        if (!(txt.getDocument() instanceof AbstractDocument doc)) {
+            return;
+        }
+        doc.setDocumentFilter(new DocumentFilter() {
+            @Override
+            public void insertString(FilterBypass fb, int offset, String string, AttributeSet attr)
+                    throws BadLocationException {
+                replace(fb, offset, 0, string, attr);
+            }
+
+            @Override
+            public void replace(FilterBypass fb, int offset, int length, String text, AttributeSet attrs)
+                    throws BadLocationException {
+                String incoming = (text == null) ? "" : text;
+                for (int i = 0; i < incoming.length(); i++) {
+                    char ch = incoming.charAt(i);
+                    if (!Character.isLetter(ch) && ch != ' ') {
+                        return;
+                    }
+                }
+                int newLen = fb.getDocument().getLength() - length + incoming.length();
+                if (maxLength > 0 && newLen > maxLength) {
+                    return;
+                }
+                super.replace(fb, offset, length, incoming, attrs);
             }
         });
     }

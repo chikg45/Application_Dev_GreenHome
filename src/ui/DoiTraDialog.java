@@ -284,19 +284,19 @@ public final class DoiTraDialog {
                 12, Font.BOLD, UiTheme.TEXT_PRIMARY));
         pnl.add(Box.createVerticalStrut(10));
 
-        themTruong(pnl, "Sản phẩm trong hóa đơn *", f.cmbSanPham);
+        themTruong(pnl, "Sản phẩm trong hóa đơn *", f.cmbSanPham, f.lblLoiSanPham);
         pnl.add(f.lblThongTinDong);
         pnl.add(Box.createVerticalStrut(8));
-        themTruong(pnl, "Số lượng đổi/trả *", f.spnSoLuong);
-        themTruong(pnl, "Hướng xử lý *", f.cmbHuongXuLy);
-        themTruong(pnl, "Tình trạng sản phẩm khi nhận lại *", f.cmbTinhTrang);
+        themTruong(pnl, "Số lượng đổi/trả *", f.spnSoLuong, f.lblLoiSoLuong);
+        themTruong(pnl, "Hướng xử lý *", f.cmbHuongXuLy, f.lblLoiHuongXuLy);
+        themTruong(pnl, "Tình trạng sản phẩm khi nhận lại *", f.cmbTinhTrang, f.lblLoiTinhTrang);
         pnl.add(f.pnlDuKien);
         pnl.add(Box.createVerticalStrut(10));
-        themTruong(pnl, "Người liên hệ *", f.txtLienHe);
-        themTruong(pnl, "Số điện thoại liên hệ (10 số) *", f.txtSdt);
-        themTruong(pnl, "Lý do đổi/trả (ít nhất 10 ký tự) *", f.txtLyDo);
-        themTruong(pnl, "Hiện trạng sản phẩm kiểm tra thực tế *", f.txtHienTrang);
-        themTruong(pnl, "Phụ kiện đi kèm *", f.txtPhuKien);
+        themTruong(pnl, "Người liên hệ *", f.txtLienHe, f.lblLoiLienHe);
+        themTruong(pnl, "Số điện thoại liên hệ (10 số) *", f.txtSdt, f.lblLoiSdt);
+        themTruong(pnl, "Lý do đổi/trả (ít nhất 10 ký tự) *", f.txtLyDo, f.lblLoiLyDo);
+        themTruong(pnl, "Hiện trạng sản phẩm kiểm tra thực tế *", f.txtHienTrang, f.lblLoiHienTrang);
+        themTruong(pnl, "Phụ kiện đi kèm *", f.txtPhuKien, f.lblLoiPhuKien);
         pnl.add(Box.createVerticalStrut(8));
         pnl.add(taoThanhNutLapPhieu(parent, dlg, doiTraBUS, hd, f, btnGui, khiThanhCong));
 
@@ -327,6 +327,19 @@ public final class DoiTraDialog {
 
     private static void xuLyGuiPhieu(JDialog dlg, DoiTraBUS doiTraBUS, DoiTraDTO.HoaDonGoc hd,
                                      FormLapPhieu f, Runnable khiThanhCong) {
+        // Kiểm tra tất cả trường cùng một lần, không dừng ở lỗi đầu tiên.
+        List<String> dsLoi = kiemTraFormLapPhieu(f);
+        if (!dsLoi.isEmpty()) {
+            JOptionPane.showMessageDialog(
+                    dlg,
+                    "Phiếu chưa thể gửi. Vui lòng sửa tất cả lỗi sau:\n\n"
+                    + String.join("\n", dsLoi),
+                    "Thông tin phiếu chưa hợp lệ",
+                    JOptionPane.ERROR_MESSAGE
+            );
+            return;
+        }
+
         try {
             int idx = f.cmbSanPham.getSelectedIndex();
             DoiTraDTO.DongHoaDon dongGoc = hd.getDanhSachDong().get(idx);
@@ -356,6 +369,104 @@ public final class DoiTraDialog {
         }
     }
 
+    /** Kiểm tra đồng thời toàn bộ trường bắt buộc ở Bước 2. */
+    private static List<String> kiemTraFormLapPhieu(FormLapPhieu f) {
+        List<String> dsLoi = new ArrayList<>();
+
+        // Xóa thông báo lỗi của lần kiểm tra trước.
+        JLabel[] cacNhanLoi = {
+            f.lblLoiSanPham, f.lblLoiSoLuong, f.lblLoiHuongXuLy,
+            f.lblLoiTinhTrang, f.lblLoiLienHe, f.lblLoiSdt,
+            f.lblLoiLyDo, f.lblLoiHienTrang, f.lblLoiPhuKien
+        };
+        for (JLabel lbl : cacNhanLoi) {
+            lbl.setText(" ");
+        }
+
+        // 1. Sản phẩm trong hóa đơn.
+        int idx = f.cmbSanPham.getSelectedIndex();
+        boolean coSanPhamHopLe = idx >= 0 && idx < f.hd.getDanhSachDong().size();
+        if (!coSanPhamHopLe) {
+            themLoi(f.lblLoiSanPham, "Sản phẩm",
+                    "Vui lòng chọn sản phẩm cần đổi/trả.", dsLoi);
+        }
+
+        // 2. Số lượng đổi/trả.
+        if (coSanPhamHopLe) {
+            int conLai = f.hd.getDanhSachDong().get(idx).getSoLuongConLai();
+            int soLuong = ((Number) f.spnSoLuong.getValue()).intValue();
+            if (conLai <= 0) {
+                themLoi(f.lblLoiSoLuong, "Số lượng",
+                        "Sản phẩm đã hết số lượng có thể đổi/trả.", dsLoi);
+            } else if (soLuong <= 0 || soLuong > conLai) {
+                themLoi(f.lblLoiSoLuong, "Số lượng",
+                        "Số lượng phải từ 1 đến " + conLai + ".", dsLoi);
+            }
+        }
+
+        // 3. Hướng xử lý.
+        HinhThucXuLy huong = (HinhThucXuLy) f.cmbHuongXuLy.getSelectedItem();
+        if (huong != HinhThucXuLy.HOAN_TIEN && huong != HinhThucXuLy.DOI_SAN_PHAM) {
+            themLoi(f.lblLoiHuongXuLy, "Hướng xử lý",
+                    "Vui lòng chọn Hoàn tiền hoặc Đổi sản phẩm tương đương.", dsLoi);
+        }
+
+        // 4. Tình trạng sản phẩm.
+        if (f.cmbTinhTrang.getSelectedItem() == null) {
+            themLoi(f.lblLoiTinhTrang, "Tình trạng sản phẩm",
+                    "Vui lòng chọn tình trạng sản phẩm khi nhận lại.", dsLoi);
+        }
+
+        // 5. Người liên hệ: BUS hiện quy định 2–100 ký tự.
+        kiemTraDoDaiTruong(f.txtLienHe.getText(), 2, 100,
+                f.lblLoiLienHe, "Người liên hệ", dsLoi);
+
+        // 6. Số điện thoại: đúng 10 chữ số, bắt đầu bằng 0.
+        String sdt = f.txtSdt.getText() == null ? "" : f.txtSdt.getText().trim();
+        if (!sdt.matches("0[0-9]{9}")) {
+            themLoi(f.lblLoiSdt, "Số điện thoại",
+                    "Phải gồm đúng 10 chữ số và bắt đầu bằng số 0.", dsLoi);
+        }
+
+        // 7. Lý do đổi/trả: BUS hiện quy định 10–500 ký tự.
+        kiemTraDoDaiTruong(f.txtLyDo.getText(), 10, 500,
+                f.lblLoiLyDo, "Lý do đổi/trả", dsLoi);
+
+        // 8. Hiện trạng sản phẩm: BUS hiện quy định 2–500 ký tự.
+        kiemTraDoDaiTruong(f.txtHienTrang.getText(), 2, 500,
+                f.lblLoiHienTrang, "Hiện trạng sản phẩm", dsLoi);
+
+        // 9. Phụ kiện đi kèm: BUS hiện quy định 2–255 ký tự.
+        kiemTraDoDaiTruong(f.txtPhuKien.getText(), 2, 255,
+                f.lblLoiPhuKien, "Phụ kiện đi kèm", dsLoi);
+
+        return dsLoi;
+    }
+
+    private static void kiemTraDoDaiTruong(String giaTri, int min, int max,
+                                           JLabel lblLoi, String tenTruong,
+                                           List<String> dsLoi) {
+        int doDai = giaTri == null ? 0 : giaTri.trim().length();
+        if (doDai < min || doDai > max) {
+            themLoi(lblLoi, tenTruong,
+                    "Vui lòng nhập từ " + min + " đến " + max + " ký tự.", dsLoi);
+        }
+    }
+
+    private static void themLoi(JLabel lblLoi, String tenTruong,
+                                String noiDung, List<String> dsLoi) {
+        lblLoi.setText("⚠ " + noiDung);
+        dsLoi.add("• " + tenTruong + ": " + noiDung);
+    }
+
+    private static JLabel taoNhanLoi() {
+        JLabel lbl = new JLabel(" ");
+        lbl.setFont(UiTheme.font(11, Font.PLAIN));
+        lbl.setForeground(UiTheme.DANGER_RED);
+        lbl.setAlignmentX(Component.LEFT_ALIGNMENT);
+        return lbl;
+    }
+
     private static final class FormLapPhieu {
         final DoiTraBUS doiTraBUS;
         final DoiTraDTO.HoaDonGoc hd;
@@ -363,6 +474,18 @@ public final class DoiTraDialog {
         final JButton btnGui;
         final JComboBox<String> cmbSanPham = new JComboBox<>();
         final JLabel lblThongTinDong = UiTheme.taoNhanTrai(" ", 12, Font.BOLD, UiTheme.ACCENT_BLUE);
+
+        // Nhãn báo lỗi đặt ngay dưới từng trường bắt buộc.
+        final JLabel lblLoiSanPham = taoNhanLoi();
+        final JLabel lblLoiSoLuong = taoNhanLoi();
+        final JLabel lblLoiHuongXuLy = taoNhanLoi();
+        final JLabel lblLoiTinhTrang = taoNhanLoi();
+        final JLabel lblLoiLienHe = taoNhanLoi();
+        final JLabel lblLoiSdt = taoNhanLoi();
+        final JLabel lblLoiLyDo = taoNhanLoi();
+        final JLabel lblLoiHienTrang = taoNhanLoi();
+        final JLabel lblLoiPhuKien = taoNhanLoi();
+
         final JSpinner spnSoLuong = new JSpinner(new SpinnerNumberModel(1, 1, 99, 1));
         final JComboBox<HinhThucXuLy> cmbHuongXuLy = new JComboBox<>(
                 new HinhThucXuLy[]{HinhThucXuLy.HOAN_TIEN, HinhThucXuLy.DOI_SAN_PHAM});
@@ -641,13 +764,19 @@ public final class DoiTraDialog {
         return txt;
     }
 
-    private static void themTruong(JPanel pnl, String nhan, JComponent comp) {
+    private static void themTruong(JPanel pnl, String nhan, JComponent comp, JLabel lblLoi) {
         pnl.add(UiTheme.taoNhanTrai(nhan, 12, Font.BOLD, UiTheme.TEXT_MUTED));
         pnl.add(Box.createVerticalStrut(3));
+
         comp.setAlignmentX(Component.LEFT_ALIGNMENT);
         Dimension pref = comp.getPreferredSize();
         comp.setMaximumSize(new Dimension(Integer.MAX_VALUE, Math.max(36, pref.height)));
         pnl.add(comp);
+
+        // Hiện lỗi ngay dưới trường tương ứng.
+        lblLoi.setAlignmentX(Component.LEFT_ALIGNMENT);
+        lblLoi.setMaximumSize(new Dimension(Integer.MAX_VALUE, 20));
+        pnl.add(lblLoi);
         pnl.add(Box.createVerticalStrut(7));
     }
 }
