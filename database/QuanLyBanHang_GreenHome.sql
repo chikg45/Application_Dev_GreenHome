@@ -211,9 +211,10 @@ BEGIN
         CONSTRAINT [PK_SanPham] PRIMARY KEY CLUSTERED ([maSP] ASC)
     );
 END
-GO
-IF COL_LENGTH(N'dbo.SanPham', N'hinhAnh') IS NOT NULL
-    ALTER TABLE [dbo].[SanPham] DROP COLUMN [hinhAnh];
+GO
+
+IF COL_LENGTH(N'dbo.SanPham', N'hinhAnh') IS NOT NULL
+    ALTER TABLE [dbo].[SanPham] DROP COLUMN [hinhAnh];
 GO
 
 -- 3.9 LichSuSanPham
@@ -289,11 +290,14 @@ BEGIN
         [maSP]        [varchar](20) NOT NULL,
         [soLuong]     [int] NOT NULL,
         [donGia]      [decimal](18, 2) NOT NULL,
-        [serialIMEI]  [varchar](100) NULL,
+        [serialIMEI]  [varchar](500) NULL,
         CONSTRAINT [PK_ChiTietDonHang] PRIMARY KEY CLUSTERED ([idChiTietDH] ASC),
         CONSTRAINT [UQ_CTDH_maDH_maSP] UNIQUE NONCLUSTERED ([maDH] ASC, [maSP] ASC)
     );
 END
+GO
+IF COL_LENGTH(N'dbo.ChiTietDonHang', N'serialIMEI') IS NOT NULL AND COL_LENGTH(N'dbo.ChiTietDonHang', N'serialIMEI') < 500
+    ALTER TABLE [dbo].[ChiTietDonHang] ALTER COLUMN [serialIMEI] [varchar](500) NULL;
 GO
 
 -- 3.14 HoaDon (gom san 4 cot thanh toan thuc te & diemSuDung)
@@ -336,13 +340,16 @@ BEGIN
         [maKM]        [varchar](20) NULL,
         [soLuong]     [int] NOT NULL,
         [donGia]      [decimal](18, 2) NOT NULL,
-        [serialIMEI]  [varchar](100) NULL,
+        [serialIMEI]  [varchar](500) NULL,
         [soTienGiam]  [decimal](18, 2) NOT NULL CONSTRAINT [DF_CTHD_soTienGiam] DEFAULT ((0)),
         CONSTRAINT [PK_ChiTietHoaDon] PRIMARY KEY CLUSTERED ([idChiTietHD] ASC),
         CONSTRAINT [UQ_CTHD_Id_maHD_maSP] UNIQUE NONCLUSTERED ([idChiTietHD] ASC, [maHD] ASC, [maSP] ASC),
         CONSTRAINT [UQ_CTHD_maHD_maSP] UNIQUE NONCLUSTERED ([maHD] ASC, [maSP] ASC)
     );
 END
+GO
+IF COL_LENGTH(N'dbo.ChiTietHoaDon', N'serialIMEI') IS NOT NULL AND COL_LENGTH(N'dbo.ChiTietHoaDon', N'serialIMEI') < 500
+    ALTER TABLE [dbo].[ChiTietHoaDon] ALTER COLUMN [serialIMEI] [varchar](500) NULL;
 GO
 
 -- 3.16 PhieuDoiTra
@@ -376,7 +383,7 @@ BEGIN
         [maSP]               [varchar](20) NOT NULL,
         [soLuong]            [int] NOT NULL,
         [donGia]             [decimal](18, 2) NOT NULL,
-        [serialIMEI]         [varchar](100) NULL,
+        [serialIMEI]         [varchar](500) NULL,
         [lyDo]               [nvarchar](500) NULL,
         [tinhTrangKhiDoiTra] [varchar](30) NOT NULL,
         [hinhThucXuLy]       [varchar](30) NOT NULL,
@@ -384,6 +391,9 @@ BEGIN
         CONSTRAINT [UQ_CTPDT_Phieu_CTHD] UNIQUE NONCLUSTERED ([maPhieuDoiTra] ASC, [idChiTietHD] ASC)
     );
 END
+GO
+IF COL_LENGTH(N'dbo.ChiTietPhieuDoiTra', N'serialIMEI') IS NOT NULL AND COL_LENGTH(N'dbo.ChiTietPhieuDoiTra', N'serialIMEI') < 500
+    ALTER TABLE [dbo].[ChiTietPhieuDoiTra] ALTER COLUMN [serialIMEI] [varchar](500) NULL;
 GO
 
 -- ============================================================================
@@ -594,12 +604,22 @@ IF OBJECT_ID(N'dbo.CK_GH_DT_MaChuan', N'C') IS NULL
 IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE parent_object_id = OBJECT_ID(N'dbo.PhieuDoiTra') AND definition LIKE '%trangThaiDuyet%')
     ALTER TABLE [dbo].[PhieuDoiTra] WITH CHECK ADD CONSTRAINT [CK_PDT_TrangThai] CHECK ([trangThaiDuyet] IN ('TU_CHOI', 'DA_DUYET', 'CHO_DUYET'));
 
-IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE parent_object_id = OBJECT_ID(N'dbo.ChiTietPhieuDoiTra') AND definition LIKE '%hinhThucXuLy%')
-    ALTER TABLE [dbo].[ChiTietPhieuDoiTra] WITH CHECK ADD CONSTRAINT [CK_CTPDT_HopLe] CHECK (
-        [donGia] >= 0 AND [soLuong] > 0
-        AND [hinhThucXuLy] IN ('BAO_HANH', 'DOI_SAN_PHAM', 'HOAN_TIEN')
-        AND [tinhTrangKhiDoiTra] IN ('HU_HONG', 'LOI_KY_THUAT', 'CON_NGUYEN_VEN')
-    );
+-- Dam bao du lieu cu va CHECK cua hinhThucXuLy chi giu DOI_SAN_PHAM / HOAN_TIEN
+IF EXISTS (SELECT 1 FROM dbo.ChiTietPhieuDoiTra WHERE hinhThucXuLy NOT IN ('DOI_SAN_PHAM', 'HOAN_TIEN'))
+    UPDATE dbo.ChiTietPhieuDoiTra SET hinhThucXuLy = 'DOI_SAN_PHAM' WHERE hinhThucXuLy NOT IN ('DOI_SAN_PHAM', 'HOAN_TIEN');
+IF EXISTS (SELECT 1 FROM sys.check_constraints WHERE parent_object_id = OBJECT_ID(N'dbo.ChiTietPhieuDoiTra') AND definition LIKE '%hinhThucXuLy%' AND name <> N'CK_CTPDT_HopLe')
+BEGIN
+    DECLARE @ckOld sysname;
+    SELECT TOP 1 @ckOld = name FROM sys.check_constraints WHERE parent_object_id = OBJECT_ID(N'dbo.ChiTietPhieuDoiTra') AND definition LIKE '%hinhThucXuLy%' AND name <> N'CK_CTPDT_HopLe';
+    IF @ckOld IS NOT NULL EXEC(N'ALTER TABLE [dbo].[ChiTietPhieuDoiTra] DROP CONSTRAINT [' + @ckOld + N'];');
+END
+IF EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = N'CK_CTPDT_HopLe' AND parent_object_id = OBJECT_ID(N'dbo.ChiTietPhieuDoiTra'))
+    ALTER TABLE [dbo].[ChiTietPhieuDoiTra] DROP CONSTRAINT [CK_CTPDT_HopLe];
+ALTER TABLE [dbo].[ChiTietPhieuDoiTra] WITH CHECK ADD CONSTRAINT [CK_CTPDT_HopLe] CHECK (
+    [donGia] >= 0 AND [soLuong] > 0
+    AND [hinhThucXuLy] IN ('DOI_SAN_PHAM', 'HOAN_TIEN')
+    AND [tinhTrangKhiDoiTra] IN ('HU_HONG', 'LOI_KY_THUAT', 'CON_NGUYEN_VEN')
+);
 GO
 
 -- ============================================================================
@@ -763,7 +783,7 @@ IF NOT EXISTS (SELECT 1 FROM dbo.KhachHang WHERE maKH = 'KH00000025') INSERT INT
 GO
 
 -- 7. SanPham (50 san pham: 7 danh muc, 14 thuong hieu, du 3 tinh trang & canh bao sap het)
-IF NOT EXISTS (SELECT 1 FROM dbo.SanPham WHERE maSP = 'SP0001') INSERT INTO dbo.SanPham (maSP, tenSP, maDM, maTH, thongSoKyThuat, giaNiemYet, model, donViTinh, moTaSP, tinhTrang, soLuongTon, soLuongLoi, soLuongTonToiThieu) VALUES ('SP0001', N'iPhone 15 128GB', 'DM001', 'TH001', N'6.1 inch OLED, A16 Bionic, 128GB, USB-C', 18990000.00, N'A3090', N'Cái', N'Chính hãng VN/A bảo hành 12 tháng', 'DANG_KINH_DOANH', 14, 0, 3);
+IF NOT EXISTS (SELECT 1 FROM dbo.SanPham WHERE maSP = 'SP0001') INSERT INTO dbo.SanPham (maSP, tenSP, maDM, maTH, thongSoKyThuat, giaNiemYet, model, donViTinh, moTaSP, tinhTrang, soLuongTon, soLuongLoi, soLuongTonToiThieu) VALUES ('SP0001', N'iPhone 15 128GB', 'DM001', 'TH001', N'6.1 inch OLED, A16 Bionic, 128GB, USB-C', 18990000.00, N'A3090', N'Cái', N'Chính hãng VN/A nguyên seal hộp chuẩn Apple', 'DANG_KINH_DOANH', 14, 0, 3);
 IF NOT EXISTS (SELECT 1 FROM dbo.SanPham WHERE maSP = 'SP0008') INSERT INTO dbo.SanPham (maSP, tenSP, maDM, maTH, thongSoKyThuat, giaNiemYet, model, donViTinh, moTaSP, tinhTrang, soLuongTon, soLuongLoi, soLuongTonToiThieu) VALUES ('SP0008', N'iPhone 16 Pro Max 256GB', 'DM001', 'TH001', N'6.9 inch Super Retina XDR, A18 Pro, 256GB', 33990000.00, N'A3296', N'Cái', N'Khung Titan tự nhiên, camera 48MP Fusion', 'DANG_KINH_DOANH', 9, 0, 3);
 IF NOT EXISTS (SELECT 1 FROM dbo.SanPham WHERE maSP = 'SP0009') INSERT INTO dbo.SanPham (maSP, tenSP, maDM, maTH, thongSoKyThuat, giaNiemYet, model, donViTinh, moTaSP, tinhTrang, soLuongTon, soLuongLoi, soLuongTonToiThieu) VALUES ('SP0009', N'iPhone 14 128GB', 'DM001', 'TH001', N'6.1 inch OLED, A15 Bionic, 128GB, iOS', 13490000.00, N'A2882', N'Cái', N'Thiết kế bền bỉ, kháng nước IP68', 'DANG_KINH_DOANH', 2, 0, 3);
 IF NOT EXISTS (SELECT 1 FROM dbo.SanPham WHERE maSP = 'SP0010') INSERT INTO dbo.SanPham (maSP, tenSP, maDM, maTH, thongSoKyThuat, giaNiemYet, model, donViTinh, moTaSP, tinhTrang, soLuongTon, soLuongLoi, soLuongTonToiThieu) VALUES ('SP0010', N'Samsung Galaxy S24 Ultra 256GB', 'DM001', 'TH002', N'6.8 inch Dynamic AMOLED 2X, Snapdragon 8 Gen 3', 26990000.00, N'SM-S928B', N'Cái', N'Tích hợp Galaxy AI và bút S Pen chính hãng', 'DANG_KINH_DOANH', 12, 1, 3);
@@ -1016,7 +1036,7 @@ BEGIN
 END
 IF NOT EXISTS (SELECT 1 FROM dbo.HoaDon WHERE maHD = 'HD00000105')
 BEGIN
-    IF NOT EXISTS (SELECT 1 FROM dbo.DonHang WHERE maDH = 'DH00000105') INSERT INTO dbo.DonHang (maDH, ngayDat, trangThaiDH, ghiChu, maKH, maNV) VALUES ('DH00000105', DATEADD(MINUTE, 5, DATEADD(HOUR, 11, CAST(DATEADD(DAY, -22, CAST(GETDATE() AS DATE)) AS DATETIME2))), 'HOAN_THANH', N'Đã xuất phiếu bảo hành điện tử', 'KH00000007', 'NV0002');
+    IF NOT EXISTS (SELECT 1 FROM dbo.DonHang WHERE maDH = 'DH00000105') INSERT INTO dbo.DonHang (maDH, ngayDat, trangThaiDH, ghiChu, maKH, maNV) VALUES ('DH00000105', DATEADD(MINUTE, 5, DATEADD(HOUR, 11, CAST(DATEADD(DAY, -22, CAST(GETDATE() AS DATE)) AS DATETIME2))), 'HOAN_THANH', N'Đã bàn giao tủ lạnh và kiểm tra vận hành', 'KH00000007', 'NV0002');
     INSERT INTO dbo.HoaDon (maHD, ngayLap, phuongThucThanhToan, maKH, maNV, maDH, tienKhachDua, tienThoi, soTienChuyenKhoan, diemSuDung) VALUES ('HD00000105', DATEADD(MINUTE, 5, DATEADD(HOUR, 11, CAST(DATEADD(DAY, -22, CAST(GETDATE() AS DATE)) AS DATETIME2))), 'TIEN_MAT', 'KH00000007', 'NV0002', 'DH00000105', 12500000.00, 60300.00, NULL, 80);
     IF NOT EXISTS (SELECT 1 FROM dbo.ChiTietDonHang WHERE maDH = 'DH00000105' AND maSP = 'SP0030') INSERT INTO dbo.ChiTietDonHang (maDH, maSP, soLuong, donGia, serialIMEI) VALUES ('DH00000105', 'SP0030', 1, 12290000.00, 'SN-SS382L-105');
     INSERT INTO dbo.ChiTietHoaDon (maHD, maSP, maKM, soLuong, donGia, serialIMEI, soTienGiam) VALUES ('HD00000105', 'SP0030', 'KM00000011', 1, 12290000.00, 'SN-SS382L-105', 933334.97);
@@ -1131,7 +1151,7 @@ BEGIN
 END
 IF NOT EXISTS (SELECT 1 FROM dbo.HoaDon WHERE maHD = 'HD00000118')
 BEGIN
-    IF NOT EXISTS (SELECT 1 FROM dbo.DonHang WHERE maDH = 'DH00000118') INSERT INTO dbo.DonHang (maDH, ngayDat, trangThaiDH, ghiChu, maKH, maNV) VALUES ('DH00000118', DATEADD(MINUTE, 15, DATEADD(HOUR, 19, CAST(DATEADD(DAY, -8, CAST(GETDATE() AS DATE)) AS DATETIME2))), 'HOAN_THANH', N'Đã kích hoạt bảo hành Apple', 'KH00000015', 'NV0006');
+    IF NOT EXISTS (SELECT 1 FROM dbo.DonHang WHERE maDH = 'DH00000118') INSERT INTO dbo.DonHang (maDH, ngayDat, trangThaiDH, ghiChu, maKH, maNV) VALUES ('DH00000118', DATEADD(MINUTE, 15, DATEADD(HOUR, 19, CAST(DATEADD(DAY, -8, CAST(GETDATE() AS DATE)) AS DATETIME2))), 'HOAN_THANH', N'Khách kiểm tra máy nguyên seal tại quầy', 'KH00000015', 'NV0006');
     INSERT INTO dbo.HoaDon (maHD, ngayLap, phuongThucThanhToan, maKH, maNV, maDH, tienKhachDua, tienThoi, soTienChuyenKhoan, diemSuDung) VALUES ('HD00000118', DATEADD(MINUTE, 15, DATEADD(HOUR, 19, CAST(DATEADD(DAY, -8, CAST(GETDATE() AS DATE)) AS DATETIME2))), 'TIEN_MAT', 'KH00000015', 'NV0006', 'DH00000118', 32500000.00, 209500.00, NULL, 0);
     IF NOT EXISTS (SELECT 1 FROM dbo.ChiTietDonHang WHERE maDH = 'DH00000118' AND maSP = 'SP0008') INSERT INTO dbo.ChiTietDonHang (maDH, maSP, soLuong, donGia, serialIMEI) VALUES ('DH00000118', 'SP0008', 1, 33990000.00, '358812220118001');
     INSERT INTO dbo.ChiTietHoaDon (maHD, maSP, maKM, soLuong, donGia, serialIMEI, soTienGiam) VALUES ('HD00000118', 'SP0008', 'KM00000001', 1, 33990000.00, '358812220118001', 1699500.00);
@@ -1329,7 +1349,7 @@ GO
 -- 14 & 15. PhieuDoiTra (6 phieu: 3 DA_DUYET, 2 CHO_DUYET, 1 TU_CHOI) & ChiTietPhieuDoiTra
 IF NOT EXISTS (SELECT 1 FROM dbo.PhieuDoiTra WHERE maPhieuDoiTra = 'DT00000001')
 BEGIN
-    INSERT INTO dbo.PhieuDoiTra (maPhieuDoiTra, ngayLap, trangThaiDuyet, maHD, maNV, tenLienHe, sdtLienHe, hienTrang, phuKien, maNVDuyet) VALUES ('DT00000001', DATEADD(MINUTE, 20, DATEADD(HOUR, 11, CAST(DATEADD(DAY, -2, CAST(GETDATE() AS DATE)) AS DATETIME2))), 'DA_DUYET', 'HD00000126', 'NV0002', N'Nguyễn Văn Bình', '0901234567', N'Tai nghe còn nguyên hộp, chưa trầy xước, đầy đủ tem bảo hành', N'Hộp, cáp USB-C, túi đựng, sách HDSD', 'NV0001');
+    INSERT INTO dbo.PhieuDoiTra (maPhieuDoiTra, ngayLap, trangThaiDuyet, maHD, maNV, tenLienHe, sdtLienHe, hienTrang, phuKien, maNVDuyet) VALUES ('DT00000001', DATEADD(MINUTE, 20, DATEADD(HOUR, 11, CAST(DATEADD(DAY, -2, CAST(GETDATE() AS DATE)) AS DATETIME2))), 'DA_DUYET', 'HD00000126', 'NV0002', N'Nguyễn Văn Bình', '0901234567', N'Tai nghe còn nguyên hộp, chưa trầy xước, đầy đủ tem niêm phong', N'Hộp, cáp USB-C, túi đựng, sách HDSD', 'NV0001');
     INSERT INTO dbo.ChiTietPhieuDoiTra (maPhieuDoiTra, maHD, idChiTietHD, maSP, soLuong, donGia, serialIMEI, lyDo, tinhTrangKhiDoiTra, hinhThucXuLy) SELECT 'DT00000001', ct.maHD, ct.idChiTietHD, ct.maSP, 1, 6366500.00, ct.serialIMEI, N'Khách đổi nhu cầu sang mẫu tai nghe nhỏ gọn hơn', 'CON_NGUYEN_VEN', 'HOAN_TIEN' FROM dbo.ChiTietHoaDon ct WHERE ct.maHD = 'HD00000126' AND ct.maSP = 'SP0044';
 END
 IF NOT EXISTS (SELECT 1 FROM dbo.PhieuDoiTra WHERE maPhieuDoiTra = 'DT00000002')
@@ -1358,9 +1378,8 @@ END
 IF NOT EXISTS (SELECT 1 FROM dbo.PhieuDoiTra WHERE maPhieuDoiTra = 'DT00000006')
 BEGIN
     INSERT INTO dbo.PhieuDoiTra (maPhieuDoiTra, ngayLap, trangThaiDuyet, maHD, maNV, tenLienHe, sdtLienHe, hienTrang, phuKien, maNVDuyet) VALUES ('DT00000006', DATEADD(MINUTE, 30, DATEADD(HOUR, 17, CAST(DATEADD(DAY, -1, CAST(GETDATE() AS DATE)) AS DATETIME2))), 'TU_CHOI', 'HD00000131', 'NV0005', N'Trần Thị Mai', '0932345678', N'Góc dưới củ sạc có vết nứt do va đập mạnh, không còn nguyên trạng', N'Chỉ có củ sạc, thiếu hộp gốc', 'NV0001');
-    INSERT INTO dbo.ChiTietPhieuDoiTra (maPhieuDoiTra, maHD, idChiTietHD, maSP, soLuong, donGia, serialIMEI, lyDo, tinhTrangKhiDoiTra, hinhThucXuLy) SELECT 'DT00000006', ct.maHD, ct.idChiTietHD, ct.maSP, 1, 838763.65, ct.serialIMEI, N'Từ chối đổi trả theo chính sách do hư hỏng vật lý từ người dùng', 'HU_HONG', 'BAO_HANH' FROM dbo.ChiTietHoaDon ct WHERE ct.maHD = 'HD00000131' AND ct.maSP = 'SP0046';
+    INSERT INTO dbo.ChiTietPhieuDoiTra (maPhieuDoiTra, maHD, idChiTietHD, maSP, soLuong, donGia, serialIMEI, lyDo, tinhTrangKhiDoiTra, hinhThucXuLy) SELECT 'DT00000006', ct.maHD, ct.idChiTietHD, ct.maSP, 1, 838763.65, ct.serialIMEI, N'Từ chối đổi trả theo chính sách do hư hỏng vật lý từ người dùng', 'HU_HONG', 'DOI_SAN_PHAM' FROM dbo.ChiTietHoaDon ct WHERE ct.maHD = 'HD00000131' AND ct.maSP = 'SP0046';
 END
-GO
 GO
 
 -- 16. Dong bo 3 SEQUENCE len (MAX + 1) de thao tac them moi tu app khong bao gio trung ma

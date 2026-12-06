@@ -10,11 +10,14 @@ import java.awt.Font;
 import java.awt.GridLayout;
 import java.awt.Window;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -37,6 +40,14 @@ public class KhachHangPanel extends JPanel implements HoTroPhimTat {
     private final List<KhachHangThongKeDTO> dsDangHienThi = new ArrayList<>();
 
     private final JTextField txtTimKiem = new JTextField();
+    private final UiTheme.BoLocNgay boLocNgay = new UiTheme.BoLocNgay();
+    private final JComboBox<String> cmbSapXep = new JComboBox<>(new String[]{
+        "Mặc định (Tên A → Z)",
+        "Thời gian mua: Mới nhất",
+        "Thời gian mua: Cũ nhất",
+        "Chi tiêu: Cao → thấp",
+        "Chi tiêu: Thấp → cao"
+    });
     private final JLabel lblTongKhach = UiTheme.taoNhan("0", 22, Font.BOLD, UiTheme.TEXT_PRIMARY);
     private final JLabel lblKhachCoDiem = UiTheme.taoNhan("0", 22, Font.BOLD, UiTheme.BRAND_EMERALD);
     private final JLabel lblTongChiTieu = UiTheme.taoNhan("0 đ", 22, Font.BOLD, UiTheme.ACCENT_BLUE);
@@ -137,6 +148,9 @@ public class KhachHangPanel extends JPanel implements HoTroPhimTat {
         pnlBang.setLayout(new BorderLayout(0, 12));
         pnlBang.setBorder(new EmptyBorder(16, 16, 16, 16));
 
+        JPanel pnlThanhLoc = new JPanel(new BorderLayout(0, 8));
+        pnlThanhLoc.setOpaque(false);
+
         JPanel pnlTim = new JPanel(new BorderLayout(10, 0));
         pnlTim.setOpaque(false);
         UiTheme.dinhDangInput(txtTimKiem);
@@ -148,9 +162,15 @@ public class KhachHangPanel extends JPanel implements HoTroPhimTat {
             }
         });
         UiTheme.khiThayDoiText(txtTimKiem, this::locBang);
+        cmbSapXep.addActionListener(e -> locBang());
+        boLocNgay.khiThayDoi(this::locBang);
         pnlTim.add(UiTheme.taoNhan("Tìm kiếm:", 13, Font.BOLD, UiTheme.TEXT_MUTED), BorderLayout.WEST);
         pnlTim.add(txtTimKiem, BorderLayout.CENTER);
-        pnlBang.add(pnlTim, BorderLayout.NORTH);
+        pnlTim.add(UiTheme.taoCumSapXep(cmbSapXep, 215), BorderLayout.EAST);
+
+        pnlThanhLoc.add(pnlTim, BorderLayout.NORTH);
+        pnlThanhLoc.add(boLocNgay, BorderLayout.SOUTH);
+        pnlBang.add(pnlThanhLoc, BorderLayout.NORTH);
 
         UiTheme.dinhDangBang(tblKhachHang);
         pnlBang.add(UiTheme.bocScrollPane(tblKhachHang), BorderLayout.CENTER);
@@ -161,12 +181,17 @@ public class KhachHangPanel extends JPanel implements HoTroPhimTat {
     public void lamMoiTuCSDL() {
         try {
             dsTatCa.clear();
+            List<LocalDate> dsNgay = new ArrayList<>();
             for (KhachHangThongKeDTO dto : khachHangBUS.layDanhSach()) {
                 if (dto.getKhachHang().laKhachVangLai()) {
                     continue;
                 }
                 dsTatCa.add(dto);
+                if (dto.getMocMuaGanNhat() != null) {
+                    dsNgay.add(dto.getMocMuaGanNhat().toLocalDate());
+                }
             }
+            boLocNgay.capNhatDanhSachNam(dsNgay);
             capNhatKpi();
             locBang();
         } catch (Exception ex) {
@@ -201,31 +226,71 @@ public class KhachHangPanel extends JPanel implements HoTroPhimTat {
                             || kh.getMaKH().toLowerCase().contains(tuKhoa)
                             || kh.getTenKH().toLowerCase().contains(tuKhoa)
                             || kh.getSdtKH().toLowerCase().contains(tuKhoa));
-            if (khop) {
+            LocalDate ngayMua = dto.getMocMuaGanNhat() == null ? null : dto.getMocMuaGanNhat().toLocalDate();
+            if (khop && boLocNgay.khop(ngayMua)) {
                 dsDangHienThi.add(dto);
-                mdlKhachHang.addRow(new Object[]{
-                    kh.getMaKH(),
-                    kh.getTenKH(),
-                    kh.getSdtKH(),
-                    kh.getDiaChi() == null ? "" : kh.getDiaChi(),
-                    kh.getDiemTichLuy(),
-                    dto.getSoHoaDon(),
-                    UiTheme.dinhDangTien(dto.getTongChiTieu()),
-                    dto.getNgayMuaGanNhat()
-                });
             }
         }
+        sapXepKhachHang(dsDangHienThi, String.valueOf(cmbSapXep.getSelectedItem()));
+        for (KhachHangThongKeDTO dto : dsDangHienThi) {
+            KhachHang kh = dto.getKhachHang();
+            mdlKhachHang.addRow(new Object[]{
+                kh.getMaKH(),
+                kh.getTenKH(),
+                kh.getSdtKH(),
+                kh.getDiaChi() == null ? "" : kh.getDiaChi(),
+                kh.getDiemTichLuy(),
+                dto.getSoHoaDon(),
+                UiTheme.dinhDangTien(dto.getTongChiTieu()),
+                dto.getNgayMuaGanNhat()
+            });
+        }
+    }
+
+    private static void sapXepKhachHang(List<KhachHangThongKeDTO> ds, String kieu) {
+        Comparator<KhachHangThongKeDTO> cmpTen = (a, b) -> {
+            int kq = UiTheme.soSanhChuoiVN(a.getKhachHang().getTenKH(), b.getKhachHang().getTenKH());
+            return kq != 0 ? kq : a.getKhachHang().getMaKH().compareToIgnoreCase(b.getKhachHang().getMaKH());
+        };
+        Comparator<KhachHangThongKeDTO> cmp = switch (kieu) {
+            case "Thời gian mua: Mới nhất" -> Comparator.comparing(
+                    KhachHangThongKeDTO::getMocMuaGanNhat, Comparator.nullsLast(Comparator.reverseOrder()))
+                    .thenComparing(cmpTen);
+            case "Thời gian mua: Cũ nhất" -> Comparator.comparing(
+                    KhachHangThongKeDTO::getMocMuaGanNhat, Comparator.nullsLast(Comparator.naturalOrder()))
+                    .thenComparing(cmpTen);
+            case "Chi tiêu: Cao → thấp" -> Comparator.comparingLong(KhachHangThongKeDTO::getTongChiTieu)
+                    .reversed().thenComparing(cmpTen);
+            case "Chi tiêu: Thấp → cao" -> Comparator.comparingLong(KhachHangThongKeDTO::getTongChiTieu)
+                    .thenComparing(cmpTen);
+            default -> cmpTen;
+        };
+        ds.sort(cmp);
     }
 
     private KhachHangThongKeDTO layDongDangChon() {
         int row = tblKhachHang.getSelectedRow();
-        if (row < 0 || row >= dsDangHienThi.size()) {
+        if (row < 0) {
             return null;
         }
-        return dsDangHienThi.get(row);
+        int modelRow = tblKhachHang.convertRowIndexToModel(row);
+        if (modelRow < 0 || modelRow >= dsDangHienThi.size()) {
+            return null;
+        }
+        return dsDangHienThi.get(modelRow);
     }
 
     private void moHopThoaiKhach(KhachHang khachCu) {
+        moHopThoaiKhach(khachCu, "");
+    }
+
+    /** Điểm vào dùng chung 1 form và KhachHangBUS của trang Khách hàng, trả về hồ sơ vừa lưu. */
+    public KhachHang themKhachChoDonHang(String sdtGoiY) {
+        return moHopThoaiKhach(null, sdtGoiY == null ? "" : sdtGoiY);
+    }
+
+    private KhachHang moHopThoaiKhach(KhachHang khachCu, String sdtGoiY) {
+        final KhachHang[] ketQua = new KhachHang[1];
         boolean laThem = (khachCu == null);
         Window owner = SwingUtilities.getWindowAncestor(this);
         JDialog dlg = new JDialog(owner,
@@ -240,7 +305,7 @@ public class KhachHangPanel extends JPanel implements HoTroPhimTat {
         pnlForm.setBorder(new EmptyBorder(20, 24, 20, 24));
 
         JTextField txtHoTen = new JTextField(laThem ? "" : khachCu.getTenKH());
-        JTextField txtSdt = new JTextField(laThem ? "" : khachCu.getSdtKH());
+        JTextField txtSdt = new JTextField(laThem ? sdtGoiY : khachCu.getSdtKH());
         JTextField txtDiaChi = new JTextField(laThem || khachCu.getDiaChi() == null ? "" : khachCu.getDiaChi());
         UiTheme.dinhDangInput(txtHoTen);
         UiTheme.dinhDangInput(txtSdt);
@@ -293,7 +358,7 @@ public class KhachHangPanel extends JPanel implements HoTroPhimTat {
             }
             try {
                 if (laThem) {
-                    khachHangBUS.them(txtHoTen.getText(), txtSdt.getText(), txtDiaChi.getText());
+                    ketQua[0] = khachHangBUS.them(txtHoTen.getText(), txtSdt.getText(), txtDiaChi.getText());
                     UiTheme.hienThiThongBao(dlg, "Thêm khách hàng mới thành công!");
                 } else {
                     khachHangBUS.capNhat(khachCu.getMaKH(), txtHoTen.getText(), txtSdt.getText(), txtDiaChi.getText());
@@ -311,7 +376,9 @@ public class KhachHangPanel extends JPanel implements HoTroPhimTat {
 
         dlg.getRootPane().setDefaultButton(btnLuu);
         dlg.setContentPane(pnlForm);
+        dlg.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
         dlg.setVisible(true);
+        return ketQua[0];
     }
 
     private void moLichSuKhach() {
@@ -353,13 +420,15 @@ public class KhachHangPanel extends JPanel implements HoTroPhimTat {
         pnlNut.setOpaque(false);
         JButton btnXemHD = UiTheme.taoNutChinh("Xem chi tiết hóa đơn");
         JButton btnDong = UiTheme.taoNutPhu("Đóng");
+        final String[] maHD = new String[1];
         btnXemHD.addActionListener(e -> {
             int r = tblLichSu.getSelectedRow();
             if (r < 0) {
                 UiTheme.hienThiThongBao(dlg, "Chọn một hóa đơn để xem chi tiết.");
                 return;
             }
-            HoaDonPanel.moChiTiet(dlg, String.valueOf(mdlLichSu.getValueAt(r, 0)));
+            maHD[0] = String.valueOf(mdlLichSu.getValueAt(tblLichSu.convertRowIndexToModel(r), 0));
+            dlg.dispose();
         });
         btnDong.addActionListener(e -> dlg.dispose());
         pnlNut.add(btnXemHD);
@@ -367,6 +436,13 @@ public class KhachHangPanel extends JPanel implements HoTroPhimTat {
         pnl.add(pnlNut, BorderLayout.SOUTH);
 
         dlg.setContentPane(pnl);
+        dlg.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
         dlg.setVisible(true);
+        if (maHD[0] != null) {
+            MainFrame.thucHienTaiTrang(this, "Hóa đơn", page -> {
+                ((HoaDonPanel) page).moHoaDonTheoMa(maHD[0]);
+                return null;
+            });
+        }
     }
 }

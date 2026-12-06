@@ -221,8 +221,9 @@ public final class InBaoCaoJasper {
         int stt = 1;
         for (ChiTietHoaDon ct : hd.getDanhSachChiTietHoaDon()) {
             String ten = ct.getTenSP();
-            if (ct.getSerialIMEI() != null && !ct.getSerialIMEI().isBlank()) {
-                ten = ten + " [SN: " + ct.getSerialIMEI().trim() + "]";
+            String serialSach = dinhDangSerialPhanCachPhay(ct.getSerialIMEI());
+            if (!serialSach.isEmpty()) {
+                ten = ten + " [SN: " + serialSach + "]";
             }
             ketQua.add(new DongHoaDonIn(
                     stt++,
@@ -233,6 +234,21 @@ public final class InBaoCaoJasper {
                     BigDecimal.valueOf(ct.tinhThanhTienThucTra())));
         }
         return ketQua;
+    }
+
+    /** Chuẩn hóa chuỗi nhiều mã Serial/IMEI cùng loại phân cách gọn gàng bởi dấu phẩy (", "). */
+    public static String dinhDangSerialPhanCachPhay(String chuoiSerial) {
+        if (chuoiSerial == null || chuoiSerial.isBlank()) {
+            return "";
+        }
+        List<String> ds = new ArrayList<>();
+        for (String phan : chuoiSerial.split("[,;]+")) {
+            String s = phan.trim();
+            if (!s.isEmpty()) {
+                ds.add(s);
+            }
+        }
+        return String.join(", ", ds);
     }
 
     private static Map<String, Object> taoThamSoPhieuDoiTra(DoiTraDTO.Phieu phieu, String tenTrangThai) {

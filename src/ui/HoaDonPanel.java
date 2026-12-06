@@ -3,24 +3,24 @@ package ui;
 import bus.HoaDonBUS;
 import entity.HoaDon;
 import java.awt.BorderLayout;
-import java.awt.Component;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
-import net.sf.jasperreports.engine.JasperPrint;
-import report.InBaoCaoJasper;
 import ui.theme.UiTheme;
 import util.HoTroPhimTat;
 
@@ -37,6 +37,13 @@ public class HoaDonPanel extends JPanel implements HoTroPhimTat {
     private final List<HoaDon> dsDangHienThi = new ArrayList<>();
 
     private final JTextField txtTimKiem = new JTextField();
+    private final UiTheme.BoLocNgay boLocNgay = new UiTheme.BoLocNgay();
+    private final JComboBox<String> cmbSapXep = new JComboBox<>(new String[]{
+        "Thời gian: Mới nhất",
+        "Thời gian: Cũ nhất",
+        "Mệnh giá: Cao → thấp",
+        "Mệnh giá: Thấp → cao"
+    });
     private final JLabel lblTongHoaDon = UiTheme.taoNhan("0", 22, Font.BOLD, UiTheme.TEXT_PRIMARY);
     private final JLabel lblTongDoanhThu = UiTheme.taoNhan("0 đ", 22, Font.BOLD, UiTheme.BRAND_EMERALD);
 
@@ -100,14 +107,23 @@ public class HoaDonPanel extends JPanel implements HoTroPhimTat {
         pnlBang.setLayout(new BorderLayout(0, 12));
         pnlBang.setBorder(new EmptyBorder(16, 16, 16, 16));
 
+        JPanel pnlThanhLoc = new JPanel(new BorderLayout(0, 8));
+        pnlThanhLoc.setOpaque(false);
+
         JPanel pnlTim = new JPanel(new BorderLayout(10, 0));
         pnlTim.setOpaque(false);
         UiTheme.dinhDangInput(txtTimKiem);
         txtTimKiem.setToolTipText("Quét Serial/IMEI hoặc tìm theo mã HĐ, tên KH, SĐT, mã SP, nhân viên (Ctrl + F)");
         UiTheme.khiThayDoiText(txtTimKiem, this::locBang);
+        cmbSapXep.addActionListener(e -> locBang());
+        boLocNgay.khiThayDoi(this::locBang);
         pnlTim.add(UiTheme.taoNhan("Tìm kiếm:", 13, Font.BOLD, UiTheme.TEXT_MUTED), BorderLayout.WEST);
         pnlTim.add(txtTimKiem, BorderLayout.CENTER);
-        pnlBang.add(pnlTim, BorderLayout.NORTH);
+        pnlTim.add(UiTheme.taoCumSapXep(cmbSapXep, 200), BorderLayout.EAST);
+
+        pnlThanhLoc.add(pnlTim, BorderLayout.NORTH);
+        pnlThanhLoc.add(boLocNgay, BorderLayout.SOUTH);
+        pnlBang.add(pnlThanhLoc, BorderLayout.NORTH);
 
         UiTheme.dinhDangBang(tblHoaDon);
         tblHoaDon.addMouseListener(new MouseAdapter() {
@@ -127,10 +143,15 @@ public class HoaDonPanel extends JPanel implements HoTroPhimTat {
         try {
             dsTatCa.clear();
             dsTatCa.addAll(hoaDonBUS.layDanhSach(null));
+            List<LocalDate> dsNgay = new ArrayList<>();
             double tongTien = 0;
             for (HoaDon hd : dsTatCa) {
                 tongTien += hd.tinhTongTienThanhToan();
+                if (hd.getNgayLap() != null) {
+                    dsNgay.add(hd.getNgayLap().toLocalDate());
+                }
             }
+            boLocNgay.capNhatDanhSachNam(dsNgay);
             lblTongHoaDon.setText(String.valueOf(dsTatCa.size()));
             lblTongDoanhThu.setText(UiTheme.dinhDangTien(tongTien));
             locBang();
@@ -143,7 +164,13 @@ public class HoaDonPanel extends JPanel implements HoTroPhimTat {
         mdlHoaDon.setRowCount(0);
         dsDangHienThi.clear();
         for (HoaDon hd : hoaDonBUS.locDanhSach(dsTatCa, txtTimKiem.getText())) {
-            dsDangHienThi.add(hd);
+            LocalDate ngay = hd.getNgayLap() == null ? null : hd.getNgayLap().toLocalDate();
+            if (boLocNgay.khop(ngay)) {
+                dsDangHienThi.add(hd);
+            }
+        }
+        sapXepHoaDon(dsDangHienThi, String.valueOf(cmbSapXep.getSelectedItem()));
+        for (HoaDon hd : dsDangHienThi) {
             mdlHoaDon.addRow(new Object[]{
                 hd.getMaHD(),
                 hd.getKhachHang().getTenKH(),
@@ -156,30 +183,34 @@ public class HoaDonPanel extends JPanel implements HoTroPhimTat {
         }
     }
 
+    private static void sapXepHoaDon(List<HoaDon> ds, String kieu) {
+        Comparator<HoaDon> cmpNgayGiam = Comparator.comparing(
+                HoaDon::getNgayLap, Comparator.nullsLast(Comparator.reverseOrder()))
+                .thenComparing(HoaDon::getMaHD, Comparator.reverseOrder());
+        Comparator<HoaDon> cmp = switch (kieu) {
+            case "Thời gian: Cũ nhất" -> Comparator.comparing(
+                    HoaDon::getNgayLap, Comparator.nullsLast(Comparator.naturalOrder()))
+                    .thenComparing(HoaDon::getMaHD);
+            case "Mệnh giá: Cao → thấp" -> Comparator.comparingDouble(HoaDon::tinhTongTienThanhToan)
+                    .reversed().thenComparing(cmpNgayGiam);
+            case "Mệnh giá: Thấp → cao" -> Comparator.comparingDouble(HoaDon::tinhTongTienThanhToan)
+                    .thenComparing(cmpNgayGiam);
+            default -> cmpNgayGiam;
+        };
+        ds.sort(cmp);
+    }
+
+    /** Điểm vào duy nhất cho xem/in hóa đơn từ các trang khác. */
+    public void moHoaDonTheoMa(String maHD) {
+        HoaDonDialog.moChiTiet(this, maHD);
+    }
+
     private void moChiTietDangChon() {
         int dong = tblHoaDon.getSelectedRow();
         if (dong < 0 || dong >= dsDangHienThi.size()) {
             UiTheme.hienThiThongBao(this, "Vui lòng chọn một hóa đơn để xem và in.");
             return;
         }
-        moChiTiet(this, dsDangHienThi.get(dong).getMaHD());
-    }
-
-    /** Mở cửa sổ xem trước và in hóa đơn bằng JasperReports theo mã hóa đơn. */
-    public static void moChiTiet(Component parent, String maHoaDon) {
-        HoaDonBUS bus = new HoaDonBUS();
-        try {
-            List<HoaDon> ds = bus.layDanhSach(maHoaDon);
-            if (ds.isEmpty()) {
-                UiTheme.hienThiThongBao(parent, "Không tìm thấy hóa đơn " + maHoaDon + ".");
-                return;
-            }
-            HoaDon hd = ds.get(0);
-            List<String> phieuDoiTra = bus.layPhieuLienQuan(maHoaDon);
-            JasperPrint banIn = InBaoCaoJasper.taoBanInHoaDon(hd, phieuDoiTra);
-            InBaoCaoJasper.xemTruocVaIn(parent, "Hóa đơn " + hd.getMaHD(), banIn);
-        } catch (Exception ex) {
-            UiTheme.hienThiLoi(parent, ex);
-        }
+        moHoaDonTheoMa(dsDangHienThi.get(tblHoaDon.convertRowIndexToModel(dong)).getMaHD());
     }
 }

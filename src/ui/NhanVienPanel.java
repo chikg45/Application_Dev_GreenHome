@@ -47,7 +47,7 @@ public class NhanVienPanel extends JPanel implements HoTroPhimTat {
             "Tất cả chức vụ", "Nhân viên bán hàng", "Quản lý"
     });
     private final JComboBox<String> cmbTrangThai = new JComboBox<>(new String[]{
-            "Mọi trạng thái", "Đang làm", "Đã nghỉ", "Tài khoản khóa"
+            "Mọi trạng thái", "Đang làm", "Đã khóa", "Đã nghỉ"
     });
 
     private final JLabel lblDangLam = new JLabel("0");
@@ -192,17 +192,42 @@ public class NhanVienPanel extends JPanel implements HoTroPhimTat {
                 setHorizontalAlignment(modelCol >= 5 ? SwingConstants.CENTER : SwingConstants.LEFT);
                 if (isSelected) {
                     setBackground(UiTheme.BG_ROW_SELECTED);
-                    setForeground(UiTheme.TEXT_ROW_SELECTED);
+                    if (modelCol == 4) {
+                        setFont(UiTheme.font(13, Font.BOLD));
+                        if ("Đã khóa".equals(value)) {
+                            setForeground(UiTheme.DANGER_RED);
+                        } else if ("Đã nghỉ".equals(value)) {
+                            setForeground(UiTheme.TEXT_MUTED);
+                        } else {
+                            setForeground(UiTheme.BRAND_EMERALD_DARK);
+                        }
+                    } else {
+                        setForeground(UiTheme.TEXT_ROW_SELECTED);
+                    }
                 } else {
                     setBackground(row % 2 == 0 ? UiTheme.BG_SURFACE : UiTheme.BG_ROW_ALT);
                     if (modelCol == 2) {
                         setFont(UiTheme.font(13, Font.BOLD));
                         setForeground("Quản lý".equals(value) ? UiTheme.ACCENT_BLUE : UiTheme.BRAND_EMERALD_DARK);
-                    } else if (modelCol == 5 || modelCol == 6) {
+                    } else if (modelCol == 5) {
                         setForeground(UiTheme.ACCENT_BLUE);
+                    } else if (modelCol == 6) {
+                        if ("Khóa".equals(value)) {
+                            setForeground(UiTheme.DANGER_RED);
+                        } else if ("Mở khóa".equals(value)) {
+                            setForeground(UiTheme.BRAND_EMERALD_DARK);
+                        } else {
+                            setForeground(UiTheme.TEXT_MUTED);
+                        }
                     } else if (modelCol == 4) {
                         setFont(UiTheme.font(13, Font.BOLD));
-                        setForeground("Đang làm".equals(value) ? UiTheme.BRAND_EMERALD_DARK : UiTheme.TEXT_MUTED);
+                        if ("Đã khóa".equals(value)) {
+                            setForeground(UiTheme.DANGER_RED);
+                        } else if ("Đang làm".equals(value)) {
+                            setForeground(UiTheme.BRAND_EMERALD_DARK);
+                        } else {
+                            setForeground(UiTheme.TEXT_MUTED);
+                        }
                     } else {
                         setForeground(UiTheme.TEXT_PRIMARY);
                     }
@@ -269,9 +294,9 @@ public class NhanVienPanel extends JPanel implements HoTroPhimTat {
                     + " " + tenDangNhap + " " + tenVaiTro).toLowerCase(Locale.ROOT);
             boolean khopVaiTro = vaiTroLoc.startsWith("Tất cả") || vaiTroLoc.equals(tenVaiTro);
             boolean khopTrangThai = "Mọi trạng thái".equals(trangThaiLoc)
-                    || ("Đang làm".equals(trangThaiLoc) && nv.isDangLamViec())
-                    || ("Đã nghỉ".equals(trangThaiLoc) && !nv.isDangLamViec())
-                    || ("Tài khoản khóa".equals(trangThaiLoc) && !taiKhoanMo);
+                    || ("Đang làm".equals(trangThaiLoc) && nv.isDangLamViec() && taiKhoanMo)
+                    || ("Đã khóa".equals(trangThaiLoc) && nv.isDangLamViec() && !taiKhoanMo)
+                    || ("Đã nghỉ".equals(trangThaiLoc) && !nv.isDangLamViec());
 
             if (!chuoiTim.contains(tuKhoa) || !khopVaiTro || !khopTrangThai) {
                 continue;
@@ -281,14 +306,18 @@ public class NhanVienPanel extends JPanel implements HoTroPhimTat {
             String cccdAn = (nv.getSoCCCD() != null && nv.getSoCCCD().length() >= 4)
                     ? "****" + nv.getSoCCCD().substring(nv.getSoCCCD().length() - 4) : "";
             String mauPhu = UiTheme.HEX_TEXT_SUBTLE;
+            String mauTrangThaiTK = taiKhoanMo ? mauPhu : "#DC2626";
+            String trangThaiHienThi = !nv.isDangLamViec()
+                    ? "Đã nghỉ"
+                    : (taiKhoanMo ? "Đang làm" : "Đã khóa");
             mdlNhanVien.addRow(new Object[]{
                     "<html><b>" + escapeHtml(nv.getHoTen()) + "</b><br><font color='" + mauPhu + "'>"
                             + nv.getMaNV() + "</font></html>",
                     "<html>" + nv.getSdtNV() + "<br><font color='" + mauPhu + "'>CCCD: " + cccdAn + "</font></html>",
                     tenVaiTro,
-                    "<html>" + escapeHtml(tenDangNhap) + "<br><font color='" + mauPhu + "'>"
+                    "<html>" + escapeHtml(tenDangNhap) + "<br><font color='" + mauTrangThaiTK + "'>"
                             + (taiKhoanMo ? "Đang mở" : "Đã khóa") + "</font></html>",
-                    nv.isDangLamViec() ? "Đang làm" : "Đã nghỉ",
+                    trangThaiHienThi,
                     "Sửa",
                     nv.isDangLamViec() ? (taiKhoanMo ? "Khóa" : "Mở khóa") : "—"
             });

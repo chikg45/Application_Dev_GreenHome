@@ -35,9 +35,9 @@ public class BanHangPanel extends JPanel implements HoTroPhimTat {
 
     private final CardLayout crdBuoc = new CardLayout();
     private final JPanel pnlNoiDungBuoc = new JPanel(crdBuoc);
-    private final JLabel lblBuoc1 = UiTheme.taoNhan("1. Chọn sản phẩm", 13, Font.BOLD, UiTheme.ACCENT_BLUE);
-    private final JLabel lblBuoc2 = UiTheme.taoNhan("2. Khách hàng & Khuyến mãi", 13, Font.PLAIN, UiTheme.TEXT_MUTED);
-    private final JLabel lblBuoc3 = UiTheme.taoNhan("3. Thanh toán", 13, Font.PLAIN, UiTheme.TEXT_MUTED);
+    private final JLabel lblBuoc1 = UiTheme.taoNhan("Chọn sản phẩm", 13, Font.BOLD, UiTheme.ACCENT_BLUE);
+    private final JLabel lblBuoc2 = UiTheme.taoNhan("Khách hàng & Khuyến mãi", 13, Font.PLAIN, UiTheme.TEXT_MUTED);
+    private final JLabel lblBuoc3 = UiTheme.taoNhan("Thanh toán", 13, Font.PLAIN, UiTheme.TEXT_MUTED);
 
     private final ChonSanPhamPanel pnlChonSanPham;
     private final KhachHangKhuyenMaiPanel pnlKhachHangKhuyenMai;
@@ -96,12 +96,18 @@ public class BanHangPanel extends JPanel implements HoTroPhimTat {
     }
 
     private void taoGiaoDien() {
-        JPanel pnlDau = new JPanel(new BorderLayout(0, 8));
-        pnlDau.setOpaque(false);
+        UiTheme.RoundedPanel pnlThanhTren = new UiTheme.RoundedPanel(UiTheme.BG_SURFACE, UiTheme.BORDER, 10);
+        pnlThanhTren.setLayout(new BorderLayout(12, 0));
+        pnlThanhTren.setBorder(new EmptyBorder(6, 12, 6, 10));
 
-        JPanel pnlTren = new JPanel(new BorderLayout());
-        pnlTren.setOpaque(false);
-        pnlTren.add(UiTheme.taoNhan("Bán hàng tại quầy", 22, Font.BOLD, UiTheme.TEXT_PRIMARY), BorderLayout.WEST);
+        JPanel pnlBuoc = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 4));
+        pnlBuoc.setOpaque(false);
+        pnlBuoc.add(lblBuoc1);
+        pnlBuoc.add(UiTheme.taoNhan("›", 14, Font.BOLD, UiTheme.TEXT_SUBTLE));
+        pnlBuoc.add(lblBuoc2);
+        pnlBuoc.add(UiTheme.taoNhan("›", 14, Font.BOLD, UiTheme.TEXT_SUBTLE));
+        pnlBuoc.add(lblBuoc3);
+        pnlThanhTren.add(pnlBuoc, BorderLayout.WEST);
 
         JPanel pnlNut = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         pnlNut.setOpaque(false);
@@ -111,19 +117,9 @@ public class BanHangPanel extends JPanel implements HoTroPhimTat {
         btnLamMoi.addActionListener(e -> lamMoiToanBoDon());
         pnlNut.add(btnHuyDon);
         pnlNut.add(btnLamMoi);
-        pnlTren.add(pnlNut, BorderLayout.EAST);
-        pnlDau.add(pnlTren, BorderLayout.NORTH);
+        pnlThanhTren.add(pnlNut, BorderLayout.EAST);
 
-        UiTheme.RoundedPanel pnlBuoc = new UiTheme.RoundedPanel(UiTheme.BG_SURFACE, UiTheme.BORDER, 10);
-        pnlBuoc.setLayout(new FlowLayout(FlowLayout.LEFT, 12, 8));
-        pnlBuoc.add(lblBuoc1);
-        pnlBuoc.add(UiTheme.taoNhan("›", 14, Font.BOLD, UiTheme.TEXT_SUBTLE));
-        pnlBuoc.add(lblBuoc2);
-        pnlBuoc.add(UiTheme.taoNhan("›", 14, Font.BOLD, UiTheme.TEXT_SUBTLE));
-        pnlBuoc.add(lblBuoc3);
-        pnlDau.add(pnlBuoc, BorderLayout.SOUTH);
-
-        add(pnlDau, BorderLayout.NORTH);
+        add(pnlThanhTren, BorderLayout.NORTH);
 
         pnlNoiDungBuoc.setOpaque(false);
         pnlNoiDungBuoc.add(pnlChonSanPham, CARD_CHON_SP);
@@ -145,7 +141,7 @@ public class BanHangPanel extends JPanel implements HoTroPhimTat {
             if (CARD_CHON_SP.equals(buocHienTai)) {
                 pnlChonSanPham.taiLaiHienThi();
             } else if (CARD_KHACH_KM.equals(buocHienTai)) {
-                pnlKhachHangKhuyenMai.taiLaiHienThi();
+                pnlKhachHangKhuyenMai.lamMoiSauChuyenTrang();
             }
         } catch (Exception ex) {
             UiTheme.hienThiLoi(this, ex);
@@ -186,11 +182,17 @@ public class BanHangPanel extends JPanel implements HoTroPhimTat {
         pnlChonSanPham.taiLaiHienThi();
     }
 
+    /** Đóng cửa sổ Camera quét mã (nếu đang mở) khi rời màn hình Bán hàng hoặc sang bước khác. */
+    public void dongCameraNeuDangMo() {
+        pnlChonSanPham.dongCamera();
+    }
+
     private void moBuoc2() {
         if (gioHang.isRong()) {
             UiTheme.hienThiThongBao(this, "Giỏ hàng đang trống.");
             return;
         }
+        pnlChonSanPham.dongCamera();
         buocHienTai = CARD_KHACH_KM;
         crdBuoc.show(pnlNoiDungBuoc, CARD_KHACH_KM);
         capNhatThanhBuoc(2);
@@ -211,8 +213,12 @@ public class BanHangPanel extends JPanel implements HoTroPhimTat {
     }
 
     private void xuLyThanhToanXong(String maHD) {
-        HoaDonPanel.moChiTiet(this, maHD);
+        // Đơn đã lưu: xóa giỏ về Bước 1 trước khi mở bản in tại trang Hóa đơn để tránh thanh toán lại.
         lamMoiToanBoDon();
+        MainFrame.thucHienTaiTrang(this, "Hóa đơn", page -> {
+            ((HoaDonPanel) page).moHoaDonTheoMa(maHD);
+            return null;
+        });
     }
 
     private void capNhatThanhBuoc(int buoc) {
