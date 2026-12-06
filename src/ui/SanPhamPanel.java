@@ -44,6 +44,7 @@ import util.QuanLyHoanTac;
 public class SanPhamPanel extends JPanel implements HoTroPhimTat {
 
     private final boolean laQuanLy;
+    private boolean daCanhBaoTonTrongPhien = false;
     private final SanPhamBUS sanPhamBUS;
     private final ThuongHieuBUS thuongHieuBUS;
 
@@ -100,8 +101,11 @@ public class SanPhamPanel extends JPanel implements HoTroPhimTat {
     @Override public void phimTimKiem() { txtTimKiem.requestFocusInWindow(); txtTimKiem.selectAll(); }
     @Override public void phimLamMoi() { taiDuLieu(); }
 
-    /** Hien thi popup canh bao san pham het hang / sap het hang khi chuyen sang tab San pham. */
+    /** Hien thi popup canh bao san pham het hang / sap het hang (chi Quan ly, 1 lan moi phien). */
     public void hienThiCanhBaoTonKhoPopup() {
+        if (!laQuanLy || daCanhBaoTonTrongPhien) {
+            return;
+        }
         List<SanPham> dsHetHang = new ArrayList<>();
         List<SanPham> dsSapHet = new ArrayList<>();
         for (SanPham sp : dsTatCa) {
@@ -117,6 +121,7 @@ public class SanPhamPanel extends JPanel implements HoTroPhimTat {
         if (dsHetHang.isEmpty() && dsSapHet.isEmpty()) {
             return;
         }
+        daCanhBaoTonTrongPhien = true;
         StringBuilder sb = new StringBuilder();
         sb.append("Cảnh báo tồn kho hiện tại:\n");
         if (!dsHetHang.isEmpty()) {
@@ -128,22 +133,23 @@ public class SanPhamPanel extends JPanel implements HoTroPhimTat {
         sb.append("\nDanh sách cần nhập thêm:");
         int dem = 0;
         for (SanPham sp : dsHetHang) {
-            if (dem++ >= 6) break;
+            if (dem >= 6) break;
             sb.append("\n  - [HẾT] ").append(sp.getMaSP()).append(" · ").append(sp.getTenSP())
                     .append(" (có thể bán: 0)");
+            dem++;
         }
         for (SanPham sp : dsSapHet) {
-            if (dem++ >= 8) break;
+            if (dem >= 8) break;
             sb.append("\n  - [SẮP HẾT] ").append(sp.getMaSP()).append(" · ").append(sp.getTenSP())
                     .append(" (còn: ").append(sp.getSoLuongCoTheBan())
                     .append(" / tối thiểu: ").append(SanPhamBUS.nguongCanhBao(sp)).append(")");
+            dem++;
         }
         int tong = dsHetHang.size() + dsSapHet.size();
         if (tong > dem) {
             sb.append("\n  ... và ").append(tong - dem).append(" sản phẩm khác.");
         }
-        JOptionPane.showMessageDialog(this, sb.toString(),
-                "Cảnh báo tồn kho", JOptionPane.WARNING_MESSAGE);
+        UiTheme.hienThiCanhBao(this, sb.toString());
     }
     @Override public void phimXoa() { if (laQuanLy && laySanPhamDangChon() != null) xoaSanPham(); }
 

@@ -245,7 +245,6 @@ public class KhachHangPanel extends JPanel implements HoTroPhimTat {
         UiTheme.dinhDangInput(txtHoTen);
         UiTheme.dinhDangInput(txtSdt);
         UiTheme.dinhDangInput(txtDiaChi);
-        UiTheme.chiChoNhapChu(txtHoTen, 50);
         UiTheme.chiChoNhapSo(txtSdt, 10);
 
         JLabel lblHoTen = UiTheme.taoNhan("Họ tên *", 13, Font.BOLD, UiTheme.TEXT_MUTED);
@@ -254,8 +253,8 @@ public class KhachHangPanel extends JPanel implements HoTroPhimTat {
 
         Runnable kiemTra = () -> {
             String ten = txtHoTen.getText().trim();
-            String loiTen = ten.isEmpty() ? "Nhập họ tên"
-                    : (!ten.matches("[\\p{L} ]{2,50}") ? "Chỉ gồm chữ, 2-50 ký tự" : null);
+            String loiTen = ten.isEmpty() ? "Nhập tên khách hàng"
+                    : (ten.length() < 2 || ten.length() > 50 ? "Từ 2-50 ký tự" : null);
             UiTheme.datTrangThaiLoi(txtHoTen, lblHoTen, "Họ tên *", loiTen);
 
             String sdt = txtSdt.getText().trim();

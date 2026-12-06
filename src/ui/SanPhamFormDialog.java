@@ -273,8 +273,19 @@ public final class SanPhamFormDialog {
             if (loiDvt != null) hopLe = false;
 
             String giaStr = txtGia.getText().trim();
-            String loiGia = giaStr.isEmpty() ? "Nhập giá > 0"
-                    : (Long.parseLong(giaStr) <= 0 ? "Phải > 0" : null);
+            String loiGia = null;
+            if (giaStr.isEmpty()) {
+                loiGia = "Nhập giá > 0";
+            } else {
+                try {
+                    double giaVal = Double.parseDouble(giaStr);
+                    if (!Double.isFinite(giaVal) || giaVal <= 0) {
+                        loiGia = "Phải > 0";
+                    }
+                } catch (NumberFormatException ex) {
+                    loiGia = "Số không hợp lệ";
+                }
+            }
             UiTheme.datTrangThaiLoi(txtGia, lblGia, NHAN_GIA, loiGia);
             if (loiGia != null) hopLe = false;
 
@@ -301,9 +312,18 @@ public final class SanPhamFormDialog {
                 UiTheme.datTrangThaiLoi(txt, lbl, nhanGoc, "Nhập số >= 0");
                 return null;
             }
-            int val = Integer.parseInt(s);
-            UiTheme.datTrangThaiLoi(txt, lbl, nhanGoc, null);
-            return val;
+            try {
+                int val = Integer.parseInt(s);
+                if (val < 0) {
+                    UiTheme.datTrangThaiLoi(txt, lbl, nhanGoc, "Phải >= 0");
+                    return null;
+                }
+                UiTheme.datTrangThaiLoi(txt, lbl, nhanGoc, null);
+                return val;
+            } catch (NumberFormatException ex) {
+                UiTheme.datTrangThaiLoi(txt, lbl, nhanGoc, "Số nguyên không hợp lệ");
+                return null;
+            }
         }
 
         private void capNhatTinhTrangHienTai() {
