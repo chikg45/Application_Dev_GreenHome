@@ -1242,6 +1242,48 @@ public class GreenHomeTestRunner {
                     gioKiemTraSerial.getSoLuongMap(), gioKiemTraSerial.getSerialMap()) == null,
                     "Cho phép chuyển bước khi đã đủ 2/2 Serial");
 
+            // Kiểm tra lại dữ liệu Serial ở tầng BUS, kể cả khi bỏ qua giao diện.
+            String loiTrungCungSP = BanHangBUS.taoThongBaoSerialConThieu(
+                    Map.of("SP0018", 2),
+                    Map.of("SP0018", "SN-CHECK-0001, sn-check-0001"));
+            xacNhanDung(loiTrungCungSP != null && loiTrungCungSP.contains("bị trùng"),
+                    "Chặn Serial trùng trong cùng một sản phẩm, không phân biệt hoa thường");
+
+            String loiTrungKhacSP = BanHangBUS.taoThongBaoSerialConThieu(
+                    Map.of("SP0018", 1, "SP0019", 1),
+                    Map.of("SP0018", "SN-CHECK-DUP-01", "SP0019", "sn-check-dup-01"));
+            xacNhanDung(loiTrungKhacSP != null && loiTrungKhacSP.contains("bị trùng"),
+                    "Chặn Serial trùng giữa hai sản phẩm khác nhau");
+
+            String loiSerialRong = BanHangBUS.taoThongBaoSerialConThieu(
+                    Map.of("SP0018", 2),
+                    Map.of("SP0018", "SN-CHECK-0001, "));
+            xacNhanDung(loiSerialRong != null && loiSerialRong.contains("Serial/IMEI trống"),
+                    "Chặn token Serial rỗng trong danh sách quét");
+
+            String loiSerialQuaDai = BanHangBUS.taoThongBaoSerialConThieu(
+                    Map.of("SP0018", 1),
+                    Map.of("SP0018", "S".repeat(101)));
+            xacNhanDung(loiSerialQuaDai != null && loiSerialQuaDai.contains("không hợp lệ"),
+                    "Chặn Serial vượt quá 100 ký tự");
+
+            String loiKyTuPhanCach = BanHangBUS.taoThongBaoSerialConThieu(
+                    Map.of("SP0018", 1),
+                    Map.of("SP0018", "SN-CHECK-01;SN-CHECK-02"));
+            xacNhanDung(loiKyTuPhanCach != null && loiKyTuPhanCach.contains("không hợp lệ"),
+                    "Chặn ký tự phân cách gây sai lệch khi đọc Serial đổi trả");
+
+            String loiThuaSerial = BanHangBUS.taoThongBaoSerialConThieu(
+                    Map.of("SP0018", 1),
+                    Map.of("SP0018", "SN-CHECK-0001, SN-CHECK-0002"));
+            xacNhanDung(loiThuaSerial != null && loiThuaSerial.contains("số lượng mua chỉ là 1"),
+                    "Chặn số Serial nhiều hơn số lượng sản phẩm");
+
+            xacNhanDung(BanHangBUS.taoThongBaoSerialConThieu(
+                    Map.of("SP0018", 1, "SP0019", 1),
+                    Map.of("SP0018", "SN-CHECK-VALID-01", "SP0019", "SN-CHECK-VALID-02")) == null,
+                    "Chấp nhận Serial riêng biệt, hợp lệ cho nhiều sản phẩm");
+
             // Chưa chọn dòng SP mà quét Serial -> nhắc chọn dòng
             KetQuaQuetDTO kqChuaChon = BanHangBUS.xuLyMaQuetHaiBuoc(dsAsus, gio2Buoc, "SN-A1505VA-2601", null, null);
             xacNhanDung(!kqChuaChon.isThanhCong(), "Chưa nhấn chọn dòng SP thì không tự gắn nhầm Serial");
