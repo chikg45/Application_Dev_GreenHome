@@ -43,13 +43,63 @@ public class GioHangDTO {
         return soLuongMap.getOrDefault(maSP, 0);
     }
 
+    /** Chỉ giảm tự động nếu không làm mất Serial đã quét. */
     public void datSoLuong(String maSP, int soLuong) {
-        if (soLuong <= 0) {
+        if (soLuong < 0) {
+            throw new IllegalArgumentException("Số lượng không được âm.");
+        }
+        if (soLuong < laySoLuong(maSP) && canChonMayLoaiBo(maSP, soLuong)) {
+            throw new IllegalArgumentException("Hãy chọn chính xác thiết bị cần loại bỏ để không mất Serial đã quét.");
+        }
+        if (soLuong == 0) {
             xoaMon(maSP);
             return;
         }
         soLuongMap.put(maSP, soLuong);
         dongBoKichThuocSlot(maSP, soLuong);
+    }
+
+    /** Có phải loại bỏ ít nhất một Serial đã quét khi giảm số lượng không? */
+    public boolean canChonMayLoaiBo(String maSP, int soLuongMoi) {
+        if (soLuongMoi < 0) {
+            throw new IllegalArgumentException("Số lượng không được âm.");
+        }
+        return layDanhSachSerialTungMay(maSP).stream()
+                .filter(s -> !s.isBlank()).count() > soLuongMoi;
+    }
+
+    /**
+     * Giảm số lượng bằng danh sách vị trí máy được người dùng chọn.
+     * Kiểm tra toàn bộ trước khi cập nhật, giữ nguyên thứ tự các máy còn lại.
+     * Danh sách vị trí sử dụng chỉ số từ 0.
+     */
+    public void giamSoLuongTheoMay(String maSP, int soLuongMoi, List<Integer> viTriLoaiBo) {
+        int soLuongCu = laySoLuong(maSP);
+        if (soLuongMoi < 0 || soLuongMoi >= soLuongCu || viTriLoaiBo == null
+                || viTriLoaiBo.size() != soLuongCu - soLuongMoi) {
+            throw new IllegalArgumentException("Số thiết bị được chọn để loại bỏ phải đúng bằng số lượng giảm.");
+        }
+        boolean[] loaiBo = new boolean[soLuongCu];
+        for (Integer viTri : viTriLoaiBo) {
+            if (viTri == null || viTri < 0 || viTri >= soLuongCu || loaiBo[viTri]) {
+                throw new IllegalArgumentException("Vị trí thiết bị cần loại bỏ không hợp lệ hoặc bị trùng.");
+            }
+            loaiBo[viTri] = true;
+        }
+        List<String> cu = layDanhSachSerialTungMay(maSP);
+        List<String> conLai = new ArrayList<>(soLuongMoi);
+        for (int i = 0; i < soLuongCu; i++) {
+            if (!loaiBo[i]) {
+                conLai.add(cu.get(i));
+            }
+        }
+        if (soLuongMoi == 0) {
+            xoaMon(maSP);
+            return;
+        }
+        soLuongMap.put(maSP, soLuongMoi);
+        serialTheoMayMap.put(maSP, conLai);
+        capNhatChuoiSerialGop(maSP, conLai);
     }
 
     public void xoaMon(String maSP) {
