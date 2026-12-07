@@ -167,7 +167,11 @@ public class ThanhToanPanel extends JPanel {
         pnl.add(pnlChuyenKhoan);
         pnl.add(Box.createVerticalGlue());
 
-        radTienMat.addActionListener(e -> capNhatKhuVucPhuongThuc());
+        radTienMat.addActionListener(e -> {
+            // Đổi sang tiền mặt thì hủy xác nhận chuyển khoản cũ, tránh tái sử dụng xác nhận sai phương thức.
+            chkDaNhanCK.setSelected(false);
+            capNhatKhuVucPhuongThuc();
+        });
         radChuyenKhoan.addActionListener(e -> capNhatKhuVucPhuongThuc());
 
         JScrollPane sp = new JScrollPane(pnl);
