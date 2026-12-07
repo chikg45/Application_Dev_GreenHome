@@ -188,7 +188,8 @@ public class DoiTraBUS {
 
             for (int i = 0; i < p.getDanhSachDong().size(); i++) {
                 DoiTraDTO.DongPhieuTho d = p.getDanhSachDong().get(i);
-                chiTiet.add(new DoiTraDTO.DongYeuCau(d.getIdChiTietHD(), d.getSoLuong()));
+                chiTiet.add(new DoiTraDTO.DongYeuCau(
+                        d.getIdChiTietHD(), d.getSoLuong(), SerialUtils.tachDanhSach(d.getSerialIMEI())));
                 if (i == 0) {
                     lyDo = d.getLyDo();
                     huongXuLy = d.getHinhThucXuLy();
