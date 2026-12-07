@@ -311,9 +311,9 @@ public class BanHangBUS {
         if (dsCanQuet.isEmpty()) {
             return null;
         }
-        return "Vui lòng quét đầy đủ Serial/IMEI cho tất cả sản phẩm trong giỏ hàng trước khi tiếp tục:\\n"
-                + String.join("\\n", dsCanQuet)
-                + "\\n\\nHãy nhấp chọn dòng sản phẩm trong giỏ hàng rồi quét Serial/IMEI.";
+        return "Vui lòng quét đầy đủ Serial/IMEI cho tất cả sản phẩm trong giỏ hàng trước khi tiếp tục:\n"
+                + String.join("\n", dsCanQuet)
+                + "\n\nHãy nhấp chọn dòng sản phẩm trong giỏ hàng rồi quét Serial/IMEI.";
     }
 
     /** Chặn chuyển bước hoặc thanh toán nếu còn sản phẩm chưa đủ Serial/IMEI. */
