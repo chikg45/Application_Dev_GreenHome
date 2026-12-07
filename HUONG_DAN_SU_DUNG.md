@@ -1,6 +1,6 @@
 # HƯỚNG DẪN SỬ DỤNG HỆ THỐNG GREEN HOME (BẢN FINAL)
 
-Tài liệu hướng dẫn ngắn gọn, thực tế để chạy ứng dụng, quét **Mã sản phẩm & Serial/IMEI theo thời gian thực bằng Camera (cắm cáp USB iOS/Android hoặc Webcam laptop)** và demo bảo vệ đồ án mượt mà.
+Tài liệu hướng dẫn ngắn gọn, thực tế để chạy ứng dụng, quét **một lần tem ghép Mã sản phẩm & Serial/IMEI theo thời gian thực bằng Camera (cắm cáp USB iOS/Android hoặc Webcam laptop)** và demo bảo vệ đồ án mượt mà.
 
 ---
 
@@ -42,17 +42,17 @@ Green Home tích hợp sẵn bộ giải mã QR/Barcode (**ZXing**) đọc trự
 2. **Dùng Webcam laptop hoặc Máy quét mã vạch USB vật lý:**
    - Có thể chọn `HD Webcam` trong danh sách Camera hoặc cắm trực tiếp đầu đọc mã vạch USB vào máy tính.
 3. **Tự động điền & nhận diện real-time:**
-   - Giơ mã QR/mã vạch vào khung xanh trên cửa sổ Camera → mã trả ngay lên thanh quét phía trên và tự động thêm vào danh sách mua / gắn Serial ngay lập tức.
+   - Giơ tem QR/mã vạch ghép chứa `MA_SP|SERIAL` vào khung xanh trên cửa sổ Camera → hệ thống tự tách mã SP và Serial, kiểm tra hợp lệ rồi thêm vào giỏ chỉ với một lần quét.
 
 ---
 
 ## 3. Quét một lần tem ghép Mã SP và Serial/IMEI
 
-1. Quét QR chứa `MA_SP|SERIAL`, ví dụ `SP0018|SN-A1505VA-2601`. Mã sản phẩm xác định dòng, Serial được gắn ngay vào giỏ.
+1. Quét một tem QR chứa `MA_SP|SERIAL`, ví dụ `SP0018|SN-A1505VA-2601`. Hệ thống tự tìm sản phẩm và ghi nhận Serial ngay vào giỏ, không cần chọn dòng trước. Barcode Code 128 cũng có thể chứa chuỗi này nếu đầu đọc hỗ trợ; mã SP hoặc Serial riêng lẻ không đủ dữ liệu.
 2. Quét tem khác cùng loại để tăng số lượng; tem trùng bị từ chối. Nếu đã thêm thủ công hoặc xóa Serial, tem sẽ điền ô trống trước. Dùng `[+]` để xem từng thiết bị.
 3. Serial chỉ nằm trong giỏ cho đến khi thanh toán thành công. Hủy giỏ không ghi Serial vào SQL Server. Hóa đơn vẫn lưu Serial gốc, phân cách bằng dấu phẩy.
-4. Tạo ảnh QR mẫu offline bằng lớp `test.QuetMotLanTest`: chạy với tham số `--tem SP0018 SN-A1505VA-2601` (ảnh `tem-ghep.png` ở thư mục chạy). Bảng mã cũ trong `database/Ma_vach` chỉ dùng để tham khảo mã SP/Serial riêng, không quét trực tiếp theo luồng mới.
-5. Nhấn `F1` để xem hướng dẫn trong ứng dụng.
+4. Tạo ảnh QR mẫu offline bằng lớp `test.QuetMotLanTest`: chạy với tham số `--tem SP0018 SN-A1505VA-2601` (ảnh `tem-ghep.png` ở thư mục chạy). Mở [bảng 150 tem QR ghép cho 50 sản phẩm](database/Ma_vach/Bang_Ma_Quet_GreenHome.html) bằng trình duyệt để tìm, phóng to hoặc in tem offline. Đây là dữ liệu demo; không phải danh sách Serial đã đăng ký trong CSDL.
+5. Nhấn `F1` để xem hướng dẫn trong ứng dụng. Không cần nhập Serial vào kho trước khi bán. Tem phải dán đúng thiết bị, vì hệ thống không có danh sách Serial từng máy trong kho để xác minh tem.
 
 ---
 
