@@ -8,7 +8,7 @@
 ![UI](https://img.shields.io/badge/UI-Java%20Swing%20(Light%20Mode)-10B981?style=flat-square)
 ![Database](https://img.shields.io/badge/SQL%20Server-QuanLyBanHang%20(17%20b%E1%BA%A3ng)-CC2927?style=flat-square&logo=microsoftsqlserver&logoColor=white)
 ![Reports](https://img.shields.io/badge/Reports-JasperReports%206.21.3-2563EB?style=flat-square)
-![Tests](https://img.shields.io/badge/Automated%20Tests-74%2F74%20PASS-16A34A?style=flat-square)
+![Tests](https://img.shields.io/badge/Tests-QuetMotLanTest-16A34A?style=flat-square)
 
 </div>
 
@@ -34,10 +34,10 @@
 | **Ngôn ngữ & Giao diện** | Java 17 (`JavaSE-17`), Java Swing (`Studio Light Mode`) | Giao diện desktop mượt, chuẩn màu `UiTheme`, hỗ trợ phím tắt toàn cục & hoàn tác `Ctrl + Z` |
 | **Cơ sở dữ liệu** | Microsoft SQL Server (`QuanLyBanHang`), `mssql-jdbc-13.2.0.jre11.jar` | 17 bảng chuẩn 3NF, 3 `SEQUENCE`, 10 chỉ mục `IX_GH_*`, `READ_COMMITTED_SNAPSHOT ON` |
 | **In ấn & Báo cáo** | JasperReports `6.21.3` + 5 thư viện phụ thuộc trong `lib/` | Xuất & xem trước PDF cho `HoaDon.jrxml` và `PhieuDoiTra.jrxml` |
-| **Thanh toán & Quét mã** | Tiền mặt, **VietQR** (Timo `963388`, `util.TaiAnhVietQR`) & Quét Camera **ZXing** (`util.MayQuetCamera`) | Quét Mã SP & Serial/IMEI trực tiếp bằng Camera (cắm cáp USB iOS/Android qua Iriun/DroidCam hoặc Webcam) và máy quét mã vạch USB |
+| **Thanh toán & Quét mã** | Tiền mặt, **VietQR** (Timo `963388`, `util.TaiAnhVietQR`) & Quét Camera **ZXing** (`util.MayQuetCamera`) | Quét một lần tem ghép `MA_SP\|SERIAL` (mã sản phẩm và Serial/IMEI) bằng Camera (cắm cáp USB iOS/Android qua Iriun/DroidCam hoặc Webcam) và máy quét mã vạch USB |
 | **Nhập / Xuất Excel** | `util.ExcelXlsx` (đọc/ghi `.xlsx` thuần Java) | Tải mẫu Excel, nhập sản phẩm mới & cộng tồn kho hàng loạt không cần thư viện ngoài |
 | **Bảo mật** | `util.MatKhau` (PBKDF2-HMAC-SHA256 & tương thích SHA-256) | Băm mật khẩu an toàn, không lưu plain-text, kiểm tra quyền Quản lý tại tầng BUS |
-| **Kiểm thử tự động** | `test.GreenHomeTestRunner` (`64`) + `KhuyenMaiTestRunner` (`10`) | 74 ca kiểm thử Normal / Boundary / Abnormal cho Entity, Nghiệp vụ, Excel, VietQR, Jasper, Quét Camera ZXing, Quét Mã SP & Serial, Hoàn tác |
+| **Kiểm thử tự động** | `GreenHomeTestRunner`, `KhuyenMaiTestRunner`, `QuetTemSerialTest`, `DoiTraMultiSelectTest`, `QuetMotLanTest` | Kiểm thử Normal / Boundary / Abnormal, trong đó `QuetMotLanTest` có 22 ca kiểm thử tem ghép |
 
 ---
 
@@ -66,13 +66,13 @@ Application_Dev_GreenHome/
 │   ├── CODEOWNERS                      # Phân công sở hữu file chuẩn cho 4 thành viên (T.Tai, Quý, Khoa, C.Tai)
 │   └── PULL_REQUEST_TEMPLATE.md        # Checklist tự kiểm tra khi mở Pull Request
 ├── .gitignore                          # Chặn bin/, *.class, config/db.properties, file rác
-├── HUONG_DAN_SU_DUNG.md                # Hướng dẫn cài đặt, quét Camera USB (iOS/Android/Webcam) Mã SP & Serial
+├── HUONG_DAN_SU_DUNG.md                # Hướng dẫn cài đặt, quét một lần tem ghép qua Camera USB (iOS/Android/Webcam)
 ├── config/
 │   └── db.properties.example           # Mẫu cấu hình kết nối JDBC (sao chép thành db.properties cục bộ)
 ├── database/
 │   ├── QuanLyBanHang_GreenHome.sql     # File SQL hợp nhất duy nhất (17 bảng, 2 ca cố định, 10 index, 3 SEQUENCE, 50 SP)
 │   └── Ma_vach/
-│       └── Bang_Ma_Quet_GreenHome.html # Bảng mã quét 50 SP (Mã SP & bộ 3 Serial/IMEI #1, #2, #3) + in A4
+│       └── Bang_Ma_Quet_GreenHome.html # 150 tem QR ghép cho 50 SP (3 thiết bị/SP), quét một lần + in A4
 ├── lib/                                # 16 file JAR (mssql-jdbc 13.2.0, jasperreports 6.21.3, zxing 3.5.4, webcam-capture native...)
 ├── resources/
 │   └── reports/                        # HoaDon.jrxml & PhieuDoiTra.jrxml (JasperReports 6.x)
@@ -88,7 +88,7 @@ Application_Dev_GreenHome/
     ├── report/       (1 file)          # InBaoCaoJasper (tích hợp bean dòng in HoaDon & PhieuDoiTra)
     ├── util/         (7 file)          # PhienDangNhap, MatKhau, ExcelXlsx, HoTroPhimTat, QuanLyHoanTac, TaiAnhVietQR, MayQuetCamera
     ├── exception/    (1 file)          # LoiDuLieu (ngoại lệ chuẩn hóa lỗi SQL Server tiếng Việt)
-    └── test/         (2 file)          # GreenHomeTestRunner (64 ca) & KhuyenMaiTestRunner (10 ca) = 74 ca kiểm thử tự động
+    └── test/                           # Các bộ kiểm thử, gồm QuetMotLanTest (22 ca quét tem ghép)
 ```
 
 ---
@@ -100,7 +100,7 @@ Hệ thống hỗ trợ 2 vai trò (`QUAN_LY` và `NHAN_VIEN_BAN_HANG`) với **
 | STT | Màn hình | Lớp chính (`UI / BUS / DAO`) | Nhân viên bán hàng | Quản lý | Điểm nổi bật nghiệp vụ |
 | :-: | :--- | :--- | :---: | :---: | :--- |
 | 1 | **Tổng quan** | `TongQuanPanel` / `ThongKeBUS` / `ThongKeDAO` | Xem cá nhân | Xem toàn cửa hàng | KPI 7 ngày, biểu đồ doanh thu, cảnh báo sắp hết hàng, phiếu chờ duyệt, lịch ca sắp tới |
-| 2 | **Bán hàng (POS)** | `BanHangPanel` (+ 3 panel con, `QuetCameraDialog`) / `BanHangBUS` / `BanHangDAO` | Đầy đủ | Đầy đủ | Tách VAT 10%, `KM-05` tự chọn 1 KM lợi nhất, nhập mã KM riêng, quét tự động Mã SP & Serial/IMEI bằng Camera trực tiếp (cắm cáp USB iOS/Android hoặc Webcam) và súng quét USB, hỗ trợ mua nhiều máy cùng loại khác Serial, tích/dùng điểm (`1 điểm = 1.000đ`), khách vãng lai `VL00000000`, Tiền mặt / VietQR, in A4 |
+| 2 | **Bán hàng (POS)** | `BanHangPanel` (+ 3 panel con, `QuetCameraDialog`) / `BanHangBUS` / `BanHangDAO` | Đầy đủ | Đầy đủ | Tách VAT 10%, `KM-05` tự chọn 1 KM lợi nhất, nhập mã KM riêng, quét một lần tem ghép Mã SP & Serial/IMEI bằng Camera trực tiếp (cắm cáp USB iOS/Android hoặc Webcam) và súng quét USB, hỗ trợ mua nhiều máy cùng loại khác Serial, tích/dùng điểm (`1 điểm = 1.000đ`), khách vãng lai `VL00000000`, Tiền mặt / VietQR, in A4 |
 | 3 | **Hóa đơn** | `HoaDonPanel` / `HoaDonBUS` / `HoaDonDAO` | Xem & in | Xem & in | Tra cứu lịch sử hóa đơn, hiển thị phiếu đổi trả liên quan, xem trước & in lại hóa đơn JasperReports |
 | 4 | **Khách hàng** | `KhachHangPanel` / `KhachHangBUS` / `KhachHangDAO` | Xem & Thêm/Sửa | Xem & Thêm/Sửa | Quản lý điểm tích lũy, lịch sử hóa đơn, tự động bảo vệ hồ sơ `VL00000000` (chặn sửa/xóa) |
 | 5 | **Sản phẩm** | `SanPhamPanel`, `SanPhamFormDialog` / `SanPhamBUS` / `SanPhamDAO` | Chỉ xem | Đầy đủ + Excel | 7 danh mục cố định, quản lý tồn/lỗi/sẵn bán, tự chuyển `Đang bán ↔ Hết hàng`, nhập Excel `.xlsx` |
@@ -110,6 +110,18 @@ Hệ thống hỗ trợ 2 vai trò (`QUAN_LY` và `NHAN_VIEN_BAN_HANG`) với **
 | 9 | **Thương hiệu** | `ThuongHieuPanel` / `ThuongHieuBUS` / `ThuongHieuDAO` | — | Đầy đủ | Quản lý danh mục thương hiệu `TH001..TH014`, chặn xóa thương hiệu đang có sản phẩm |
 | 10 | **Thống kê** | `ThongKePanel` / `ThongKeBUS` / `ThongKeDAO` | — | Đầy đủ | 4 tab *Doanh thu*, *Sản phẩm*, *Khách hàng*, *Đổi/trả* (tách Thành viên & Vãng lai `VL00000000` đối soát khớp 100%) |
 | 11 | **Nhân viên** | `NhanVienPanel`, `NhanVienFormDialog` / `NhanVienBUS` / `NhanVienDAO` | — | Đầy đủ | Quản lý hồ sơ NV (`>= 18 tuổi`), hiển thị & lọc/sắp xếp theo Chức vụ (`Quản lý` / `Nhân viên bán hàng`), tài khoản, khóa/mở và đặt lại mật khẩu |
+
+---
+
+### Quy trình quét tem ghép một lần khi bán hàng
+
+1. Mở màn hình **Bán hàng** và chọn **Quét Camera**, hoặc dùng máy quét USB tương thích với loại tem.
+2. Quét một tem chứa `MA_SP|SERIAL`, ví dụ `SP0018|SN-A1505VA-2601`. Hệ thống tự tìm sản phẩm, kiểm tra tồn và ghi nhận Serial trong giỏ, không cần chọn dòng trước. Không quét riêng mã SP rồi Serial.
+3. Quét tem của thiết bị khác để tăng số lượng. Tem sai, Serial trùng trong giỏ, hết hàng hoặc vượt tồn bị từ chối. Nếu đã thêm thủ công và còn ô Serial trống, tem ghép điền ô trống trước.
+4. Serial chỉ lưu tạm trên giỏ; khi thanh toán thành công mới lưu vào đơn hàng và hóa đơn. Hủy giỏ không ghi Serial vào SQL Server. Không đăng ký Serial trước khi bán và không thay đổi cấu trúc CSDL.
+5. Tem mẫu: mở [Bảng 150 tem QR ghép cho 50 sản phẩm](database/Ma_vach/Bang_Ma_Quet_GreenHome.html) bằng trình duyệt (có thể tải file về và mở offline). QR hoặc Barcode Code 128 đều có thể mang chuỗi tem ghép nếu đầu đọc hỗ trợ; ưu tiên QR cho camera. Các tem mẫu chỉ dùng demo, không xác minh được tem dán nhầm lên thiết bị thật.
+
+Xem thêm [Hướng dẫn sử dụng](HUONG_DAN_SU_DUNG.md) và nhấn `F1` trong ứng dụng.
 
 ---
 
@@ -155,10 +167,13 @@ javac --release 17 -encoding UTF-8 -cp "lib\*" -d bin $files
 java "-Dfile.encoding=UTF-8" -cp "bin;lib\*" ui.LoginFrame
 ```
 
-### Chạy bộ kiểm thử tự động (`73/73 PASS` — chạy độc lập không cần SQL Server)
+### Chạy các bộ kiểm thử tự động (không cần SQL Server)
 ```powershell
 java "-Dfile.encoding=UTF-8" -cp "bin;lib\*" test.GreenHomeTestRunner
 java "-Dfile.encoding=UTF-8" -cp "bin;lib\*" test.KhuyenMaiTestRunner
+java "-Dfile.encoding=UTF-8" -cp "bin;lib\*" test.QuetMotLanTest
+java "-Dfile.encoding=UTF-8" -cp "bin;lib\*" test.QuetTemSerialTest
+java "-Dfile.encoding=UTF-8" -cp "bin;lib\*" test.DoiTraMultiSelectTest
 ```
 
 ---
@@ -184,14 +199,14 @@ java "-Dfile.encoding=UTF-8" -cp "bin;lib\*" test.KhuyenMaiTestRunner
 | **6** | **Kiểm tra thay đổi trước khi lưu commit** | `git status`<br>`git diff --stat` | Đảm bảo **KHÔNG** thấy `bin/`, `*.class`, `config/db.properties` hay file `.zip/.rar` trong danh sách thay đổi. |
 | **7** | **Đưa file đã sửa vào vùng chờ & tạo Commit** | `git add src/...` *(chỉ add file thuộc phần mình sửa)*<br>`git commit -m "Mô tả ngắn gọn, rõ việc đã làm"` | Viết commit tiếng Việt tự nhiên, rõ ràng (VD: `Sửa lỗi lọc sản phẩm theo thương hiệu trong khuyến mãi`); chia nhỏ theo từng chức năng, tránh gộp 1 cục lớn. |
 | **8** | **Đẩy code lên GitHub** | Lần đầu đẩy nhánh mới: `git push -u origin feature/<TenBan>`<br>Các lần sau: `git push` | Nếu Windows bật hộp thoại **Git Credential Manager**, đăng nhập tài khoản GitHub của bạn trên trình duyệt. |
-| **9** | **Mở Pull Request (PR) gộp vào `develop`** | Vào GitHub → tab **Pull requests** → **New pull request** → chọn `base: develop` ← `compare: feature/<TenBan>` → điền checklist theo mẫu → **Create pull request** | Chụp ảnh kết quả chạy `GreenHomeTestRunner` (`63/63 PASS`) & `KhuyenMaiTestRunner` (`10/10 PASS`) dán vào mô tả PR để nhóm review nhanh. |
+| **9** | **Mở Pull Request (PR) gộp vào `develop`** | Vào GitHub → tab **Pull requests** → **New pull request** → chọn `base: develop` ← `compare: feature/<TenBan>` → điền checklist theo mẫu → **Create pull request** | Chụp ảnh kết quả chạy các bộ kiểm thử liên quan, gồm `QuetMotLanTest` khi sửa Bán hàng, dán vào mô tả PR để nhóm review nhanh. |
 | **10** | **Review chéo & Gộp PR (Merge)** | Thành viên khác đọc mục **Files changed** → để lại nhận xét / bấm **Approve** → bấm **Merge pull request** → **Confirm merge** | - **Open (xanh):** đang chờ duyệt/chỉnh sửa.<br>- **Merged (tím):** code đã vào `develop`.<br>- **Closed (đỏ):** đã đóng/hủy, code chưa vào `develop`. |
 | **11** | **Hoàn tác nhanh nếu lỡ sửa hỏng 1 file chưa commit** | `git checkout -- <duong-dan-file>` | Chỉ hoàn tác file chưa commit; không dùng `git push --force` lên `develop` hoặc `main`. |
 | **12** | **Gỡ file rác nếu trước đó lỡ track `bin/` hoặc `db.properties`** | `git rm -r --cached bin config/db.properties`<br>`git commit -m "Gỡ thư mục bin và cấu hình cục bộ khỏi Git"` | Lệnh `--cached` chỉ gỡ khỏi Git, **không xóa** file đang chạy trên máy bạn. |
 
 ### Checklist nhanh trước khi bấm tạo Pull Request
 - [ ] Mã nguồn tuân thủ đúng **3 tầng**: `ui` không gọi `dao`/`java.sql`, `bus` không chứa SQL/Swing.
-- [ ] Biên dịch sạch bằng JDK 17 (`0` lỗi) và chạy `test.GreenHomeTestRunner` (`63/63 PASS`) + `test.KhuyenMaiTestRunner` (`10/10 PASS`).
+- [ ] Biên dịch sạch bằng JDK 17 (`0` lỗi) và chạy các bộ kiểm thử liên quan, gồm `test.QuetMotLanTest` khi sửa Bán hàng.
 - [ ] Không commit `bin/`, `*.class`, `config/db.properties`, `.settings/`, `.idea/`, `*.zip`.
 - [ ] Chỉ chỉnh sửa các file trong phạm vi phân hệ phụ trách (nếu cần sửa file lõi dùng chung như `ConnectDB`, `UiTheme`, `MainFrame`, trao đổi trước với nhóm).
 
