@@ -7,7 +7,11 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
+import util.SerialUtils;
 
 /**
  * Bộ đối tượng truyền dữ liệu (DTO) dùng chung cho quy trình Đổi / Trả sản phẩm 3 bước (UC007, UC008).
@@ -17,18 +21,52 @@ public final class DoiTraDTO {
     private DoiTraDTO() {
     }
 
-    /** Một dòng sản phẩm khách hàng yêu cầu đổi/trả (gắn với idChiTietHD gốc). */
+    /** Lịch sử Serial đã được giữ chỗ bởi phiếu Chờ duyệt hoặc Đã duyệt. */
+    public static class LichSuSerial {
+        private final int soLuongDaYeuCau;
+        private final List<String> danhSachSerialDaYeuCau;
+        private final boolean khongRoRang;
+
+        public LichSuSerial(int soLuongDaYeuCau, List<String> danhSachSerialDaYeuCau,
+                            boolean khongRoRang) {
+            this.soLuongDaYeuCau = Math.max(0, soLuongDaYeuCau);
+            this.danhSachSerialDaYeuCau = danhSachSerialDaYeuCau == null
+                    ? new ArrayList<>() : new ArrayList<>(danhSachSerialDaYeuCau);
+            this.khongRoRang = khongRoRang;
+        }
+
+        public int getSoLuongDaYeuCau() { return soLuongDaYeuCau; }
+        public List<String> getDanhSachSerialDaYeuCau() {
+            return new ArrayList<>(danhSachSerialDaYeuCau);
+        }
+        public boolean isKhongRoRang() { return khongRoRang; }
+    }
+
+    /** Một dòng sản phẩm khách hàng yêu cầu đổi/trả, kèm chính xác Serial của từng thiết bị. */
     public static class DongYeuCau {
         private final int idChiTietHD;
         private final int soLuong;
+        private final List<String> danhSachSerial;
 
+        /** Constructor tương thích với dữ liệu tổng hợp phiếu cũ; không dùng để gửi yêu cầu mới. */
         public DongYeuCau(int idChiTietHD, int soLuong) {
+            this(idChiTietHD, soLuong, Collections.emptyList());
+        }
+
+        public DongYeuCau(int idChiTietHD, List<String> danhSachSerial) {
+            this(idChiTietHD, danhSachSerial == null ? 0 : danhSachSerial.size(), danhSachSerial);
+        }
+
+        public DongYeuCau(int idChiTietHD, int soLuong, List<String> danhSachSerial) {
             this.idChiTietHD = idChiTietHD;
             this.soLuong = soLuong;
+            this.danhSachSerial = danhSachSerial == null
+                    ? new ArrayList<>() : new ArrayList<>(danhSachSerial);
         }
 
         public int getIdChiTietHD() { return idChiTietHD; }
         public int getSoLuong() { return soLuong; }
+        public List<String> getDanhSachSerial() { return new ArrayList<>(danhSachSerial); }
     }
 
     /** Thông tin một dòng sản phẩm trong hóa đơn gốc phục vụ tra cứu đổi/trả. */
@@ -42,10 +80,20 @@ public final class DoiTraDTO {
         private final BigDecimal giaThucTra;
         private final String serialIMEI;
         private final int soLuongDaYeuCau;
+        private final List<String> danhSachSerialDaYeuCau;
+        private final boolean lichSuSerialKhongRoRang;
 
         public DongHoaDon(int idChiTietHD, String maSP, String tenSP,
                           int soLuong, BigDecimal donGiaGoc, BigDecimal soTienGiam,
                           BigDecimal giaThucTra, String serialIMEI, int soLuongDaYeuCau) {
+            this(idChiTietHD, maSP, tenSP, soLuong, donGiaGoc, soTienGiam, giaThucTra,
+                    serialIMEI, soLuongDaYeuCau, Collections.emptyList(), false);
+        }
+
+        public DongHoaDon(int idChiTietHD, String maSP, String tenSP,
+                          int soLuong, BigDecimal donGiaGoc, BigDecimal soTienGiam,
+                          BigDecimal giaThucTra, String serialIMEI, int soLuongDaYeuCau,
+                          List<String> danhSachSerialDaYeuCau, boolean lichSuSerialKhongRoRang) {
             this.idChiTietHD = idChiTietHD;
             this.maSP = maSP;
             this.tenSP = tenSP;
@@ -55,6 +103,9 @@ public final class DoiTraDTO {
             this.giaThucTra = giaThucTra == null ? this.donGiaGoc : giaThucTra;
             this.serialIMEI = serialIMEI == null ? "" : serialIMEI.trim();
             this.soLuongDaYeuCau = Math.max(0, soLuongDaYeuCau);
+            this.danhSachSerialDaYeuCau = danhSachSerialDaYeuCau == null
+                    ? new ArrayList<>() : new ArrayList<>(danhSachSerialDaYeuCau);
+            this.lichSuSerialKhongRoRang = lichSuSerialKhongRoRang;
         }
 
         public int getIdChiTietHD() { return idChiTietHD; }
@@ -67,6 +118,41 @@ public final class DoiTraDTO {
         public String getSerialIMEI() { return serialIMEI; }
         public int getSoLuongDaYeuCau() { return soLuongDaYeuCau; }
         public int getSoLuongConLai() { return Math.max(0, soLuong - soLuongDaYeuCau); }
+        public List<String> getDanhSachSerialGoc() { return SerialUtils.tachDanhSach(serialIMEI); }
+        public List<String> getDanhSachSerialDaYeuCau() { return new ArrayList<>(danhSachSerialDaYeuCau); }
+        public boolean isLichSuSerialKhongRoRang() { return lichSuSerialKhongRoRang; }
+
+        public boolean isSerialGocHopLe() {
+            List<String> serials = getDanhSachSerialGoc();
+            if (serials.size() != soLuong) {
+                return false;
+            }
+            Set<String> unique = new HashSet<>();
+            for (String serial : serials) {
+                if (!unique.add(SerialUtils.chuanHoa(serial))) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        public boolean isLichSuSerialHopLe() {
+            if (lichSuSerialKhongRoRang) {
+                return false;
+            }
+            Set<String> serialGoc = new HashSet<>();
+            for (String serial : getDanhSachSerialGoc()) {
+                serialGoc.add(SerialUtils.chuanHoa(serial));
+            }
+            Set<String> serialDaYeuCau = new HashSet<>();
+            for (String serial : danhSachSerialDaYeuCau) {
+                String normalized = SerialUtils.chuanHoa(serial);
+                if (!serialGoc.contains(normalized) || !serialDaYeuCau.add(normalized)) {
+                    return false;
+                }
+            }
+            return serialDaYeuCau.size() == soLuongDaYeuCau;
+        }
     }
 
     /** Thông tin hóa đơn gốc để tra cứu khi tiếp nhận yêu cầu đổi/trả. */
