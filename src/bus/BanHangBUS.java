@@ -540,6 +540,44 @@ public class BanHangBUS {
         return serial;
     }
 
+    /** Quét tem MA_SP|SERIAL một lần; chỉ thay đổi giỏ hàng trong bộ nhớ. */
+    public static KetQuaQuetDTO xuLyMaQuetMotLan(List<SanPham> dsSanPham,
+                                                 GioHangDTO gioHang, String maQuet) {
+        String tem = maQuet == null ? "" : maQuet.trim();
+        if (gioHang == null || tem.isEmpty() || tem.length() > 128 || chuaKyTuDieuKhien(tem)
+                || !tem.contains("|")) {
+            throw new IllegalArgumentException("Hãy quét tem ghép dạng MA_SP|SERIAL.");
+        }
+        SanPham sp = timTheoMaExact(dsSanPham, tem.substring(0, tem.indexOf('|')).trim());
+        if (sp == null) {
+            throw new IllegalArgumentException("Mã sản phẩm trên tem không tồn tại.");
+        }
+        String maSP = sp.getMaSP();
+        String serial = tachSerialTemDungSanPham(tem, maSP);
+        if (sp.getTinhTrang() == TinhTrangSP.NgungBan) {
+            throw new IllegalArgumentException(sp.getTenSP() + " đã ngừng bán.");
+        }
+        int slCu = gioHang.laySoLuong(maSP);
+        // Nếu đã thêm thủ công hoặc xóa Serial, điền ô trống trước để không tăng SL ngoài ý muốn.
+        int viTri = gioHang.layDanhSachSerialTungMay(maSP).indexOf("");
+        boolean themMoi = viTri < 0;
+        int slMoi = themMoi ? slCu + 1 : slCu;
+        kiemTraSoLuongHopLe(sp, slMoi);
+        kiemTraKhongTrungSerialKhacViTri(gioHang, maSP, -1, serial);
+        String serialCu = gioHang.laySerial(maSP);
+        if (serialCu.length() + (serialCu.isEmpty() ? 0 : 2) + serial.length() > 500) {
+            throw new IllegalArgumentException("Danh sách Serial/IMEI vượt giới hạn 500 ký tự của CSDL.");
+        }
+        // Mọi kiểm tra đã hoàn tất; không ghi SQL, chỉ cập nhật số lượng và Serial gốc.
+        if (themMoi) {
+            gioHang.datSoLuong(maSP, slMoi);
+            viTri = slCu;
+        }
+        gioHang.datSerialTaiViTri(maSP, viTri, serial);
+        return new KetQuaQuetDTO(true, LoaiMaQuet.MA_SAN_PHAM, tem, maSP,
+                "Đã ghi nhận: " + sp.getTenSP() + " — " + serial + " (SL: " + slMoi + ")");
+    }
+
     /**
      * Quy trình quét 2 bước rõ ràng cho màn hình Bán hàng:
      * - Bước 1 (Quét Mã SP / Model): Thêm +1 sản phẩm vào danh sách giỏ hàng.
