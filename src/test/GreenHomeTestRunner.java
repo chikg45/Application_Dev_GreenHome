@@ -50,6 +50,7 @@ import com.google.zxing.common.BitMatrix;
 import java.awt.Image;
 import java.awt.image.BufferedImage;
 import util.ExcelXlsx;
+import util.SerialUtils;
 import util.MatKhau;
 import util.MayQuetCamera;
 import util.QuanLyHoanTac;
@@ -417,7 +418,7 @@ public class GreenHomeTestRunner {
                 });
     }
 
-    /** Nhóm 4: Kiểm thử nghiệp vụ Đổi/trả 7 ngày, Khách hàng và Tổng hợp Thống kê (5 ca: T30..T34). */
+    /** Nhóm 4: Kiểm thử nghiệp vụ Đổi/trả 7 ngày, Serial từng thiết bị, Khách hàng và Thống kê (13 ca). */
     private static void chayNhom4NghiepVuDoiTraVaKhac() {
         System.out.println("\n[4] KIEM THU DOI TRA 7 NGAY, KHACH HANG & TONG HOP THONG KE");
 
@@ -496,6 +497,61 @@ public class GreenHomeTestRunner {
                     ThongKeBUS tkBus = new ThongKeBUS();
                     tkBus.taiDuLieu("NV0001", LocalDate.now(), LocalDate.now().minusDays(3));
                 });
+        kiemTra("T44 Normal - Tách danh sách Serial theo dấu phẩy/chấm phẩy/xuống dòng và bỏ khoảng trắng", () -> {
+            List<String> serials = SerialUtils.tachDanhSach(" SN-001, SN-002 ;\nSN-003 | SN-004 ");
+            xacNhanBang(4, serials.size(), "Tách đủ 4 Serial");
+            xacNhanBang("SN-001", serials.get(0), "Trim Serial đầu");
+            xacNhanBang("SN-004", serials.get(3), "Tách được dấu |");
+        });
+
+        kiemTra("T45 Normal - Khách mua 3 máy, chọn đúng 1 Serial cụ thể để đổi/trả", () -> {
+            String loi = SerialUtils.loiKiemTraDoiTra(
+                    "SN-001, SN-002, SN-003", 3, List.of("SN-002"), List.of(), false);
+            xacNhanBang(null, loi, "Chỉ chọn SN-002 trong 3 máy là hợp lệ");
+        });
+
+        kiemTra("T46 Abnormal - Không cho chọn Serial đã có phiếu Chờ duyệt/Đã duyệt", () -> {
+            String loi = SerialUtils.loiKiemTraDoiTra(
+                    "SN-001, SN-002, SN-003", 3, List.of("SN-002"), List.of("SN-002"), false);
+            xacNhanDung(loi != null && loi.contains("đã có phiếu"),
+                    "Serial đã được giữ chỗ phải bị chặn");
+        });
+
+        kiemTra("T47 Abnormal - Không cho chọn trùng cùng một Serial trong một yêu cầu", () -> {
+            String loi = SerialUtils.loiKiemTraDoiTra(
+                    "SN-001, SN-002, SN-003", 3, List.of("SN-001", "SN-001"), List.of(), false);
+            xacNhanDung(loi != null && loi.contains("nhiều lần"),
+                    "Serial được chọn lặp phải bị chặn");
+        });
+
+        kiemTra("T48 Abnormal - Khóa an toàn lịch sử phiếu cũ không xác định Serial thiết bị đã nhận", () -> {
+            String loi = SerialUtils.loiKiemTraDoiTra(
+                    "SN-001, SN-002, SN-003", 3, List.of("SN-003"), List.of(), true);
+            xacNhanDung(loi != null && loi.contains("phiếu đổi/trả trước đây"),
+                    "Không suy đoán Serial của phiếu cũ");
+        });
+
+        kiemTra("T49 Abnormal - Không cho gửi phiếu nếu chưa chọn Serial/IMEI", () -> {
+            String loi = SerialUtils.loiKiemTraDoiTra(
+                    "SN-001, SN-002, SN-003", 3, List.of(), List.of(), false);
+            xacNhanDung(loi != null && loi.contains("chọn ít nhất một"),
+                    "Bắt buộc chọn thiết bị cụ thể");
+        });
+
+        kiemTra("T50 Abnormal - Không cho đổi/trả khi hóa đơn không lưu đủ Serial theo số lượng", () -> {
+            String loi = SerialUtils.loiKiemTraDoiTra(
+                    "SN-001, SN-002", 3, List.of("SN-001"), List.of(), false);
+            xacNhanDung(loi != null && loi.contains("chưa lưu đủ Serial"),
+                    "Thiếu Serial trên hóa đơn phải bị chặn");
+        });
+
+        kiemTra("T51 Abnormal - Không cho chọn Serial không thuộc hóa đơn gốc", () -> {
+            String loi = SerialUtils.loiKiemTraDoiTra(
+                    "SN-001, SN-002, SN-003", 3, List.of("SN-999"), List.of(), false);
+            xacNhanDung(loi != null && loi.contains("không thuộc dòng sản phẩm"),
+                    "Serial ngoài hóa đơn phải bị chặn");
+        });
+
     }
 
     /** Nhóm 5: Kiểm thử tính năng nâng cao (Excel .xlsx, QR, SĐT, Tiêu chí KM, Hoàn tác, Nhập tồn Excel: T35..T62). */
@@ -886,6 +942,25 @@ public class GreenHomeTestRunner {
                 chanSaiCK = ex.getMessage().contains("đúng bằng");
             }
             xacNhanDung(chanSaiCK, "Chuyển khoản lệch số tiền phải trả bị chặn");
+
+            xacNhanDung(BanHangBUS.coTheXacNhanThanhToan(
+                    PhuongThucThanhToan.TIEN_MAT, "5000000", phaiTra, false),
+                    "Cho phép bật nút khi tiền mặt đã nhập đủ");
+            xacNhanDung(!BanHangBUS.coTheXacNhanThanhToan(
+                    PhuongThucThanhToan.TIEN_MAT, "", phaiTra, false),
+                    "Không bật nút khi ô tiền mặt còn trống");
+            xacNhanDung(!BanHangBUS.coTheXacNhanThanhToan(
+                    PhuongThucThanhToan.TIEN_MAT, "4000000", phaiTra, false),
+                    "Không bật nút khi tiền mặt còn thiếu");
+            xacNhanDung(!BanHangBUS.coTheXacNhanThanhToan(
+                    PhuongThucThanhToan.CHUYEN_KHOAN, "5000000", phaiTra, false),
+                    "Không bật nút chuyển khoản khi chưa xác nhận đã nhận tiền");
+            xacNhanDung(BanHangBUS.coTheXacNhanThanhToan(
+                    PhuongThucThanhToan.CHUYEN_KHOAN, "5000000", phaiTra, true),
+                    "Cho phép bật nút chuyển khoản khi đã xác nhận nhận đủ tiền");
+            xacNhanDung(!BanHangBUS.coTheXacNhanThanhToan(
+                    PhuongThucThanhToan.CHUYEN_KHOAN, "5100000", phaiTra, true),
+                    "Không bật nút khi số tiền chuyển khoản không khớp");
         });
 
         kiemTra("T55 Normal - BanHangBUS tạo nội dung chuyển khoản & URL VietQR Timo (963388, 9021737673043, compact2, GreenHome)", () -> {
@@ -1214,6 +1289,75 @@ public class GreenHomeTestRunner {
             BanHangBUS.xuLyMaQuetHaiBuoc(dsAsus, gio2Buoc, "SP0018", null, null);
             BanHangBUS.xuLyMaQuetHaiBuoc(dsAsus, gio2Buoc, "SP0018", null, null);
             xacNhanBang(3, gio2Buoc.laySoLuong("SP0018"), "Quét SP0018 3 lần -> SL = 3");
+
+            // Bắt buộc đủ Serial cho từng máy trước khi được chuyển sang bước khách hàng.
+            GioHangDTO gioKiemTraSerial = new GioHangDTO();
+            gioKiemTraSerial.datSoLuong("SP0018", 2);
+            String canhBao0 = BanHangBUS.taoThongBaoSerialConThieu(
+                    gioKiemTraSerial.getSoLuongMap(), gioKiemTraSerial.getSerialMap());
+            xacNhanDung(canhBao0 != null && canhBao0.contains("SP0018") && canhBao0.contains("0/2"),
+                    "Chặn chuyển bước khi chưa quét Serial nào");
+            boolean chanChuyenBuoc = false;
+            try {
+                BanHangBUS.kiemTraDuSerial(gioKiemTraSerial.getSoLuongMap(), gioKiemTraSerial.getSerialMap());
+            } catch (IllegalArgumentException ex) {
+                chanChuyenBuoc = ex.getMessage().contains("Vui lòng quét đầy đủ Serial/IMEI");
+            }
+            xacNhanDung(chanChuyenBuoc, "Thông báo yêu cầu quét Serial khi còn thiếu");
+            xacNhanDung(canhBao0.contains("\n") && !canhBao0.contains("\\n"),
+                    "Thông báo thiếu Serial hiển thị xuống dòng đúng định dạng");
+
+            gioKiemTraSerial.datSerialTaiViTri("SP0018", 0, "SN-CHECK-0001");
+            String canhBao1 = BanHangBUS.taoThongBaoSerialConThieu(
+                    gioKiemTraSerial.getSoLuongMap(), gioKiemTraSerial.getSerialMap());
+            xacNhanDung(canhBao1 != null && canhBao1.contains("1/2"),
+                    "Chặn chuyển bước khi mới quét 1/2 Serial");
+            gioKiemTraSerial.datSerialTaiViTri("SP0018", 1, "SN-CHECK-0002");
+            xacNhanDung(BanHangBUS.taoThongBaoSerialConThieu(
+                    gioKiemTraSerial.getSoLuongMap(), gioKiemTraSerial.getSerialMap()) == null,
+                    "Cho phép chuyển bước khi đã đủ 2/2 Serial");
+
+            // Kiểm tra lại dữ liệu Serial ở tầng BUS, kể cả khi bỏ qua giao diện.
+            String loiTrungCungSP = BanHangBUS.taoThongBaoSerialConThieu(
+                    Map.of("SP0018", 2),
+                    Map.of("SP0018", "SN-CHECK-0001, sn-check-0001"));
+            xacNhanDung(loiTrungCungSP != null && loiTrungCungSP.contains("bị trùng"),
+                    "Chặn Serial trùng trong cùng một sản phẩm, không phân biệt hoa thường");
+
+            String loiTrungKhacSP = BanHangBUS.taoThongBaoSerialConThieu(
+                    Map.of("SP0018", 1, "SP0019", 1),
+                    Map.of("SP0018", "SN-CHECK-DUP-01", "SP0019", "sn-check-dup-01"));
+            xacNhanDung(loiTrungKhacSP != null && loiTrungKhacSP.contains("bị trùng"),
+                    "Chặn Serial trùng giữa hai sản phẩm khác nhau");
+
+            String loiSerialRong = BanHangBUS.taoThongBaoSerialConThieu(
+                    Map.of("SP0018", 2),
+                    Map.of("SP0018", "SN-CHECK-0001, "));
+            xacNhanDung(loiSerialRong != null && loiSerialRong.contains("Serial/IMEI trống"),
+                    "Chặn token Serial rỗng trong danh sách quét");
+
+            String loiSerialQuaDai = BanHangBUS.taoThongBaoSerialConThieu(
+                    Map.of("SP0018", 1),
+                    Map.of("SP0018", "S".repeat(101)));
+            xacNhanDung(loiSerialQuaDai != null && loiSerialQuaDai.contains("không hợp lệ"),
+                    "Chặn Serial vượt quá 100 ký tự");
+
+            String loiKyTuPhanCach = BanHangBUS.taoThongBaoSerialConThieu(
+                    Map.of("SP0018", 1),
+                    Map.of("SP0018", "SN-CHECK-01;SN-CHECK-02"));
+            xacNhanDung(loiKyTuPhanCach != null && loiKyTuPhanCach.contains("không hợp lệ"),
+                    "Chặn ký tự phân cách gây sai lệch khi đọc Serial đổi trả");
+
+            String loiThuaSerial = BanHangBUS.taoThongBaoSerialConThieu(
+                    Map.of("SP0018", 1),
+                    Map.of("SP0018", "SN-CHECK-0001, SN-CHECK-0002"));
+            xacNhanDung(loiThuaSerial != null && loiThuaSerial.contains("số lượng mua chỉ là 1"),
+                    "Chặn số Serial nhiều hơn số lượng sản phẩm");
+
+            xacNhanDung(BanHangBUS.taoThongBaoSerialConThieu(
+                    Map.of("SP0018", 1, "SP0019", 1),
+                    Map.of("SP0018", "SN-CHECK-VALID-01", "SP0019", "SN-CHECK-VALID-02")) == null,
+                    "Chấp nhận Serial riêng biệt, hợp lệ cho nhiều sản phẩm");
 
             // Chưa chọn dòng SP mà quét Serial -> nhắc chọn dòng
             KetQuaQuetDTO kqChuaChon = BanHangBUS.xuLyMaQuetHaiBuoc(dsAsus, gio2Buoc, "SN-A1505VA-2601", null, null);
