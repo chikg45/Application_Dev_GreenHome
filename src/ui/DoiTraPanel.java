@@ -290,13 +290,13 @@ public class DoiTraPanel extends JPanel implements HoTroPhimTat {
 
         for (DoiTraDTO.Phieu p : dsTatCaPhieu) {
             String tenTrangThai = p.getTrangThai().getTenHienThi();
-            String tenTinhTrang = p.getTinhTrangSP().getTenHienThi();
-            String tenHuong = p.getHuongXuLy().getTenHienThi();
+            String tenTinhTrang = p.getMoTaTinhTrang();
+            String tenHuong = p.getMoTaHuongXuLy();
             String ngayLapStr = p.getNgayLap().format(DINH_DANG_GIO);
 
-            boolean khopTinhTrang = "Tất cả tình trạng SP".equals(tinhTrangLoc) || tenTinhTrang.equals(tinhTrangLoc);
+            boolean khopTinhTrang = "Tất cả tình trạng SP".equals(tinhTrangLoc) || java.util.Arrays.stream(enums.TinhTrangKhiDoiTra.values()).anyMatch(t -> t.getTenHienThi().equals(tinhTrangLoc) && p.coTinhTrang(t));
             boolean khopTT = "Tất cả trạng thái".equals(trangThaiLoc) || tenTrangThai.equals(trangThaiLoc);
-            boolean khopHuong = "Tất cả hướng xử lý".equals(huongLoc) || tenHuong.equals(huongLoc);
+            boolean khopHuong = "Tất cả hướng xử lý".equals(huongLoc) || java.util.Arrays.stream(enums.HinhThucXuLy.values()).anyMatch(h -> h.getTenHienThi().equals(huongLoc) && p.coHuongXuLy(h));
             boolean khopTK = tuKhoa.isEmpty()
                     || p.getMaPhieu().toLowerCase().contains(tuKhoa)
                     || p.getMaHD().toLowerCase().contains(tuKhoa)
@@ -318,15 +318,15 @@ public class DoiTraPanel extends JPanel implements HoTroPhimTat {
             BigDecimal hoan = p.getTongTienHoan();
             String hienThiTienHoan = hoan.signum() > 0
                     ? UiTheme.dinhDangTien(hoan)
-                    : "0 đ (Đổi mới)";
+                    : "0 đ";
             mdlBang.addRow(new Object[]{
                 p.getMaPhieu(),
                 p.getMaHD(),
                 p.getTomTatSanPham().isEmpty() ? "—" : p.getTomTatSanPham(),
                 p.getTenLienHe(),
                 p.getSdtLienHe(),
-                p.getTinhTrangSP().getTenHienThi(),
-                p.getHuongXuLy().getTenHienThi(),
+                p.getMoTaTinhTrang(),
+                p.getMoTaHuongXuLy(),
                 hienThiTienHoan,
                 p.getTrangThai().getTenHienThi(),
                 p.getNgayLap().format(DINH_DANG_GIO)
