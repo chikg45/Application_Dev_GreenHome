@@ -123,7 +123,9 @@ public final class HuongDanDialog {
             case "Bán hàng" -> """
                 • Bước 1 — Quét Mã sản phẩm & Serial/IMEI (Quy trình quét 2 lần):
                   - Lần 1 (Quét Mã SP, VD: SP0018): Hệ thống tự bật ngay màn hình danh sách sản phẩm và thêm sản phẩm vào danh sách mua.
-                  - Lần 2 (Quét Serial/IMEI): Nhấn chọn dòng sản phẩm vừa thêm trong danh sách bên phải rồi quét mã Serial/IMEI.
+                  - Lần 2 (Quét tem Serial/IMEI): Nhấn chọn dòng sản phẩm vừa thêm rồi quét tem nội bộ dạng MA_SP|SERIAL (VD: SP0018|SN-A1505VA-2601).
+                  - Nếu mã SP trên tem khác mã SP đang chọn, hoặc tem thiếu mã SP, hệ thống từ chối và yêu cầu quét lại. Chỉ phần Serial được gán vào giỏ và lưu hóa đơn.
+                  - Tem phải được dán đúng thiết bị; không xác minh được Serial nhà sản xuất nếu không có dữ liệu kho theo từng máy.
                   - Khi mua nhiều hơn 1 sản phẩm cùng loại (SL > 1):
                     + Cách 1 (Dropdown từng sản phẩm): Nhấn vào ký hiệu [+] trên dòng sản phẩm để xổ xuống từng máy (#1, #2, #3...) và nhấn chọn từng máy để quét hoặc xóa riêng Serial của máy đó.
                     + Cách 2 (Quét liên tiếp): Không nhấn dropdown mà chỉ nhấn chọn dòng sản phẩm, sau đó quét Serial liên tiếp nhiều lần cho đến khi đủ số lượng cần quét.

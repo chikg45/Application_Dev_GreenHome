@@ -1396,17 +1396,17 @@ public class GreenHomeTestRunner {
                     "Chấp nhận Serial riêng biệt, hợp lệ cho nhiều sản phẩm");
 
             // Chưa chọn dòng SP mà quét Serial -> nhắc chọn dòng
-            KetQuaQuetDTO kqChuaChon = BanHangBUS.xuLyMaQuetHaiBuoc(dsAsus, gio2Buoc, "SN-A1505VA-2601", null, null);
+            KetQuaQuetDTO kqChuaChon = BanHangBUS.xuLyMaQuetHaiBuoc(dsAsus, gio2Buoc, "SP0018|SN-A1505VA-2601", null, null);
             xacNhanDung(!kqChuaChon.isThanhCong(), "Chưa nhấn chọn dòng SP thì không tự gắn nhầm Serial");
 
             // Mở dropdown nhấn chọn riêng Máy #2 (index 1) trước -> gắn đúng vị trí #2
-            BanHangBUS.xuLyMaQuetHaiBuoc(dsAsus, gio2Buoc, "SN-A1505VA-2602", "SP0018", 1);
+            BanHangBUS.xuLyMaQuetHaiBuoc(dsAsus, gio2Buoc, "SP0018|SN-A1505VA-2602", "SP0018", 1);
             xacNhanBang("SN-A1505VA-2602", gio2Buoc.laySerialTaiViTri("SP0018", 1), "Gắn đúng Serial cho Máy #2 trong dropdown");
             xacNhanBang("", gio2Buoc.laySerialTaiViTri("SP0018", 0), "Máy #1 vẫn đang trống");
 
             // Không nhấn dropdown, chỉ nhấn chọn dòng cha (viTri = null) -> quét liên tiếp lấp đầy Máy #1 rồi Máy #3
-            BanHangBUS.xuLyMaQuetHaiBuoc(dsAsus, gio2Buoc, "SN-A1505VA-2601", "SP0018", null);
-            BanHangBUS.xuLyMaQuetHaiBuoc(dsAsus, gio2Buoc, "SN-A1505VA-2603", "SP0018", null);
+            BanHangBUS.xuLyMaQuetHaiBuoc(dsAsus, gio2Buoc, "SP0018|SN-A1505VA-2601", "SP0018", null);
+            BanHangBUS.xuLyMaQuetHaiBuoc(dsAsus, gio2Buoc, "SP0018|SN-A1505VA-2603", "SP0018", null);
             xacNhanBang("SN-A1505VA-2601, SN-A1505VA-2602, SN-A1505VA-2603", gio2Buoc.laySerial("SP0018"),
                     "3 Serial cùng loại được phân cách chuẩn bởi dấu phẩy");
             xacNhanBang("SN-A1505VA-2601, SN-A1505VA-2602, SN-A1505VA-2603",

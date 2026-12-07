@@ -93,7 +93,7 @@ public class ChonSanPhamPanel extends JPanel {
     private final Set<String> moRongDropdownSet = new HashSet<>();
 
     private static final String GOI_Y_O_QUET =
-            "Quét bằng Camera (cáp USB iOS/Android, Webcam) hoặc nhập Mã SP / Serial...";
+            "Quét Mã SP, chọn dòng, rồi quét tem MA_SP|SERIAL...";
 
     // Thanh trạng thái quét, ô nhận mã & nút bật Camera quét QR trực tiếp
     private final JLabel lblTrangThaiQuet = UiTheme.taoNhan(
@@ -117,7 +117,7 @@ public class ChonSanPhamPanel extends JPanel {
         }
     };
     private final JLabel lblSanPhamVuaThem = UiTheme.taoNhan(
-            "Quét Mã SP để thêm vào danh sách · Nhấn chọn SP rồi quét Serial (F1 xem hướng dẫn)",
+            "Quét Mã SP · Chọn dòng · Quét tem MA_SP|SERIAL (F1 xem hướng dẫn)",
             13, Font.BOLD, UiTheme.TEXT_MUTED);
 
     // Khu vực danh mục sản phẩm bên trái
@@ -264,7 +264,7 @@ public class ChonSanPhamPanel extends JPanel {
                 new LineBorder(UiTheme.BRAND_EMERALD, 1, true),
                 new EmptyBorder(6, 12, 6, 12)));
         txtQuetMa.setFocusTraversalKeysEnabled(false);
-        txtQuetMa.setToolTipText("Quét bằng Camera (cáp USB iOS/Android, Webcam) hoặc nhập Mã SP / Serial — tự động nhận diện vào danh sách");
+        txtQuetMa.setToolTipText("Lần 1: SP0018; lần 2: chọn dòng rồi quét SP0018|SN-A1505VA-2601");
 
         txtQuetMa.addActionListener(e -> xuLyQuetTuONhap(false));
         txtQuetMa.addKeyListener(new KeyAdapter() {
@@ -370,7 +370,7 @@ public class ChonSanPhamPanel extends JPanel {
     /**
      * Tự động nhận dạng chuỗi vừa xuất hiện trên thanh quét mà không cần đợi Enter:
      * - Khớp chính xác Mã SP / Model -> thêm ngay vào danh sách.
-     * - Chuỗi Serial/IMEI được quét nhanh hoặc dán từ điện thoại -> gắn ngay vào dòng SP đang chọn.
+     * - Tem MA_SP|SERIAL được quét nhanh hoặc dán -> BUS kiểm tra mã SP trước khi gán Serial.
      */
     private void tuDongNhanDangTrenOQuet() {
         if (dangCapNhatOQuet || daXuLyOQuet) {
@@ -717,7 +717,7 @@ public class ChonSanPhamPanel extends JPanel {
             tblGioHang.repaint();
             SanPham sp = timSanPhamTheoMa(info.maSP);
             String ten = sp == null ? info.maSP : sp.getTenSP();
-            hienThiThongDiep("Đang chọn: " + ten + " — Sản phẩm #" + (info.viTriMay + 1) + " (hãy quét Serial/IMEI)", true);
+            hienThiThongDiep("Đang chọn: " + ten + " — Sản phẩm #" + (info.viTriMay + 1) + " (quét tem " + maSPDangChon + "|SERIAL)", true);
             duaConTroVeOQuetMa();
             return;
         }
@@ -743,7 +743,7 @@ public class ChonSanPhamPanel extends JPanel {
         SanPham sp = timSanPhamTheoMa(info.maSP);
         String ten = sp == null ? info.maSP : sp.getTenSP();
         int daCo = BanHangBUS.demSoSerial(gioHang.laySerial(info.maSP));
-        hienThiThongDiep("Đang chọn: " + ten + " — quét Serial (" + daCo + "/" + sl + ")", true);
+        hienThiThongDiep("Đang chọn: " + ten + " — quét tem " + maSPDangChon + "|SERIAL (" + daCo + "/" + sl + ")", true);
         duaConTroVeOQuetMa();
     }
 
