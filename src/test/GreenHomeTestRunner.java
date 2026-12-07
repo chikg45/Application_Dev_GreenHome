@@ -50,6 +50,7 @@ import com.google.zxing.common.BitMatrix;
 import java.awt.Image;
 import java.awt.image.BufferedImage;
 import util.ExcelXlsx;
+import util.SerialUtils;
 import util.MatKhau;
 import util.MayQuetCamera;
 import util.QuanLyHoanTac;
@@ -440,6 +441,61 @@ public class GreenHomeTestRunner {
             PhieuDoiTra pTruoc = new PhieuDoiTra();
             pTruoc.setNgayLap(ngayMua.minusHours(1));
             xacNhanDung(!bus.kiemTraTrongHan7Ngay(pTruoc, ngayMua), "Trước thời điểm mua -> không hợp lệ");
+        });
+
+        kiemTra("T44 Normal - Tách danh sách Serial theo dấu phẩy/chấm phẩy/xuống dòng và bỏ khoảng trắng", () -> {
+            List<String> serials = SerialUtils.tachDanhSach(" SN-001, SN-002 ;\nSN-003 | SN-004 ");
+            xacNhanBang(4, serials.size(), "Tách đủ 4 Serial");
+            xacNhanBang("SN-001", serials.get(0), "Trim Serial đầu");
+            xacNhanBang("SN-004", serials.get(3), "Tách được dấu |");
+        });
+
+        kiemTra("T45 Normal - Khách mua 3 máy, chọn đúng 1 Serial cụ thể để đổi/trả", () -> {
+            String loi = SerialUtils.loiKiemTraDoiTra(
+                    "SN-001, SN-002, SN-003", 3, List.of("SN-002"), List.of(), false);
+            xacNhanBang(null, loi, "Chỉ chọn SN-002 trong 3 máy là hợp lệ");
+        });
+
+        kiemTra("T46 Abnormal - Không cho chọn Serial đã có phiếu Chờ duyệt/Đã duyệt", () -> {
+            String loi = SerialUtils.loiKiemTraDoiTra(
+                    "SN-001, SN-002, SN-003", 3, List.of("SN-002"), List.of("SN-002"), false);
+            xacNhanDung(loi != null && loi.contains("đã có phiếu"),
+                    "Serial đã được giữ chỗ phải bị chặn");
+        });
+
+        kiemTra("T47 Abnormal - Không cho chọn trùng cùng một Serial trong một yêu cầu", () -> {
+            String loi = SerialUtils.loiKiemTraDoiTra(
+                    "SN-001, SN-002, SN-003", 3, List.of("SN-001", "SN-001"), List.of(), false);
+            xacNhanDung(loi != null && loi.contains("nhiều lần"),
+                    "Serial được chọn lặp phải bị chặn");
+        });
+
+        kiemTra("T48 Abnormal - Khóa an toàn lịch sử phiếu cũ không xác định Serial thiết bị đã nhận", () -> {
+            String loi = SerialUtils.loiKiemTraDoiTra(
+                    "SN-001, SN-002, SN-003", 3, List.of("SN-003"), List.of(), true);
+            xacNhanDung(loi != null && loi.contains("phiếu đổi/trả trước đây"),
+                    "Không suy đoán Serial của phiếu cũ");
+        });
+
+        kiemTra("T49 Abnormal - Không cho gửi phiếu nếu chưa chọn Serial/IMEI", () -> {
+            String loi = SerialUtils.loiKiemTraDoiTra(
+                    "SN-001, SN-002, SN-003", 3, List.of(), List.of(), false);
+            xacNhanDung(loi != null && loi.contains("chọn ít nhất một"),
+                    "Bắt buộc chọn thiết bị cụ thể");
+        });
+
+        kiemTra("T50 Abnormal - Không cho đổi/trả khi hóa đơn không lưu đủ Serial theo số lượng", () -> {
+            String loi = SerialUtils.loiKiemTraDoiTra(
+                    "SN-001, SN-002", 3, List.of("SN-001"), List.of(), false);
+            xacNhanDung(loi != null && loi.contains("chưa lưu đủ Serial"),
+                    "Thiếu Serial trên hóa đơn phải bị chặn");
+        });
+
+        kiemTra("T51 Abnormal - Không cho chọn Serial không thuộc hóa đơn gốc", () -> {
+            String loi = SerialUtils.loiKiemTraDoiTra(
+                    "SN-001, SN-002, SN-003", 3, List.of("SN-999"), List.of(), false);
+            xacNhanDung(loi != null && loi.contains("không thuộc dòng sản phẩm"),
+                    "Serial ngoài hóa đơn phải bị chặn");
         });
 
         kiemTra("T31 Normal - DT-05 hoàn tiền đúng theo đơn giá thực trả đã trừ giảm giá (HOAN_TIEN vs DOI_SAN_PHAM)", () -> {
