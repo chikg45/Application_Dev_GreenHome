@@ -886,6 +886,25 @@ public class GreenHomeTestRunner {
                 chanSaiCK = ex.getMessage().contains("đúng bằng");
             }
             xacNhanDung(chanSaiCK, "Chuyển khoản lệch số tiền phải trả bị chặn");
+
+            xacNhanDung(BanHangBUS.coTheXacNhanThanhToan(
+                    PhuongThucThanhToan.TIEN_MAT, "5000000", phaiTra, false),
+                    "Cho phép bật nút khi tiền mặt đã nhập đủ");
+            xacNhanDung(!BanHangBUS.coTheXacNhanThanhToan(
+                    PhuongThucThanhToan.TIEN_MAT, "", phaiTra, false),
+                    "Không bật nút khi ô tiền mặt còn trống");
+            xacNhanDung(!BanHangBUS.coTheXacNhanThanhToan(
+                    PhuongThucThanhToan.TIEN_MAT, "4000000", phaiTra, false),
+                    "Không bật nút khi tiền mặt còn thiếu");
+            xacNhanDung(!BanHangBUS.coTheXacNhanThanhToan(
+                    PhuongThucThanhToan.CHUYEN_KHOAN, "5000000", phaiTra, false),
+                    "Không bật nút chuyển khoản khi chưa xác nhận đã nhận tiền");
+            xacNhanDung(BanHangBUS.coTheXacNhanThanhToan(
+                    PhuongThucThanhToan.CHUYEN_KHOAN, "5000000", phaiTra, true),
+                    "Cho phép bật nút chuyển khoản khi đã xác nhận nhận đủ tiền");
+            xacNhanDung(!BanHangBUS.coTheXacNhanThanhToan(
+                    PhuongThucThanhToan.CHUYEN_KHOAN, "5100000", phaiTra, true),
+                    "Không bật nút khi số tiền chuyển khoản không khớp");
         });
 
         kiemTra("T55 Normal - BanHangBUS tạo nội dung chuyển khoản & URL VietQR Timo (963388, 9021737673043, compact2, GreenHome)", () -> {
