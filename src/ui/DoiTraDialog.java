@@ -661,7 +661,7 @@ public final class DoiTraDialog {
                 lblLoiSerial.setText("! Lịch sử đổi/trả cũ chưa xác định được Serial của từng thiết bị. "
                         + "Vui lòng đối chiếu với Quản lý trước khi tiếp tục.");
             } else {
-                lblLoiSerial.setText(" ");
+                lblLoiSerial.setText("! Vui lòng chọn ít nhất một Serial/IMEI của thiết bị cần đổi/trả.");
             }
             capNhatSoLuongChon();
         }
