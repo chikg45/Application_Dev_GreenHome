@@ -1229,6 +1229,8 @@ public class GreenHomeTestRunner {
                 chanChuyenBuoc = ex.getMessage().contains("Vui lòng quét đầy đủ Serial/IMEI");
             }
             xacNhanDung(chanChuyenBuoc, "Thông báo yêu cầu quét Serial khi còn thiếu");
+            xacNhanDung(canhBao0.contains("\n") && !canhBao0.contains("\\n"),
+                    "Thông báo thiếu Serial hiển thị xuống dòng đúng định dạng");
 
             gioKiemTraSerial.datSerialTaiViTri("SP0018", 0, "SN-CHECK-0001");
             String canhBao1 = BanHangBUS.taoThongBaoSerialConThieu(
