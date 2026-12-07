@@ -46,25 +46,20 @@ Green Home tích hợp sẵn bộ giải mã QR/Barcode (**ZXing**) đọc trự
 
 ---
 
-## 3. Quy trình quét 2 lần (Mã sản phẩm → Serial/IMEI) & Dropdown từng máy
+## 3. Quét một lần tem ghép Mã SP và Serial/IMEI
 
-Toàn bộ **50 sản phẩm và bộ 3 Serial/IMEI mỗi sản phẩm** nằm gọn trong file [`database/Ma_vach/Bang_Ma_Quet_GreenHome.html`](database/Ma_vach/Bang_Ma_Quet_GreenHome.html) (có thể mở trên màn hình khác hoặc bấm **In A4 / Lưu PDF**):
-1. **Lần 1 — Quét Mã sản phẩm** (VD: `SP0018`):
-   - Mã hiển thị ngay trên thanh quét phía trên, thêm sản phẩm vào danh sách mua và tô sáng ngay sản phẩm đó trong danh mục bên trái.
-2. **Lần 2 — Nhấn vào dòng sản phẩm để quét Serial/IMEI (không cần tắt cửa sổ Camera):**
-   - **Khi mua 1 sản phẩm (`SL = 1`):** Nhấn vào dòng sản phẩm đó rồi quét mã Serial/IMEI.
-   - **Khi mua nhiều sản phẩm cùng loại khác Serial (`SL > 1`):**
-     - **Cách 1 (Mở dropdown từng sản phẩm):** Nhấn vào **`[+]`** trên dòng sản phẩm để xổ xuống từng dòng con (`• Sản phẩm #1`, `• Sản phẩm #2`, `• Sản phẩm #3`...), nhấn vào từng dòng con để quét hoặc xóa riêng Serial của máy đó.
-     - **Cách 2 (Quét liên tiếp nhanh):** Không nhấn mở dropdown mà chỉ nhấn vào dòng sản phẩm đó, sau đó quét liên tiếp nhiều lần cho đến khi đủ số lượng Serial cần quét.
-3. **Xuất hóa đơn:** Khi khách mua nhiều sản phẩm cùng loại khác Serial, toàn bộ các mã Serial trên hóa đơn được **phân cách gọn gàng bởi dấu phẩy** (`[SN: SN1, SN2, SN3]`).
-4. **Nhấn phím `F1`** bất kỳ lúc nào trong ứng dụng để xem hướng dẫn chi tiết và bảng phím tắt.
+1. Quét QR chứa `MA_SP|SERIAL`, ví dụ `SP0018|SN-A1505VA-2601`. Mã sản phẩm xác định dòng, Serial được gắn ngay vào giỏ.
+2. Quét tem khác cùng loại để tăng số lượng; tem trùng bị từ chối. Nếu đã thêm thủ công hoặc xóa Serial, tem sẽ điền ô trống trước. Dùng `[+]` để xem từng thiết bị.
+3. Serial chỉ nằm trong giỏ cho đến khi thanh toán thành công. Hủy giỏ không ghi Serial vào SQL Server. Hóa đơn vẫn lưu Serial gốc, phân cách bằng dấu phẩy.
+4. Tạo ảnh QR mẫu offline bằng lớp `test.QuetMotLanTest`: chạy với tham số `--tem SP0018 SN-A1505VA-2601` (ảnh `tem-ghep.png` ở thư mục chạy). Bảng mã cũ trong `database/Ma_vach` chỉ dùng để tham khảo mã SP/Serial riêng, không quét trực tiếp theo luồng mới.
+5. Nhấn `F1` để xem hướng dẫn trong ứng dụng.
 
 ---
 
 ## 4. Tóm tắt kiến trúc 3 tầng OOP
 
 - **`ui` (Giao diện Swing):** Chỉ hiển thị dữ liệu, bắt sự kiện chuột/phím/camera (`QuetCameraDialog`) và gọi xuống `bus`. Tuyệt đối không import `dao` hay `java.sql`.
-- **`bus` (Nghiệp vụ):** Chứa toàn bộ luật nghiệp vụ, kiểm tra hợp lệ, phân quyền (`SecurityException`), quy trình quét 2 bước, tính giá / khuyến mãi `KM-05` / điểm `TD-01..TD-06` / đổi trả 7 ngày `DT-01..DT-07`.
+- **`bus` (Nghiệp vụ):** Chứa toàn bộ luật nghiệp vụ, kiểm tra hợp lệ, phân quyền (`SecurityException`), quy trình quét tem ghép một lần, tính giá / khuyến mãi `KM-05` / điểm `TD-01..TD-06` / đổi trả 7 ngày `DT-01..DT-07`.
 - **`dao` + `connectDB` (Truy cập dữ liệu):** 11 lớp DAO đối xứng 1-1 với 11 lớp BUS, thực thi `PreparedStatement` và `Transaction` (`SERIALIZABLE`) trên 17 bảng chuẩn 3NF của SQL Server (`QuanLyBanHang`).
 - **`util` (Tiện ích độc lập):** `MayQuetCamera` (DirectShow + ZXing), `ExcelXlsx`, `MatKhau`, `TaiAnhVietQR`, `QuanLyHoanTac`, `PhienDangNhap`, `HoTroPhimTat`.
 - **`entity` (15 thực thể OOP):** Đóng gói chặt trong setter, có Copy Constructor và phương thức nội tại (`SanPham.getSoLuongCoTheBan()`, `KhachHang.tinhDiemCongThem()`, `HoaDon.tinhGiaChuaThueVAT()`, `PhieuDoiTra.kiemTraTrongHan7Ngay()`...).
