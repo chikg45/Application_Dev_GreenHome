@@ -563,6 +563,85 @@ public class BanHangBUS {
                 "Không nhận diện được mã: " + maChuan);
     }
 
+    /** Tem gộp: MA_SP|SERIAL hoặc mã SP 6 ký tự (SP0001) nối trực tiếp Serial. */
+    public static LoaiMaQuet phanLoaiMaQuetMotLan(List<SanPham> dsSanPham, String maQuet) {
+        String ma = maQuet == null ? "" : maQuet.trim();
+        if (ma.contains("|") || ma.matches("(?i)SP[0-9]{4}.*")) {
+            return LoaiMaQuet.MA_SAN_PHAM;
+        }
+        return phanLoaiMaQuet(dsSanPham, ma);
+    }
+
+    /**
+     * Quét đúng một tem chứa mã SP và Serial thật, thêm một thiết bị vào giỏ.
+     * Ví dụ SP0018352981110126013 hoặc SP0018|352981110126013.
+     * Không tự sinh Serial, không ghi CSDL trước thanh toán.
+     * Luồng quét Serial riêng chỉ giữ lại để sửa/bổ sung cho máy đã chọn thủ công.
+     */
+    public static KetQuaQuetDTO xuLyMaQuetMotLan(List<SanPham> dsSanPham,
+            GioHangDTO gioHang, String maQuet, String maSPDangChon, Integer viTriMayDangChon) {
+        String ma = maQuet == null ? "" : maQuet.trim();
+        if (gioHang == null || ma.isEmpty() || ma.length() > 128 || chuaKyTuDieuKhien(ma)) {
+            throw new IllegalArgumentException("Mã quét không hợp lệ.");
+        }
+        String maSP;
+        String serial;
+        if (ma.contains("|")) {
+            String[] phan = ma.split("\\|", -1);
+            if (phan.length != 2 || phan[0].isBlank() || phan[1].isBlank()) {
+                throw new IllegalArgumentException("Tem phải có dạng MA_SP|SERIAL.");
+            }
+            maSP = phan[0].trim();
+            serial = phan[1].trim();
+        } else if (timSanPhamTheoMaQuet(dsSanPham, ma) != null) {
+            throw new IllegalArgumentException("Tem chỉ có mã sản phẩm, còn thiếu Serial/IMEI.");
+        } else if (ma.matches("(?i)SP[0-9]{4}.*")) {
+            maSP = ma.substring(0, 6);
+            serial = ma.substring(6);
+        } else {
+            // Giữ thao tác sửa Serial của thiết bị đã chọn, không thêm sản phẩm mới.
+            if (maSPDangChon != null && phanLoaiMaQuet(dsSanPham, ma) == LoaiMaQuet.SERIAL_IMEI) {
+                return xuLyMaQuetHaiBuoc(dsSanPham, gioHang, ma, maSPDangChon, viTriMayDangChon);
+            }
+            throw new IllegalArgumentException("Hãy quét tem chứa cả mã SP và Serial/IMEI.");
+        }
+        SanPham sp = null;
+        if (dsSanPham != null) {
+            for (SanPham item : dsSanPham) {
+                if (item.getMaSP() != null && item.getMaSP().equalsIgnoreCase(maSP)) {
+                    sp = item;
+                    break;
+                }
+            }
+        }
+        if (sp == null) {
+            throw new IllegalArgumentException("Không tìm thấy sản phẩm trên tem: " + maSP);
+        }
+        if (sp.getTinhTrang() == TinhTrangSP.NgungBan) {
+            throw new IllegalArgumentException(sp.getTenSP() + " đã ngừng bán.");
+        }
+        if (serial.isBlank() || serial.length() > 100 || serial.contains(",")
+                || serial.contains(";") || serial.contains("|") || chuaKyTuDieuKhien(serial)
+                || !serial.matches("[!-~]+")) {
+            throw new IllegalArgumentException("Serial/IMEI trên tem bị thiếu hoặc không hợp lệ.");
+        }
+        String maChinh = sp.getMaSP();
+        int slCu = gioHang.laySoLuong(maChinh);
+        int slMoi = slCu + 1;
+        kiemTraSoLuongHopLe(sp, slMoi);
+        // Kiểm tra trước khi cập nhật, để tem sai/trùng không làm tăng số lượng.
+        kiemTraKhongTrungSerialKhacViTri(gioHang, maChinh, -1, serial);
+        String serialCu = gioHang.laySerial(maChinh);
+        int doDaiMoi = serialCu.length() + (serialCu.isEmpty() ? 0 : 2) + serial.length();
+        if (doDaiMoi > 500) {
+            throw new IllegalArgumentException("Danh sách Serial/IMEI vượt giới hạn 500 ký tự của CSDL. Hãy tách đơn hàng.");
+        }
+        gioHang.datSoLuong(maChinh, slMoi);
+        gioHang.datSerialTaiViTri(maChinh, slCu, serial);
+        return new KetQuaQuetDTO(true, LoaiMaQuet.MA_SAN_PHAM, ma, maChinh,
+                "Đã thêm: " + sp.getTenSP() + " (SL: " + slMoi + ") · Serial/IMEI: " + serial);
+    }
+
     /** Hỗ trợ xử lý quét tự động tương thích cho kiểm thử đơn vị tầng BUS. */
     public static KetQuaQuetDTO xuLyMaQuetTuDong(List<SanPham> dsSanPham,
                                                  GioHangDTO gioHang,

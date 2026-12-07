@@ -61,12 +61,9 @@ import javax.swing.text.JTextComponent;
 import ui.theme.UiTheme;
 
 /**
- * Màn hình 1 của quy trình Bán hàng (Quét 2 lần rõ ràng, dễ kiểm soát):
- * 1. Quét Mã sản phẩm -> hiển thị ngay mã vừa quét trên thanh quét phía trên, thêm vào danh sách mua
- *    và tô sáng sản phẩm tương ứng trên danh mục.
- * 2. Nhấn vào dòng sản phẩm trong danh sách để quét Serial/IMEI:
- *    - Nếu SL > 1 và nhấn [+] -> xổ xuống từng sản phẩm (#1, #2, #3...) để chọn quét chi tiết từng cái.
- *    - Nếu không nhấn [+] mà chỉ nhấn vào dòng sản phẩm -> quét liên tiếp nhiều lần đến khi đủ số lượng Serial.
+ * Màn hình chọn sản phẩm: quét một tem chứa cả mã SP và Serial/IMEI.
+ * Mỗi lượt quét hợp lệ thêm đúng một máy và Serial thật vào giỏ.
+ * Các thao tác thêm thủ công, xem và sửa Serial từng máy vẫn giữ nguyên.
  */
 public class ChonSanPhamPanel extends JPanel {
 
@@ -93,7 +90,7 @@ public class ChonSanPhamPanel extends JPanel {
     private final Set<String> moRongDropdownSet = new HashSet<>();
 
     private static final String GOI_Y_O_QUET =
-            "Quét bằng Camera (cáp USB iOS/Android, Webcam) hoặc nhập Mã SP / Serial...";
+            "Quét tem Mã SP + Serial/IMEI (một lần)...";
 
     // Thanh trạng thái quét, ô nhận mã & nút bật Camera quét QR trực tiếp
     private final JLabel lblTrangThaiQuet = UiTheme.taoNhan(
@@ -117,7 +114,7 @@ public class ChonSanPhamPanel extends JPanel {
         }
     };
     private final JLabel lblSanPhamVuaThem = UiTheme.taoNhan(
-            "Quét Mã SP để thêm vào danh sách · Nhấn chọn SP rồi quét Serial (F1 xem hướng dẫn)",
+            "Quét một lần: thêm SP + Serial/IMEI trên tem · F1 xem hướng dẫn",
             13, Font.BOLD, UiTheme.TEXT_MUTED);
 
     // Khu vực danh mục sản phẩm bên trái
@@ -150,7 +147,6 @@ public class ChonSanPhamPanel extends JPanel {
     private boolean vuaDanChuoiQuet = false;
     private boolean dangCapNhatOQuet = false;
     private boolean daXuLyOQuet = false;
-    private long mocXuLyCuoiMs = 0L;
 
     private final KeyEventDispatcher boBatMaToanManHinh = this::xuLyPhimToanManHinh;
     private boolean daDangKyBatPhim;
@@ -264,7 +260,7 @@ public class ChonSanPhamPanel extends JPanel {
                 new LineBorder(UiTheme.BRAND_EMERALD, 1, true),
                 new EmptyBorder(6, 12, 6, 12)));
         txtQuetMa.setFocusTraversalKeysEnabled(false);
-        txtQuetMa.setToolTipText("Quét bằng Camera (cáp USB iOS/Android, Webcam) hoặc nhập Mã SP / Serial — tự động nhận diện vào danh sách");
+        txtQuetMa.setToolTipText("Tem SP0018|352981110126013 hoặc SP0018352981110126013");
 
         txtQuetMa.addActionListener(e -> xuLyQuetTuONhap(false));
         txtQuetMa.addKeyListener(new KeyAdapter() {
@@ -369,8 +365,8 @@ public class ChonSanPhamPanel extends JPanel {
 
     /**
      * Tự động nhận dạng chuỗi vừa xuất hiện trên thanh quét mà không cần đợi Enter:
-     * - Khớp chính xác Mã SP / Model -> thêm ngay vào danh sách.
-     * - Chuỗi Serial/IMEI được quét nhanh hoặc dán từ điện thoại -> gắn ngay vào dòng SP đang chọn.
+     * - Tem chứa mã SP và Serial/IMEI được quét nhanh hoặc dán -> thêm một thiết bị.
+     * - Serial riêng chỉ dùng cho dòng SP đã chọn để bổ sung thủ công.
      */
     private void tuDongNhanDangTrenOQuet() {
         if (dangCapNhatOQuet || daXuLyOQuet) {
@@ -380,9 +376,9 @@ public class ChonSanPhamPanel extends JPanel {
         if (ma.length() < 4) {
             return;
         }
-        LoaiMaQuet loai = BanHangBUS.phanLoaiMaQuet(dsTatCaSanPham, ma);
+        LoaiMaQuet loai = BanHangBUS.phanLoaiMaQuetMotLan(dsTatCaSanPham, ma);
         boolean laLuotQuet = vuaDanChuoiQuet || demKyTuNhanh >= 4;
-        if (loai == LoaiMaQuet.MA_SAN_PHAM || (loai == LoaiMaQuet.SERIAL_IMEI && laLuotQuet)) {
+        if (laLuotQuet && (loai == LoaiMaQuet.MA_SAN_PHAM || loai == LoaiMaQuet.SERIAL_IMEI)) {
             xuLyQuetTuONhap(true);
         }
     }
@@ -407,7 +403,7 @@ public class ChonSanPhamPanel extends JPanel {
 
         JPanel pnlLoc = new JPanel(new BorderLayout(0, 8));
         pnlLoc.setOpaque(false);
-        pnlLoc.add(UiTheme.taoNhan("Danh sách sản phẩm (quét Mã SP hoặc nhấp đúp để thêm)",
+        pnlLoc.add(UiTheme.taoNhan("Danh sách sản phẩm (quét tem SP + Serial hoặc nhấp đúp để thêm)",
                 14, Font.BOLD, UiTheme.TEXT_PRIMARY), BorderLayout.NORTH);
 
         UiTheme.dinhDangInput(txtTimKiem);
@@ -522,7 +518,7 @@ public class ChonSanPhamPanel extends JPanel {
         JPanel pnlTieuDe = new JPanel(new BorderLayout());
         pnlTieuDe.setOpaque(false);
         pnlTieuDe.add(UiTheme.taoNhan(
-                "Sản phẩm đã chọn (nhấn dòng để quét Serial liên tiếp · nhấn [+] mở dropdown từng máy)",
+                "Sản phẩm đã chọn (quét một lần · [+] xem từng máy · chọn dòng để sửa Serial)",
                 13, Font.BOLD, UiTheme.TEXT_PRIMARY), BorderLayout.WEST);
         pnl.add(pnlTieuDe, BorderLayout.NORTH);
 
@@ -1026,8 +1022,8 @@ public class ChonSanPhamPanel extends JPanel {
         if (tuDong && daXuLyOQuet) {
             return;
         }
-        // Chặn phím Enter đi kèm đến trễ ngay sau khi bộ tự động vừa xử lý cùng 1 lượt quét
-        if (!tuDong && daXuLyOQuet && (System.currentTimeMillis() - mocXuLyCuoiMs) < 500L) {
+        // Không xử lý lại mã đã quét cho đến khi ô nhận dữ liệu mới.
+        if (!tuDong && daXuLyOQuet) {
             return;
         }
 
@@ -1050,7 +1046,6 @@ public class ChonSanPhamPanel extends JPanel {
             dangCapNhatOQuet = false;
         }
         daXuLyOQuet = true;
-        mocXuLyCuoiMs = System.currentTimeMillis();
     }
 
     private String thucThiMaQuet(String maQuet) {
@@ -1058,7 +1053,7 @@ public class ChonSanPhamPanel extends JPanel {
             boolean dangChonOTrong = (maSPDangChon != null && viTriMayDangChon != null
                     && gioHang.laySerialTaiViTri(maSPDangChon, viTriMayDangChon).isEmpty());
 
-            KetQuaQuetDTO kq = BanHangBUS.xuLyMaQuetHaiBuoc(
+            KetQuaQuetDTO kq = BanHangBUS.xuLyMaQuetMotLan(
                     dsTatCaSanPham, gioHang, maQuet, maSPDangChon, viTriMayDangChon);
 
             if (kq.isThanhCong()) {
