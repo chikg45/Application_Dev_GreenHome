@@ -24,11 +24,14 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import util.SerialUtils;
 
 /**
  * Lớp truy cập dữ liệu cho quy trình Đổi/Trả sản phẩm (chỉ đọc/ghi SQL và thực thi Transaction).
@@ -53,6 +56,7 @@ public class DoiTraDAO {
 
         try {
             Connection conn = ConnectDB.getInstance().getConnection();
+            Map<Integer, DoiTraDTO.LichSuSerial> mapLichSu = layBanDoLichSuSerial(conn, null, false);
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
                 ps.setString(1, TrangThaiDuyet.CHO_DUYET.name());
                 ps.setString(2, TrangThaiDuyet.DA_DUYET.name());
@@ -70,10 +74,15 @@ public class DoiTraDAO {
                                     new ArrayList<>());
                             mapHD.put(maHD, hd);
                         }
+                        int idChiTietHD = rs.getInt("idChiTietHD");
+                        DoiTraDTO.LichSuSerial lichSu = mapLichSu.get(idChiTietHD);
+                        if (lichSu == null) {
+                            lichSu = new DoiTraDTO.LichSuSerial(0, new ArrayList<>(), false);
+                        }
                         BigDecimal donGiaGoc = rs.getBigDecimal("donGia");
                         BigDecimal soTienGiam = rs.getBigDecimal("soTienGiam");
                         hd.getDanhSachDong().add(new DoiTraDTO.DongHoaDon(
-                                rs.getInt("idChiTietHD"),
+                                idChiTietHD,
                                 rs.getString("maSP"),
                                 rs.getString("tenSP"),
                                 rs.getInt("soLuong"),
@@ -81,7 +90,9 @@ public class DoiTraDAO {
                                 soTienGiam,
                                 donGiaGoc,
                                 rs.getString("serialIMEI"),
-                                rs.getInt("daYeuCau")));
+                                rs.getInt("daYeuCau"),
+                                lichSu.getDanhSachSerialDaYeuCau(),
+                                lichSu.isKhongRoRang()));
                     }
                 }
             }
@@ -159,6 +170,80 @@ public class DoiTraDAO {
                 }
             }
             return new ArrayList<>(mapPhieu.values());
+        } catch (SQLException ex) {
+            throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(ex), ex);
+        }
+    }
+
+    /**
+     * Đọc lịch sử Serial của các phiếu Chờ duyệt/Đã duyệt.
+     * Nếu phiếu cũ chỉ lưu toàn bộ Serial gốc thay vì Serial thực tế được tiếp nhận,
+     * đánh dấu không rõ ràng để không cho chọn nhầm thiết bị đã đổi/trả.
+     */
+    private Map<Integer, DoiTraDTO.LichSuSerial> layBanDoLichSuSerial(
+            Connection conn, Integer idChiTietHD, boolean khoaBanGhi) throws SQLException {
+        Map<Integer, Integer> mapSoLuong = new LinkedHashMap<>();
+        Map<Integer, List<String>> mapSerial = new LinkedHashMap<>();
+        Map<Integer, Set<String>> mapSerialChuanHoa = new LinkedHashMap<>();
+        Set<Integer> dsKhongRoRang = new HashSet<>();
+
+        String hintCT = khoaBanGhi ? " WITH (UPDLOCK, HOLDLOCK)" : "";
+        String hintPhieu = khoaBanGhi ? " WITH (UPDLOCK, HOLDLOCK)" : "";
+        String sql = "SELECT dt.idChiTietHD, dt.soLuong, dt.serialIMEI "
+                + "FROM dbo.ChiTietPhieuDoiTra dt" + hintCT + " "
+                + "JOIN dbo.PhieuDoiTra ph" + hintPhieu + " ON ph.maPhieuDoiTra = dt.maPhieuDoiTra "
+                + "WHERE ph.trangThaiDuyet IN (?, ?) "
+                + (idChiTietHD == null ? "" : "AND dt.idChiTietHD = ? ")
+                + "ORDER BY dt.idChiTietHD, dt.idChiTietDoiTra";
+
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, TrangThaiDuyet.CHO_DUYET.name());
+            ps.setString(2, TrangThaiDuyet.DA_DUYET.name());
+            if (idChiTietHD != null) {
+                ps.setInt(3, idChiTietHD);
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    int id = rs.getInt("idChiTietHD");
+                    int soLuong = rs.getInt("soLuong");
+                    List<String> serials = SerialUtils.tachDanhSach(rs.getString("serialIMEI"));
+                    mapSoLuong.merge(id, soLuong, Integer::sum);
+                    List<String> dsSerial = mapSerial.computeIfAbsent(id, k -> new ArrayList<>());
+                    Set<String> tapSerial = mapSerialChuanHoa.computeIfAbsent(id, k -> new HashSet<>());
+
+                    if (serials.size() != soLuong) {
+                        dsKhongRoRang.add(id);
+                    }
+                    for (String serial : serials) {
+                        String normalized = SerialUtils.chuanHoa(serial);
+                        if (normalized.isEmpty() || !tapSerial.add(normalized)) {
+                            dsKhongRoRang.add(id);
+                        } else {
+                            dsSerial.add(serial);
+                        }
+                    }
+                }
+            }
+        }
+
+        Map<Integer, DoiTraDTO.LichSuSerial> ketQua = new LinkedHashMap<>();
+        for (Map.Entry<Integer, Integer> entry : mapSoLuong.entrySet()) {
+            int id = entry.getKey();
+            ketQua.put(id, new DoiTraDTO.LichSuSerial(
+                    entry.getValue(),
+                    mapSerial.getOrDefault(id, new ArrayList<>()),
+                    dsKhongRoRang.contains(id)));
+        }
+        return ketQua;
+    }
+
+    /** Lấy lịch sử Serial đang được giữ chỗ bởi phiếu Chờ duyệt/Đã duyệt của một dòng hóa đơn. */
+    public DoiTraDTO.LichSuSerial layLichSuSerialDaYeuCau(int idChiTietHD) {
+        try {
+            Connection conn = ConnectDB.getInstance().getConnection();
+            DoiTraDTO.LichSuSerial lichSu = layBanDoLichSuSerial(conn, idChiTietHD, false).get(idChiTietHD);
+            return lichSu == null
+                    ? new DoiTraDTO.LichSuSerial(0, new ArrayList<>(), false) : lichSu;
         } catch (SQLException ex) {
             throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(ex), ex);
         }
@@ -337,6 +422,15 @@ public class DoiTraDAO {
             conn.setAutoCommit(false);
             try {
                 String maPhieu = phatSinhMaPhieuMoi(conn);
+                Set<String> serialChonTrongPhieu = new HashSet<>();
+                for (ChiTietPhieuDoiTra ct : danhSachChiTiet) {
+                    kiemTraSerialDoiTraTrongTransaction(conn, ct);
+                    for (String serial : SerialUtils.tachDanhSach(ct.getSerialIMEI())) {
+                        if (!serialChonTrongPhieu.add(SerialUtils.chuanHoa(serial))) {
+                            throw new IllegalArgumentException("Một Serial/IMEI không được chọn nhiều lần trong cùng phiếu.");
+                        }
+                    }
+                }
                 String sqlInsert = "INSERT INTO dbo.PhieuDoiTra "
                         + "(maPhieuDoiTra, ngayLap, trangThaiDuyet, maHD, maNV, tenLienHe, sdtLienHe, hienTrang, phuKien) "
                         + "VALUES (?, SYSDATETIME(), ?, ?, ?, ?, ?, ?, ?)";
@@ -388,6 +482,33 @@ public class DoiTraDAO {
             }
         } catch (SQLException ex) {
             throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(ex), ex);
+        }
+    }
+
+    /** Kiểm tra lại Serial trong transaction để chặn hai yêu cầu đồng thời chọn cùng một thiết bị. */
+    private void kiemTraSerialDoiTraTrongTransaction(Connection conn, ChiTietPhieuDoiTra ct) throws SQLException {
+        if (ct == null || ct.getChiTietHoaDon() == null) {
+            throw new IllegalArgumentException("Thiếu dòng hóa đơn gốc khi lưu Serial đổi/trả.");
+        }
+        int idChiTietHD = ct.getChiTietHoaDon().getIdChiTietHD();
+        int soLuongGoc = ct.getChiTietHoaDon().getSoLuong();
+        DoiTraDTO.LichSuSerial lichSu = layBanDoLichSuSerial(conn, idChiTietHD, true).get(idChiTietHD);
+        if (lichSu == null) {
+            lichSu = new DoiTraDTO.LichSuSerial(0, new ArrayList<>(), false);
+        }
+
+        List<String> serialChon = SerialUtils.tachDanhSach(ct.getSerialIMEI());
+        String loi = SerialUtils.loiKiemTraDoiTra(
+                ct.getChiTietHoaDon().getSerialIMEI(), soLuongGoc, serialChon,
+                lichSu.getDanhSachSerialDaYeuCau(), lichSu.isKhongRoRang());
+        if (loi != null) {
+            throw new IllegalArgumentException(loi);
+        }
+        if (ct.getSoLuong() != serialChon.size()) {
+            throw new IllegalArgumentException("Số lượng đổi/trả phải bằng số Serial/IMEI được chọn.");
+        }
+        if (lichSu.getSoLuongDaYeuCau() + ct.getSoLuong() > soLuongGoc) {
+            throw new IllegalArgumentException("Số lượng đổi/trả vượt số thiết bị còn lại trên hóa đơn gốc.");
         }
     }
 
