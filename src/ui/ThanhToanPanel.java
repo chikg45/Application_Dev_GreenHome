@@ -55,6 +55,7 @@ public class ThanhToanPanel extends JPanel {
     private String khoaQRDangHienThi;
     private String khoaQRCanTai;
     private boolean dangDinhDangTien;
+    private boolean dangThanhToan;
 
     private final JLabel lblMaHD = UiTheme.taoNhan("—", 14, Font.BOLD, UiTheme.ACCENT_BLUE);
     private final JLabel lblKhachHang = UiTheme.taoNhan("—", 14, Font.BOLD, UiTheme.TEXT_PRIMARY);
@@ -75,7 +76,7 @@ public class ThanhToanPanel extends JPanel {
     private final JTextField txtTienChuyenKhoan = new JTextField();
     private final JLabel lblNoiDungCK = UiTheme.taoNhanTrai("Nội dung CK: —", 12, Font.PLAIN, UiTheme.TEXT_MUTED);
     private final JLabel lblAnhQR = new JLabel("Chọn Chuyển khoản để tải mã VietQR", SwingConstants.CENTER);
-    private final JCheckBox chkDaNhanCK = new JCheckBox("Đã kiểm tra tiền chuyển khoản vào tài khoản cửa hàng");
+    private final JCheckBox chkDaNhanCK = new JCheckBox("Tôi đã kiểm tra tiền thực tế đã vào tài khoản cửa hàng");
 
     private final JButton btnXacNhan = UiTheme.taoNutXanhLa("Xác nhận thanh toán");
 
@@ -89,6 +90,7 @@ public class ThanhToanPanel extends JPanel {
         setLayout(new BorderLayout(0, 14));
         setBackground(UiTheme.BG_APP);
         taoGiaoDien();
+        btnXacNhan.setEnabled(false);
     }
 
     private void taoGiaoDien() {
@@ -165,7 +167,11 @@ public class ThanhToanPanel extends JPanel {
         pnl.add(pnlChuyenKhoan);
         pnl.add(Box.createVerticalGlue());
 
-        radTienMat.addActionListener(e -> capNhatKhuVucPhuongThuc());
+        radTienMat.addActionListener(e -> {
+            // Đổi sang tiền mặt thì hủy xác nhận chuyển khoản cũ, tránh tái sử dụng xác nhận sai phương thức.
+            chkDaNhanCK.setSelected(false);
+            capNhatKhuVucPhuongThuc();
+        });
         radChuyenKhoan.addActionListener(e -> capNhatKhuVucPhuongThuc());
 
         JScrollPane sp = new JScrollPane(pnl);
@@ -213,7 +219,8 @@ public class ThanhToanPanel extends JPanel {
         pnlTienIch.setOpaque(false);
         pnlTienIch.setAlignmentX(Component.LEFT_ALIGNMENT);
         pnlTienIch.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
-        JButton btnDungSoTien = UiTheme.taoNutPhu("Đúng số tiền");
+        JButton btnDungSoTien = UiTheme.taoNutPhu("Khách đưa đúng tiền");
+        btnDungSoTien.setToolTipText("Điền nhanh số tiền phải trả khi khách đưa đúng số tiền này.");
         JButton btnLamTronChan = UiTheme.taoNutPhu("Làm tròn 500k");
         JButton btnXoa0 = UiTheme.taoNutPhu("Đặt về 0");
         btnDungSoTien.addActionListener(e -> {
@@ -236,7 +243,8 @@ public class ThanhToanPanel extends JPanel {
         pnlTienIch.add(btnLamTronChan);
         pnlTienIch.add(btnXoa0);
 
-        pnlTienMat.add(UiTheme.taoNhanTrai("Tiền khách đưa (VNĐ — tự động phân tách hàng nghìn):",
+        txtTienKhachDua.setToolTipText("Nhập số tiền mặt thực tế khách đã giao. Ô này để trống mặc định để tránh xác nhận nhầm.");
+        pnlTienMat.add(UiTheme.taoNhanTrai("Tiền mặt khách thực trả (VNĐ):",
                 13, Font.BOLD, UiTheme.TEXT_MUTED));
         pnlTienMat.add(Box.createVerticalStrut(6));
         pnlTienMat.add(txtTienKhachDua);
@@ -410,13 +418,19 @@ public class ThanhToanPanel extends JPanel {
 
         UiTheme.dinhDangCheckBox(chkDaNhanCK);
         chkDaNhanCK.setAlignmentX(Component.LEFT_ALIGNMENT);
+        chkDaNhanCK.setToolTipText("Chỉ tích sau khi kiểm tra giao dịch đã ghi có trong tài khoản ngân hàng của cửa hàng.");
+        chkDaNhanCK.addActionListener(e -> capNhatTrangThaiNutXacNhan());
 
         pnlChuyenKhoan.add(UiTheme.taoNhanTrai("Số tiền chuyển khoản (VNĐ):", 13, Font.BOLD, UiTheme.TEXT_MUTED));
         pnlChuyenKhoan.add(Box.createVerticalStrut(6));
         pnlChuyenKhoan.add(txtTienChuyenKhoan);
         pnlChuyenKhoan.add(Box.createVerticalStrut(10));
         pnlChuyenKhoan.add(pnlKhungQR);
-        pnlChuyenKhoan.add(Box.createVerticalStrut(10));
+        pnlChuyenKhoan.add(Box.createVerticalStrut(8));
+        pnlChuyenKhoan.add(UiTheme.taoNhanTrai(
+                "Lưu ý: Mã QR chỉ tạo thông tin thanh toán, không xác nhận cửa hàng đã nhận được tiền.",
+                12, Font.BOLD, UiTheme.WARN_AMBER_TEXT));
+        pnlChuyenKhoan.add(Box.createVerticalStrut(8));
         pnlChuyenKhoan.add(chkDaNhanCK);
     }
 
@@ -473,10 +487,12 @@ public class ThanhToanPanel extends JPanel {
             lblNoiDungCK.setText("Nội dung CK: " + BanHangBUS.taoMoTaChuyenKhoan(maHDMoi));
 
             radTienMat.setSelected(true);
-            long soTienNguyen = baoGiaChot.getTienCanThanhToan().setScale(0, RoundingMode.HALF_UP).longValue();
-            String soTienDinhDang = dinhDangHangNghin(soTienNguyen);
-            datSoTienKhachDua(soTienNguyen);
-            txtTienChuyenKhoan.setText(soTienDinhDang);
+            // Không giả định khách đã giao đủ tiền mặt: để trống để nhân viên nhập số tiền thực nhận.
+            txtTienKhachDua.setText("");
+            txtTienChuyenKhoan.setText(dinhDangHangNghin(
+                    baoGiaChot.getTienCanThanhToan().setScale(0, RoundingMode.HALF_UP).longValue()));
+            dangThanhToan = false;
+            btnXacNhan.setText("Xác nhận thanh toán");
             chkDaNhanCK.setSelected(false);
 
             capNhatKhuVucPhuongThuc();
@@ -493,6 +509,9 @@ public class ThanhToanPanel extends JPanel {
         this.baoGiaChot = null;
         this.khoaQRDangHienThi = null;
         this.khoaQRCanTai = null;
+        this.dangThanhToan = false;
+        btnXacNhan.setText("Xác nhận thanh toán");
+        btnXacNhan.setEnabled(false);
         lblAnhQR.setIcon(null);
     }
 
@@ -525,7 +544,7 @@ public class ThanhToanPanel extends JPanel {
         if (laTienMat) {
             capNhatTienThoi();
         } else {
-            btnXacNhan.setEnabled(true);
+            capNhatTrangThaiNutXacNhan();
             taiMaVietQR();
         }
         revalidate();
@@ -668,7 +687,7 @@ public class ThanhToanPanel extends JPanel {
         if (text.isEmpty() || !text.matches("\\d+(\\.\\d{1,2})?")) {
             lblTienThoi.setText("Vui lòng nhập số tiền khách đưa.");
             lblTienThoi.setForeground(UiTheme.WARN_AMBER_TEXT);
-            btnXacNhan.setEnabled(false);
+            capNhatTrangThaiNutXacNhan();
             return;
         }
         BigDecimal khachDua = new BigDecimal(text);
@@ -676,18 +695,35 @@ public class ThanhToanPanel extends JPanel {
         if (thoi.signum() >= 0) {
             lblTienThoi.setText("Tiền thối: " + UiTheme.dinhDangTien(thoi));
             lblTienThoi.setForeground(UiTheme.BRAND_EMERALD_DARK);
-            btnXacNhan.setEnabled(true);
+            capNhatTrangThaiNutXacNhan();
         } else {
             lblTienThoi.setText("Còn thiếu: " + UiTheme.dinhDangTien(thoi.abs()));
             lblTienThoi.setForeground(UiTheme.DANGER_RED);
-            btnXacNhan.setEnabled(false);
+            capNhatTrangThaiNutXacNhan();
         }
     }
 
-    public void xacNhanThanhToan() {
-        if (baoGiaChot == null || maHDMoi == null) {
+    /** Đồng bộ trạng thái nút thanh toán với số tiền và xác nhận nhận tiền thực tế. */
+    private void capNhatTrangThaiNutXacNhan() {
+        if (dangThanhToan || baoGiaChot == null) {
+            btnXacNhan.setEnabled(false);
             return;
         }
+        PhuongThucThanhToan phuongThuc = radTienMat.isSelected()
+                ? PhuongThucThanhToan.TIEN_MAT : PhuongThucThanhToan.CHUYEN_KHOAN;
+        String chuoiTien = radTienMat.isSelected()
+                ? txtTienKhachDua.getText() : txtTienChuyenKhoan.getText();
+        btnXacNhan.setEnabled(BanHangBUS.coTheXacNhanThanhToan(
+                phuongThuc, chuoiTien, baoGiaChot.getTienCanThanhToan(), chkDaNhanCK.isSelected()));
+    }
+
+    public void xacNhanThanhToan() {
+        if (dangThanhToan || baoGiaChot == null || maHDMoi == null) {
+            return;
+        }
+        dangThanhToan = true;
+        btnXacNhan.setEnabled(false);
+        btnXacNhan.setText("Đang xử lý...");
         try {
             PhuongThucThanhToan phuongThuc = radTienMat.isSelected()
                     ? PhuongThucThanhToan.TIEN_MAT : PhuongThucThanhToan.CHUYEN_KHOAN;
@@ -698,11 +734,19 @@ public class ThanhToanPanel extends JPanel {
             String maNV = PhienDangNhap.hienTai().getMaNV();
             String maHDDaLuu = banHangBUS.thanhToan(maHDMoi, maNV, gioHang.getSoLuongMap(),
                     baoGiaChot, phuongThuc, tienNhan, chkDaNhanCK.isSelected(), gioHang.getSerialMap());
+            dangThanhToan = false;
             xoaMaHoaDonTam();
             if (khiThanhToanXong != null) {
                 khiThanhToanXong.accept(maHDDaLuu);
             }
         } catch (Exception ex) {
+            dangThanhToan = false;
+            btnXacNhan.setText("Xác nhận thanh toán");
+            if (radTienMat.isSelected()) {
+                capNhatTienThoi();
+            } else {
+                capNhatTrangThaiNutXacNhan();
+            }
             UiTheme.hienThiLoi(this, ex);
         }
     }

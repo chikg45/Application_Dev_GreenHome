@@ -757,6 +757,29 @@ public class BanHangBUS {
         return soTien;
     }
 
+    /**
+     * Xác định nút xác nhận thanh toán có được phép bật hay không.
+     * Chuyển khoản chỉ hợp lệ khi nhân viên đã xác nhận tiền thực tế vào tài khoản cửa hàng.
+     * Phương thức này chỉ dùng để điều khiển giao diện; tầng thanh toán vẫn kiểm tra lại độc lập.
+     */
+    public static boolean coTheXacNhanThanhToan(PhuongThucThanhToan phuongThuc,
+                                                 String chuoiTien,
+                                                 BigDecimal tongPhaiTra,
+                                                 boolean daXacNhanNhanChuyenKhoan) {
+        if (phuongThuc == null || tongPhaiTra == null) {
+            return false;
+        }
+        if (phuongThuc == PhuongThucThanhToan.CHUYEN_KHOAN && !daXacNhanNhanChuyenKhoan) {
+            return false;
+        }
+        try {
+            kiemTraTienThanhToan(phuongThuc, chuoiTien, tongPhaiTra);
+            return true;
+        } catch (IllegalArgumentException ex) {
+            return false;
+        }
+    }
+
     /** Tính số tiền giảm của 1 khuyến mãi cho 1 đơn vị sản phẩm tại thời điểm bán. */
     public static BigDecimal tinhGiamMotSanPham(KhuyenMai km, BigDecimal giaNiemYet, LocalDateTime thoiDiem) {
         if (km == null || giaNiemYet == null) {
