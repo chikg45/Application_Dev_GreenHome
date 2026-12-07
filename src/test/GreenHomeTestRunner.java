@@ -105,6 +105,42 @@ public class GreenHomeTestRunner {
         chayNhom4NghiepVuDoiTraVaKhac();
         chayNhom5NghiepVuMoRong();
 
+        kiemTra("CART-01 Normal - Tăng số lượng giữ nguyên Serial; giảm ô trống không mất Serial", () -> {
+            GioHangDTO gio = new GioHangDTO();
+            gio.datSoLuong("SP0001", 2);
+            gio.datSerialTaiViTri("SP0001", 1, "SN-B");
+            gio.datSoLuong("SP0001", 3);
+            xacNhanBang(List.of("", "SN-B", ""), gio.layDanhSachSerialTungMay("SP0001"), "Tăng thêm ô trống");
+            gio.datSoLuong("SP0001", 1);
+            xacNhanBang(List.of("SN-B"), gio.layDanhSachSerialTungMay("SP0001"), "Chỉ bỏ ô trống");
+        });
+        kiemTra("CART-02 Boundary - Giảm 3 máy còn 2, chỉ bỏ đúng máy được chọn", () -> {
+            GioHangDTO gio = new GioHangDTO();
+            gio.datSoLuong("SP0001", 3);
+            gio.datSerial("SP0001", "SN-A, SN-B, SN-C");
+            xacNhanDung(gio.canChonMayLoaiBo("SP0001", 2), "Phải chọn thiết bị");
+            gio.giamSoLuongTheoMay("SP0001", 2, List.of(1));
+            xacNhanBang(2, gio.laySoLuong("SP0001"), "Số lượng còn 2");
+            xacNhanBang(List.of("SN-A", "SN-C"), gio.layDanhSachSerialTungMay("SP0001"), "Giữ đúng A và C");
+            xacNhanBang("SN-A, SN-C", gio.laySerial("SP0001"), "Chuỗi Serial đồng bộ");
+        });
+        kiemTra("CART-03 Abnormal - Không tự xóa Serial; lựa chọn sai không đổi giỏ", () -> {
+            GioHangDTO gio = new GioHangDTO();
+            gio.datSoLuong("SP0001", 3);
+            gio.datSerial("SP0001", "SN-A, SN-B, SN-C");
+            for (Runnable thaoTac : List.<Runnable>of(
+                    () -> gio.datSoLuong("SP0001", 2),
+                    () -> gio.giamSoLuongTheoMay("SP0001", 1, List.of(0, 0)),
+                    () -> gio.giamSoLuongTheoMay("SP0001", 2, List.of(3)),
+                    () -> gio.giamSoLuongTheoMay("SP0001", 2, List.of()))) {
+                boolean biChan = false;
+                try { thaoTac.run(); } catch (IllegalArgumentException ex) { biChan = true; }
+                xacNhanDung(biChan, "Chặn thao tác không hợp lệ");
+                xacNhanBang(3, gio.laySoLuong("SP0001"), "Giữ nguyên số lượng");
+                xacNhanBang("SN-A, SN-B, SN-C", gio.laySerial("SP0001"), "Giữ nguyên toàn bộ Serial");
+            }
+        });
+
         System.out.println("------------------------------------------------------------");
         System.out.printf("TONG KET: %d/%d PASS | %d FAIL%n", soPass, tongSoTest, soFail);
         System.out.println("============================================================");

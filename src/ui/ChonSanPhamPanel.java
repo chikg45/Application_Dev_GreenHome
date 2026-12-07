@@ -39,6 +39,9 @@ import java.util.Set;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
+import javax.swing.JList;
+import javax.swing.JOptionPane;
+import javax.swing.JScrollPane;
 import javax.swing.JPanel;
 import javax.swing.JSplitPane;
 import javax.swing.JTable;
@@ -755,6 +758,63 @@ public class ChonSanPhamPanel extends JPanel {
         return html.append("</html>").toString();
     }
 
+    /** Chọn chính xác các máy cần loại bỏ nếu giảm SL sẽ làm mất Serial đã quét. */
+    private boolean capNhatSoLuongAnToan(String maSP, int slMoi) {
+        int slCu = gioHang.laySoLuong(maSP);
+        if (slMoi >= slCu || !gioHang.canChonMayLoaiBo(maSP, slMoi)) {
+            gioHang.datSoLuong(maSP, slMoi);
+            return true;
+        }
+
+        // Không nhận thêm mã từ camera hoặc bộ hẹn giờ trong khi hộp thoại đang mở.
+        boHenGioTuDongQuet.stop();
+        dongCamera();
+        List<String> slots = new ArrayList<>(gioHang.layDanhSachSerialTungMay(maSP));
+        String[] nhan = new String[slots.size()];
+        for (int i = 0; i < slots.size(); i++) {
+            nhan[i] = "Máy #" + (i + 1) + " — "
+                    + (slots.get(i).isBlank() ? "Chưa quét Serial" : slots.get(i));
+        }
+        JList<String> danhSach = new JList<>(nhan);
+        danhSach.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
+        danhSach.setVisibleRowCount(Math.min(8, nhan.length));
+        danhSach.setFont(UiTheme.font(13, Font.PLAIN));
+        JScrollPane scroll = new JScrollPane(danhSach);
+        scroll.setPreferredSize(new Dimension(440, Math.min(220, 28 * nhan.length + 8)));
+        int canLoai = slCu - slMoi;
+        SanPham sp = timSanPhamTheoMa(maSP);
+        String ten = sp == null ? maSP : sp.getTenSP();
+
+        while (true) {
+            int chon = JOptionPane.showConfirmDialog(this,
+                    new Object[]{ten + ": giảm từ " + slCu + " xuống " + slMoi + " máy.",
+                        "Chọn đúng " + canLoai + " máy cần loại khỏi giỏ (Ctrl/Shift để chọn nhiều).",
+                        "Serial của các máy được chọn sẽ bị xóa khỏi đơn.", scroll},
+                    "Xác nhận thiết bị cần loại bỏ", JOptionPane.OK_CANCEL_OPTION,
+                    JOptionPane.WARNING_MESSAGE);
+            if (chon != JOptionPane.OK_OPTION) {
+                return false;
+            }
+            int[] viTri = danhSach.getSelectedIndices();
+            if (viTri.length != canLoai) {
+                UiTheme.hienThiCanhBao(this, "Bạn cần chọn đúng " + canLoai + " máy.");
+                continue;
+            }
+            // Nếu giỏ đã thay đổi từ một sự kiện khác, không áp dụng lựa chọn cũ.
+            if (gioHang.laySoLuong(maSP) != slCu
+                    || !slots.equals(gioHang.layDanhSachSerialTungMay(maSP))) {
+                UiTheme.hienThiCanhBao(this, "Giỏ hàng đã thay đổi. Vui lòng thực hiện lại.");
+                return false;
+            }
+            List<Integer> dsLoai = new ArrayList<>();
+            for (int i : viTri) {
+                dsLoai.add(i);
+            }
+            gioHang.giamSoLuongTheoMay(maSP, slMoi, dsLoai);
+            return true;
+        }
+    }
+
     private void ganSuKienSuaSoLuong() {
         mdlGioHang.addTableModelListener(e -> {
             if (dangCapNhatBang || e.getType() != TableModelEvent.UPDATE || e.getColumn() != 2) {
@@ -768,15 +828,23 @@ public class ChonSanPhamPanel extends JPanel {
             String giaTriNhap = String.valueOf(mdlGioHang.getValueAt(row, 2));
             try {
                 int slMoi = BanHangBUS.kiemTraSoLuongNhap(timSanPhamTheoMa(maSP), giaTriNhap);
-                gioHang.datSoLuong(maSP, slMoi);
-                if (slMoi <= 1) {
-                    moRongDropdownSet.remove(maSP);
-                    if (maSP.equalsIgnoreCase(maSPDangChon)) {
+                int slCu = gioHang.laySoLuong(maSP);
+                if (!capNhatSoLuongAnToan(maSP, slMoi)) {
+                    hienThiThongDiep("Đã hủy thay đổi số lượng. Giữ nguyên giỏ hàng và Serial.", true);
+                } else {
+                    // Vị trí máy có thể dịch chuyển khi giảm SL, yêu cầu chọn lại máy trước khi quét.
+                    if (slMoi < slCu && maSP.equalsIgnoreCase(maSPDangChon)) {
                         viTriMayDangChon = null;
                     }
-                } else if (maSP.equalsIgnoreCase(maSPDangChon)
-                        && viTriMayDangChon != null && viTriMayDangChon >= slMoi) {
-                    viTriMayDangChon = null;
+                    if (slMoi <= 1) {
+                        moRongDropdownSet.remove(maSP);
+                        if (maSP.equalsIgnoreCase(maSPDangChon)) {
+                            viTriMayDangChon = null;
+                        }
+                    } else if (maSP.equalsIgnoreCase(maSPDangChon)
+                            && viTriMayDangChon != null && viTriMayDangChon >= slMoi) {
+                        viTriMayDangChon = null;
+                    }
                 }
             } catch (IllegalArgumentException ex) {
                 UiTheme.hienThiCanhBao(this, ex.getMessage());
