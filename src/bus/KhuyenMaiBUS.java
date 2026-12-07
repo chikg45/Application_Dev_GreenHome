@@ -181,6 +181,149 @@ public class KhuyenMaiBUS {
         return trangThaiTaiThoiDiem(km, LocalDateTime.now());
     }
 
+    /** Kiểm tra hợp lệ tên chương trình khuyến mãi (dùng chung cho UI và BUS). */
+    public static String kiemTraTenKhuyenMai(String tenKM) {
+        String s = tenKM == null ? "" : tenKM.trim();
+        if (s.isEmpty()) {
+            return "Bắt buộc nhập tên chương trình";
+        }
+        if (s.length() < 2 || s.length() > 150) {
+            return "Phải từ 2 đến 150 ký tự";
+        }
+        return null;
+    }
+
+    /** Kiểm tra chuỗi giá trị giảm theo loại giảm (% hoặc VNĐ). */
+    public static String kiemTraGiaTriGiam(LoaiGiam loaiGiam, String chuoiGiaTri) {
+        if (loaiGiam == null) {
+            return "Chọn loại giảm hợp lệ";
+        }
+        String s = chuoiGiaTri == null ? "" : chuoiGiaTri.trim().replace(",", "").replace(" ", "");
+        if (s.isEmpty()) {
+            return "Bắt buộc nhập giá trị giảm";
+        }
+        double val;
+        try {
+            val = Double.parseDouble(s);
+        } catch (NumberFormatException ex) {
+            return "Phải là số hợp lệ";
+        }
+        if (!Double.isFinite(val)) {
+            return "Phải là số hợp lệ";
+        }
+        if (loaiGiam == LoaiGiam.PHAN_TRAM) {
+            if (val <= 0 || val > 100) {
+                return "Nhập số > 0 và <= 100 (%)";
+            }
+        } else if (val <= 0) {
+            return "Số tiền giảm phải > 0 đ";
+        }
+        return null;
+    }
+
+    /** Kiểm tra mã áp dụng riêng khi bật phạm vi Khuyến mãi riêng. */
+    public static String kiemTraMaCodeNhap(boolean canNhapMa, String maCode) {
+        if (!canNhapMa) {
+            return null;
+        }
+        String s = maCode == null ? "" : maCode.trim().toUpperCase(Locale.ROOT);
+        if (s.isEmpty()) {
+            return "Bắt buộc nhập mã riêng";
+        }
+        if (!s.matches("[A-Z0-9_-]{3,30}")) {
+            return "3–30 ký tự (chữ không dấu, số, - hoặc _)";
+        }
+        return null;
+    }
+
+    /** Kiểm tra giá trị đơn tối thiểu (để trống = 0, không được âm). */
+    public static String kiemTraDonToiThieu(String chuoiDon) {
+        String s = chuoiDon == null ? "" : chuoiDon.trim().replace(",", "").replace(" ", "");
+        if (s.isEmpty()) {
+            return null;
+        }
+        try {
+            double val = Double.parseDouble(s);
+            if (!Double.isFinite(val) || val < 0) {
+                return "Phải >= 0 đ";
+            }
+            return null;
+        } catch (NumberFormatException ex) {
+            return "Phải là số >= 0";
+        }
+    }
+
+    /** Kiểm tra thời gian kết thúc không được trước thời gian bắt đầu. */
+    public static String kiemTraThoiGianApDung(LocalDateTime batDau, LocalDateTime ketThuc) {
+        if (batDau == null || ketThuc == null) {
+            return "Thiếu thời gian áp dụng";
+        }
+        if (batDau.isAfter(ketThuc)) {
+            return "Ngày giờ kết thúc phải >= ngày giờ bắt đầu";
+        }
+        return null;
+    }
+
+    /** Kiểm tra độ dài mô tả khuyến mãi (tùy chọn, tối đa 500 ký tự). */
+    public static String kiemTraMoTa(String moTa) {
+        if (moTa != null && moTa.length() > 500) {
+            return "Tối đa 500 ký tự (hiện " + moTa.length() + ")";
+        }
+        return null;
+    }
+
+    /** Kiểm tra danh sách sản phẩm áp dụng phải có ít nhất 1 sản phẩm. */
+    public static String kiemTraDanhSachSanPhamApDung(List<String> dsMaSP) {
+        if (dsMaSP == null || dsMaSP.isEmpty()) {
+            return "Chọn ít nhất 1 sản phẩm";
+        }
+        return null;
+    }
+
+    /** Kiểm tra ô giá trong bộ lọc sản phẩm (tùy chọn, nếu nhập phải >= 0). */
+    public static String kiemTraGiaLoc(String chuoiGia) {
+        String s = chuoiGia == null ? "" : chuoiGia.trim().replace(",", "").replace(".", "");
+        if (s.isEmpty()) {
+            return null;
+        }
+        try {
+            double val = Double.parseDouble(s);
+            if (!Double.isFinite(val) || val < 0) {
+                return "Phải >= 0";
+            }
+            return null;
+        } catch (NumberFormatException ex) {
+            return "Chỉ nhập số";
+        }
+    }
+
+    /** Kiểm tra khoảng giá từ <= giá đến trong bộ lọc sản phẩm. */
+    public static String kiemTraKhoangGiaLoc(String giaTuStr, String giaDenStr) {
+        if (kiemTraGiaLoc(giaTuStr) != null || kiemTraGiaLoc(giaDenStr) != null) {
+            return null;
+        }
+        String sTu = giaTuStr == null ? "" : giaTuStr.trim().replace(",", "").replace(".", "");
+        String sDen = giaDenStr == null ? "" : giaDenStr.trim().replace(",", "").replace(".", "");
+        if (!sTu.isEmpty() && !sDen.isEmpty() && Double.parseDouble(sTu) > Double.parseDouble(sDen)) {
+            return "Phải >= Giá từ";
+        }
+        return null;
+    }
+
+    /** Kiểm tra ô tồn kho tối thiểu trong bộ lọc sản phẩm (tùy chọn, số nguyên >= 0). */
+    public static String kiemTraTonLoc(String chuoiTon) {
+        String s = chuoiTon == null ? "" : chuoiTon.trim();
+        if (s.isEmpty()) {
+            return null;
+        }
+        try {
+            int val = Integer.parseInt(s);
+            return val < 0 ? "Phải >= 0" : null;
+        } catch (NumberFormatException ex) {
+            return "Số nguyên >= 0";
+        }
+    }
+
     private DanhMucSP chuyenMaDanhMuc(String maDM) {
         if (maDM == null || maDM.isBlank()) {
             return null;

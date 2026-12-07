@@ -215,24 +215,16 @@ public class ThanhToanPanel extends JPanel {
         pnlMenhGia.add(taoNutMenhGia("+1 triệu", 1_000_000L));
         pnlMenhGia.add(taoNutMenhGia("+5 triệu", 5_000_000L));
 
-        JPanel pnlTienIch = new JPanel(new GridLayout(1, 3, 8, 0));
+        JPanel pnlTienIch = new JPanel(new GridLayout(1, 2, 8, 0));
         pnlTienIch.setOpaque(false);
         pnlTienIch.setAlignmentX(Component.LEFT_ALIGNMENT);
         pnlTienIch.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
         JButton btnDungSoTien = UiTheme.taoNutPhu("Khách đưa đúng tiền");
         btnDungSoTien.setToolTipText("Điền nhanh số tiền phải trả khi khách đưa đúng số tiền này.");
-        JButton btnLamTronChan = UiTheme.taoNutPhu("Làm tròn 500k");
         JButton btnXoa0 = UiTheme.taoNutPhu("Đặt về 0");
         btnDungSoTien.addActionListener(e -> {
             if (baoGiaChot != null) {
                 datSoTienKhachDua(baoGiaChot.getTienCanThanhToan().setScale(0, RoundingMode.HALF_UP).longValue());
-            }
-        });
-        btnLamTronChan.addActionListener(e -> {
-            if (baoGiaChot != null) {
-                long canTra = baoGiaChot.getTienCanThanhToan().setScale(0, RoundingMode.HALF_UP).longValue();
-                long chan500k = ((canTra + 499_999L) / 500_000L) * 500_000L;
-                datSoTienKhachDua(chan500k);
             }
         });
         btnXoa0.addActionListener(e -> {
@@ -240,7 +232,6 @@ public class ThanhToanPanel extends JPanel {
             txtTienKhachDua.requestFocusInWindow();
         });
         pnlTienIch.add(btnDungSoTien);
-        pnlTienIch.add(btnLamTronChan);
         pnlTienIch.add(btnXoa0);
 
         txtTienKhachDua.setToolTipText("Nhập số tiền mặt thực tế khách đã giao. Ô này để trống mặc định để tránh xác nhận nhầm.");
