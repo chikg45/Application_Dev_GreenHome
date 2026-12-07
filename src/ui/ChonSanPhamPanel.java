@@ -61,9 +61,12 @@ import javax.swing.text.JTextComponent;
 import ui.theme.UiTheme;
 
 /**
- * Màn hình chọn sản phẩm: quét một tem chứa cả mã SP và Serial/IMEI.
- * Mỗi lượt quét hợp lệ thêm đúng một máy và Serial thật vào giỏ.
- * Các thao tác thêm thủ công, xem và sửa Serial từng máy vẫn giữ nguyên.
+ * Màn hình 1 của quy trình Bán hàng (Quét 2 lần rõ ràng, dễ kiểm soát):
+ * 1. Quét Mã sản phẩm -> hiển thị ngay mã vừa quét trên thanh quét phía trên, thêm vào danh sách mua
+ *    và tô sáng sản phẩm tương ứng trên danh mục.
+ * 2. Nhấn vào dòng sản phẩm trong danh sách để quét Serial/IMEI:
+ *    - Nếu SL > 1 và nhấn [+] -> xổ xuống từng sản phẩm (#1, #2, #3...) để chọn quét chi tiết từng cái.
+ *    - Nếu không nhấn [+] mà chỉ nhấn vào dòng sản phẩm -> quét liên tiếp nhiều lần đến khi đủ số lượng Serial.
  */
 public class ChonSanPhamPanel extends JPanel {
 
@@ -90,7 +93,7 @@ public class ChonSanPhamPanel extends JPanel {
     private final Set<String> moRongDropdownSet = new HashSet<>();
 
     private static final String GOI_Y_O_QUET =
-            "Quét tem Mã SP + Serial/IMEI (một lần)...";
+            "Quét Mã SP, chọn dòng, rồi quét tem MA_SP|SERIAL...";
 
     // Thanh trạng thái quét, ô nhận mã & nút bật Camera quét QR trực tiếp
     private final JLabel lblTrangThaiQuet = UiTheme.taoNhan(
@@ -114,7 +117,7 @@ public class ChonSanPhamPanel extends JPanel {
         }
     };
     private final JLabel lblSanPhamVuaThem = UiTheme.taoNhan(
-            "Quét một lần: thêm SP + Serial/IMEI trên tem · F1 xem hướng dẫn",
+            "Quét Mã SP · Chọn dòng · Quét tem MA_SP|SERIAL (F1 xem hướng dẫn)",
             13, Font.BOLD, UiTheme.TEXT_MUTED);
 
     // Khu vực danh mục sản phẩm bên trái
@@ -147,6 +150,7 @@ public class ChonSanPhamPanel extends JPanel {
     private boolean vuaDanChuoiQuet = false;
     private boolean dangCapNhatOQuet = false;
     private boolean daXuLyOQuet = false;
+    private long mocXuLyCuoiMs = 0L;
 
     private final KeyEventDispatcher boBatMaToanManHinh = this::xuLyPhimToanManHinh;
     private boolean daDangKyBatPhim;
@@ -260,7 +264,7 @@ public class ChonSanPhamPanel extends JPanel {
                 new LineBorder(UiTheme.BRAND_EMERALD, 1, true),
                 new EmptyBorder(6, 12, 6, 12)));
         txtQuetMa.setFocusTraversalKeysEnabled(false);
-        txtQuetMa.setToolTipText("Tem SP0018|352981110126013 hoặc SP0018352981110126013");
+        txtQuetMa.setToolTipText("Lần 1: SP0018; lần 2: chọn dòng rồi quét SP0018|SN-A1505VA-2601");
 
         txtQuetMa.addActionListener(e -> xuLyQuetTuONhap(false));
         txtQuetMa.addKeyListener(new KeyAdapter() {
@@ -365,8 +369,8 @@ public class ChonSanPhamPanel extends JPanel {
 
     /**
      * Tự động nhận dạng chuỗi vừa xuất hiện trên thanh quét mà không cần đợi Enter:
-     * - Tem chứa mã SP và Serial/IMEI được quét nhanh hoặc dán -> thêm một thiết bị.
-     * - Serial riêng chỉ dùng cho dòng SP đã chọn để bổ sung thủ công.
+     * - Khớp chính xác Mã SP / Model -> thêm ngay vào danh sách.
+     * - Tem MA_SP|SERIAL được quét nhanh hoặc dán -> BUS kiểm tra mã SP trước khi gán Serial.
      */
     private void tuDongNhanDangTrenOQuet() {
         if (dangCapNhatOQuet || daXuLyOQuet) {
@@ -376,9 +380,9 @@ public class ChonSanPhamPanel extends JPanel {
         if (ma.length() < 4) {
             return;
         }
-        LoaiMaQuet loai = BanHangBUS.phanLoaiMaQuetMotLan(dsTatCaSanPham, ma);
+        LoaiMaQuet loai = BanHangBUS.phanLoaiMaQuet(dsTatCaSanPham, ma);
         boolean laLuotQuet = vuaDanChuoiQuet || demKyTuNhanh >= 4;
-        if (laLuotQuet && (loai == LoaiMaQuet.MA_SAN_PHAM || loai == LoaiMaQuet.SERIAL_IMEI)) {
+        if (loai == LoaiMaQuet.MA_SAN_PHAM || (loai == LoaiMaQuet.SERIAL_IMEI && laLuotQuet)) {
             xuLyQuetTuONhap(true);
         }
     }
@@ -403,7 +407,7 @@ public class ChonSanPhamPanel extends JPanel {
 
         JPanel pnlLoc = new JPanel(new BorderLayout(0, 8));
         pnlLoc.setOpaque(false);
-        pnlLoc.add(UiTheme.taoNhan("Danh sách sản phẩm (quét tem SP + Serial hoặc nhấp đúp để thêm)",
+        pnlLoc.add(UiTheme.taoNhan("Danh sách sản phẩm (quét Mã SP hoặc nhấp đúp để thêm)",
                 14, Font.BOLD, UiTheme.TEXT_PRIMARY), BorderLayout.NORTH);
 
         UiTheme.dinhDangInput(txtTimKiem);
@@ -518,7 +522,7 @@ public class ChonSanPhamPanel extends JPanel {
         JPanel pnlTieuDe = new JPanel(new BorderLayout());
         pnlTieuDe.setOpaque(false);
         pnlTieuDe.add(UiTheme.taoNhan(
-                "Sản phẩm đã chọn (quét một lần · [+] xem từng máy · chọn dòng để sửa Serial)",
+                "Sản phẩm đã chọn (nhấn dòng để quét Serial liên tiếp · nhấn [+] mở dropdown từng máy)",
                 13, Font.BOLD, UiTheme.TEXT_PRIMARY), BorderLayout.WEST);
         pnl.add(pnlTieuDe, BorderLayout.NORTH);
 
@@ -713,7 +717,7 @@ public class ChonSanPhamPanel extends JPanel {
             tblGioHang.repaint();
             SanPham sp = timSanPhamTheoMa(info.maSP);
             String ten = sp == null ? info.maSP : sp.getTenSP();
-            hienThiThongDiep("Đang chọn: " + ten + " — Sản phẩm #" + (info.viTriMay + 1) + " (hãy quét Serial/IMEI)", true);
+            hienThiThongDiep("Đang chọn: " + ten + " — Sản phẩm #" + (info.viTriMay + 1) + " (quét tem " + maSPDangChon + "|SERIAL)", true);
             duaConTroVeOQuetMa();
             return;
         }
@@ -739,7 +743,7 @@ public class ChonSanPhamPanel extends JPanel {
         SanPham sp = timSanPhamTheoMa(info.maSP);
         String ten = sp == null ? info.maSP : sp.getTenSP();
         int daCo = BanHangBUS.demSoSerial(gioHang.laySerial(info.maSP));
-        hienThiThongDiep("Đang chọn: " + ten + " — quét Serial (" + daCo + "/" + sl + ")", true);
+        hienThiThongDiep("Đang chọn: " + ten + " — quét tem " + maSPDangChon + "|SERIAL (" + daCo + "/" + sl + ")", true);
         duaConTroVeOQuetMa();
     }
 
@@ -1022,8 +1026,8 @@ public class ChonSanPhamPanel extends JPanel {
         if (tuDong && daXuLyOQuet) {
             return;
         }
-        // Không xử lý lại mã đã quét cho đến khi ô nhận dữ liệu mới.
-        if (!tuDong && daXuLyOQuet) {
+        // Chặn phím Enter đi kèm đến trễ ngay sau khi bộ tự động vừa xử lý cùng 1 lượt quét
+        if (!tuDong && daXuLyOQuet && (System.currentTimeMillis() - mocXuLyCuoiMs) < 500L) {
             return;
         }
 
@@ -1046,6 +1050,7 @@ public class ChonSanPhamPanel extends JPanel {
             dangCapNhatOQuet = false;
         }
         daXuLyOQuet = true;
+        mocXuLyCuoiMs = System.currentTimeMillis();
     }
 
     private String thucThiMaQuet(String maQuet) {
@@ -1053,7 +1058,7 @@ public class ChonSanPhamPanel extends JPanel {
             boolean dangChonOTrong = (maSPDangChon != null && viTriMayDangChon != null
                     && gioHang.laySerialTaiViTri(maSPDangChon, viTriMayDangChon).isEmpty());
 
-            KetQuaQuetDTO kq = BanHangBUS.xuLyMaQuetMotLan(
+            KetQuaQuetDTO kq = BanHangBUS.xuLyMaQuetHaiBuoc(
                     dsTatCaSanPham, gioHang, maQuet, maSPDangChon, viTriMayDangChon);
 
             if (kq.isThanhCong()) {

@@ -222,6 +222,10 @@ public class BanHangBUS {
             return LoaiMaQuet.KHONG_HOP_LE;
         }
         String maChuan = maQuet.trim();
+        // Tem định danh (kể cả tem sai định dạng) phải đi vào nhánh Serial, không thêm SP.
+        if (maChuan.contains("|")) {
+            return LoaiMaQuet.SERIAL_IMEI;
+        }
         if (timSanPhamTheoMaQuet(dsSanPham, maChuan) != null) {
             return LoaiMaQuet.MA_SAN_PHAM;
         }
@@ -509,9 +513,37 @@ public class BanHangBUS {
     }
 
     /**
+     * Tem nội bộ có dạng MA_SP|SERIAL, chỉ dùng tại lượt quét thứ hai.
+     * Kiểm tra mã SP trước khi thay đổi bất kỳ ô Serial nào trong giỏ.
+     * Trả về Serial gốc (không lưu phần mã SP vào hóa đơn).
+     */
+    private static String tachSerialTemDungSanPham(String tem, String maSPDangChon) {
+        if (!tem.contains("|")) {
+            throw new IllegalArgumentException(
+                    "Tem Serial thiếu mã SP. Hãy quét tem dạng " + maSPDangChon + "|SERIAL.");
+        }
+        String[] phan = tem.split("\\|", -1);
+        if (phan.length != 2 || phan[0].isBlank() || phan[1].isBlank()
+                || chuaKyTuDieuKhien(tem)) {
+            throw new IllegalArgumentException("Tem Serial không hợp lệ. Dùng dạng MA_SP|SERIAL.");
+        }
+        String maSPTrenTem = phan[0].trim();
+        String serial = phan[1].trim();
+        if (!maSPTrenTem.equalsIgnoreCase(maSPDangChon)) {
+            throw new IllegalArgumentException("Quét nhầm thiết bị: đang chọn "
+                    + maSPDangChon + " nhưng tem thuộc " + maSPTrenTem + ". Vui lòng quét lại.");
+        }
+        if (!laChuoiSerialHoacIMEI(serial) || serial.contains(",") || serial.contains(";")
+                || serial.contains("|")) {
+            throw new IllegalArgumentException("Serial/IMEI trên tem không hợp lệ.");
+        }
+        return serial;
+    }
+
+    /**
      * Quy trình quét 2 bước rõ ràng cho màn hình Bán hàng:
      * - Bước 1 (Quét Mã SP / Model): Thêm +1 sản phẩm vào danh sách giỏ hàng.
-     * - Bước 2 (Nhấn chọn dòng sản phẩm trong danh sách rồi quét Serial/IMEI):
+     * - Bước 2 (Nhấn chọn dòng sản phẩm rồi quét tem MA_SP|SERIAL để đối chiếu mã SP):
      *   + Nếu đang chọn 1 dòng con cụ thể trong dropdown (viTriMayDangChon != null) -> gắn Serial vào đúng máy đó.
      *   + Nếu chỉ nhấn vào dòng sản phẩm cha (không mở dropdown) -> quét liên tiếp nhiều lần lấp đầy từng máy đến khi đủ SL.
      */
@@ -553,93 +585,15 @@ public class BanHangBUS {
                 return new KetQuaQuetDTO(false, LoaiMaQuet.SERIAL_IMEI, maChuan, null,
                         "Không tìm thấy sản phẩm đang chọn.");
             }
+            String serial = tachSerialTemDungSanPham(maChuan, spDich.getMaSP());
             String tb = (viTriMayDangChon != null && viTriMayDangChon >= 0)
-                    ? ganSerialTheoViTri(gioHang, spDich, viTriMayDangChon, maChuan)
-                    : ganSerialVaoGio(gioHang, spDich, maChuan);
+                    ? ganSerialTheoViTri(gioHang, spDich, viTriMayDangChon, serial)
+                    : ganSerialVaoGio(gioHang, spDich, serial);
             return new KetQuaQuetDTO(true, LoaiMaQuet.SERIAL_IMEI, maChuan, spDich.getMaSP(), tb);
         }
 
         return new KetQuaQuetDTO(false, LoaiMaQuet.KHONG_HOP_LE, maChuan, null,
                 "Không nhận diện được mã: " + maChuan);
-    }
-
-    /** Tem gộp: MA_SP|SERIAL hoặc mã SP 6 ký tự (SP0001) nối trực tiếp Serial. */
-    public static LoaiMaQuet phanLoaiMaQuetMotLan(List<SanPham> dsSanPham, String maQuet) {
-        String ma = maQuet == null ? "" : maQuet.trim();
-        if (ma.contains("|") || ma.matches("(?i)SP[0-9]{4}.*")) {
-            return LoaiMaQuet.MA_SAN_PHAM;
-        }
-        return phanLoaiMaQuet(dsSanPham, ma);
-    }
-
-    /**
-     * Quét đúng một tem chứa mã SP và Serial thật, thêm một thiết bị vào giỏ.
-     * Ví dụ SP0018352981110126013 hoặc SP0018|352981110126013.
-     * Không tự sinh Serial, không ghi CSDL trước thanh toán.
-     * Luồng quét Serial riêng chỉ giữ lại để sửa/bổ sung cho máy đã chọn thủ công.
-     */
-    public static KetQuaQuetDTO xuLyMaQuetMotLan(List<SanPham> dsSanPham,
-            GioHangDTO gioHang, String maQuet, String maSPDangChon, Integer viTriMayDangChon) {
-        String ma = maQuet == null ? "" : maQuet.trim();
-        if (gioHang == null || ma.isEmpty() || ma.length() > 128 || chuaKyTuDieuKhien(ma)) {
-            throw new IllegalArgumentException("Mã quét không hợp lệ.");
-        }
-        String maSP;
-        String serial;
-        if (ma.contains("|")) {
-            String[] phan = ma.split("\\|", -1);
-            if (phan.length != 2 || phan[0].isBlank() || phan[1].isBlank()) {
-                throw new IllegalArgumentException("Tem phải có dạng MA_SP|SERIAL.");
-            }
-            maSP = phan[0].trim();
-            serial = phan[1].trim();
-        } else if (timSanPhamTheoMaQuet(dsSanPham, ma) != null) {
-            throw new IllegalArgumentException("Tem chỉ có mã sản phẩm, còn thiếu Serial/IMEI.");
-        } else if (ma.matches("(?i)SP[0-9]{4}.*")) {
-            maSP = ma.substring(0, 6);
-            serial = ma.substring(6);
-        } else {
-            // Giữ thao tác sửa Serial của thiết bị đã chọn, không thêm sản phẩm mới.
-            if (maSPDangChon != null && phanLoaiMaQuet(dsSanPham, ma) == LoaiMaQuet.SERIAL_IMEI) {
-                return xuLyMaQuetHaiBuoc(dsSanPham, gioHang, ma, maSPDangChon, viTriMayDangChon);
-            }
-            throw new IllegalArgumentException("Hãy quét tem chứa cả mã SP và Serial/IMEI.");
-        }
-        SanPham sp = null;
-        if (dsSanPham != null) {
-            for (SanPham item : dsSanPham) {
-                if (item.getMaSP() != null && item.getMaSP().equalsIgnoreCase(maSP)) {
-                    sp = item;
-                    break;
-                }
-            }
-        }
-        if (sp == null) {
-            throw new IllegalArgumentException("Không tìm thấy sản phẩm trên tem: " + maSP);
-        }
-        if (sp.getTinhTrang() == TinhTrangSP.NgungBan) {
-            throw new IllegalArgumentException(sp.getTenSP() + " đã ngừng bán.");
-        }
-        if (serial.isBlank() || serial.length() > 100 || serial.contains(",")
-                || serial.contains(";") || serial.contains("|") || chuaKyTuDieuKhien(serial)
-                || !serial.matches("[!-~]+")) {
-            throw new IllegalArgumentException("Serial/IMEI trên tem bị thiếu hoặc không hợp lệ.");
-        }
-        String maChinh = sp.getMaSP();
-        int slCu = gioHang.laySoLuong(maChinh);
-        int slMoi = slCu + 1;
-        kiemTraSoLuongHopLe(sp, slMoi);
-        // Kiểm tra trước khi cập nhật, để tem sai/trùng không làm tăng số lượng.
-        kiemTraKhongTrungSerialKhacViTri(gioHang, maChinh, -1, serial);
-        String serialCu = gioHang.laySerial(maChinh);
-        int doDaiMoi = serialCu.length() + (serialCu.isEmpty() ? 0 : 2) + serial.length();
-        if (doDaiMoi > 500) {
-            throw new IllegalArgumentException("Danh sách Serial/IMEI vượt giới hạn 500 ký tự của CSDL. Hãy tách đơn hàng.");
-        }
-        gioHang.datSoLuong(maChinh, slMoi);
-        gioHang.datSerialTaiViTri(maChinh, slCu, serial);
-        return new KetQuaQuetDTO(true, LoaiMaQuet.MA_SAN_PHAM, ma, maChinh,
-                "Đã thêm: " + sp.getTenSP() + " (SL: " + slMoi + ") · Serial/IMEI: " + serial);
     }
 
     /** Hỗ trợ xử lý quét tự động tương thích cho kiểm thử đơn vị tầng BUS. */
@@ -653,7 +607,7 @@ public class BanHangBUS {
             throw new IllegalArgumentException("Mã quét không hợp lệ.");
         }
         LoaiMaQuet loai = phanLoaiMaQuet(dsSanPham, maChuan);
-        if (loai == LoaiMaQuet.MA_SAN_PHAM) {
+        if (loai == LoaiMaQuet.MA_SAN_PHAM || maChuan.contains("|")) {
             return xuLyMaQuetHaiBuoc(dsSanPham, gioHang, maChuan, maSPDangChon, null);
         }
         if (loai == LoaiMaQuet.SERIAL_IMEI) {

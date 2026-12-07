@@ -47,6 +47,9 @@ public final class DoiTraDTO {
         private final int idChiTietHD;
         private final int soLuong;
         private final List<String> danhSachSerial;
+        private HinhThucXuLy huongXuLy;
+        private TinhTrangKhiDoiTra tinhTrang;
+        private String lyDo;
 
         /** Constructor tương thích với dữ liệu tổng hợp phiếu cũ; không dùng để gửi yêu cầu mới. */
         public DongYeuCau(int idChiTietHD, int soLuong) {
@@ -63,6 +66,19 @@ public final class DoiTraDTO {
             this.danhSachSerial = danhSachSerial == null
                     ? new ArrayList<>() : new ArrayList<>(danhSachSerial);
         }
+
+        public DongYeuCau(int id, List<String> serials, HinhThucXuLy huong, TinhTrangKhiDoiTra tt, String lyDo) {
+            this(id, serials == null ? 0 : serials.size(), serials, huong, tt, lyDo);
+        }
+        public DongYeuCau(int id, int sl, List<String> serials, HinhThucXuLy huong, TinhTrangKhiDoiTra tt, String lyDo) {
+            this(id, sl, serials);
+            this.huongXuLy = huong;
+            this.tinhTrang = tt;
+            this.lyDo = lyDo;
+        }
+        public HinhThucXuLy getHuongXuLy() { return huongXuLy; }
+        public TinhTrangKhiDoiTra getTinhTrang() { return tinhTrang; }
+        public String getLyDo() { return lyDo; }
 
         public int getIdChiTietHD() { return idChiTietHD; }
         public int getSoLuong() { return soLuong; }
@@ -343,6 +359,20 @@ public final class DoiTraDTO {
         public List<DongYeuCau> getChiTiet() { return new ArrayList<>(chiTiet); }
         public BigDecimal getTongTienHoan() { return tongTienHoan; }
         public int getDiemHoanLaiDuKien() { return diemHoanLaiDuKien; }
+        public boolean coHuongXuLy(HinhThucXuLy h) {
+            return chiTiet.stream().anyMatch(d -> (d.getHuongXuLy() == null ? huongXuLy : d.getHuongXuLy()) == h);
+        }
+        public boolean coTinhTrang(TinhTrangKhiDoiTra t) {
+            return chiTiet.stream().anyMatch(d -> (d.getTinhTrang() == null ? tinhTrangSP : d.getTinhTrang()) == t);
+        }
+        public String getMoTaHuongXuLy() {
+            return coHuongXuLy(HinhThucXuLy.HOAN_TIEN) && coHuongXuLy(HinhThucXuLy.DOI_SAN_PHAM)
+                    ? "Đổi mới và hoàn tiền" : huongXuLy.getTenHienThi();
+        }
+        public String getMoTaTinhTrang() {
+            long n = java.util.Arrays.stream(TinhTrangKhiDoiTra.values()).filter(this::coTinhTrang).count();
+            return n > 1 ? "Nhiều tình trạng" : tinhTrangSP.getTenHienThi();
+        }
         public String getTomTatSanPham() { return tomTatSanPham; }
     }
 }

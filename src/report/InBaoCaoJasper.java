@@ -260,12 +260,7 @@ public final class InBaoCaoJasper {
         String sdt = KhachHang.SDT_KHACH_VANG_LAI.equals(phieu.getSdtLienHe()) ? "-" : phieu.getSdtLienHe();
         String tenLienHe = "Vãng lai".equalsIgnoreCase(phieu.getTenLienHe())
                 ? "Khách vãng lai" : phieu.getTenLienHe();
-        String huong;
-        if (phieu.getHuongXuLy() == HinhThucXuLy.HOAN_TIEN) {
-            huong = "Trả hàng & hoàn tiền (DT-05)";
-        } else {
-            huong = phieu.getHuongXuLy().getTenHienThi();
-        }
+        String huong = phieu.getMoTaHuongXuLy();
 
         p.put("maPhieu", phieu.getMaPhieu());
         p.put("ngayLap", phieu.getNgayLap().format(DINH_DANG_GIO));
@@ -284,7 +279,7 @@ public final class InBaoCaoJasper {
         List<DongDoiTraIn> ketQua = new ArrayList<>();
         String sp = phieu.getTomTatSanPham().isEmpty() ? "(Xem theo hóa đơn gốc)" : phieu.getTomTatSanPham();
         ketQua.add(new DongDoiTraIn("Sản phẩm & Serial/IMEI", sp));
-        ketQua.add(new DongDoiTraIn("Tình trạng khi nhận lại", moTaTinhTrang(phieu.getTinhTrangSP())));
+        ketQua.add(new DongDoiTraIn("Tình trạng khi nhận lại", phieu.getMoTaTinhTrang()));
         ketQua.add(new DongDoiTraIn("Hiện trạng thực tế", phieu.getHienTrang()));
         ketQua.add(new DongDoiTraIn("Phụ kiện đi kèm", phieu.getPhuKien()));
         ketQua.add(new DongDoiTraIn("Lý do đổi/trả", phieu.getLyDo()));
