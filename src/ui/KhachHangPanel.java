@@ -314,20 +314,20 @@ public class KhachHangPanel extends JPanel implements HoTroPhimTat {
 
         JLabel lblHoTen = UiTheme.taoNhan("Họ tên *", 13, Font.BOLD, UiTheme.TEXT_MUTED);
         JLabel lblSdt = UiTheme.taoNhan("Số điện thoại (10 số) *", 13, Font.BOLD, UiTheme.TEXT_MUTED);
-        final boolean[] daThuLuu = {false};
 
-        Runnable kiemTra = () -> {
+        Runnable kiemTraTen = () -> {
             String ten = txtHoTen.getText().trim();
             String loiTen = ten.isEmpty() ? "Nhập tên khách hàng"
                     : (ten.length() < 2 || ten.length() > 50 ? "Từ 2-50 ký tự" : null);
             UiTheme.datTrangThaiLoi(txtHoTen, lblHoTen, "Họ tên *", loiTen);
-
+        };
+        Runnable kiemTraSdt = () -> {
             String sdt = txtSdt.getText().trim();
             String loiSdt = !sdt.matches("0\\d{9}") ? "10 số, bắt đầu bằng 0" : null;
             UiTheme.datTrangThaiLoi(txtSdt, lblSdt, "Số điện thoại (10 số) *", loiSdt);
         };
-        UiTheme.khiThayDoiText(txtHoTen, () -> { if (daThuLuu[0]) kiemTra.run(); });
-        UiTheme.khiThayDoiText(txtSdt, () -> { if (daThuLuu[0]) kiemTra.run(); });
+        UiTheme.khiThayDoiText(txtHoTen, kiemTraTen);
+        UiTheme.khiThayDoiText(txtSdt, kiemTraSdt);
 
         pnlForm.add(lblHoTen);
         pnlForm.add(Box.createVerticalStrut(6));
@@ -350,8 +350,8 @@ public class KhachHangPanel extends JPanel implements HoTroPhimTat {
         JButton btnLuu = UiTheme.taoNutChinh("Lưu thông tin");
         btnHuy.addActionListener(e -> dlg.dispose());
         btnLuu.addActionListener(e -> {
-            daThuLuu[0] = true;
-            kiemTra.run();
+            kiemTraTen.run();
+            kiemTraSdt.run();
             if (Boolean.TRUE.equals(txtHoTen.getClientProperty("greenhome.hasError"))
                     || Boolean.TRUE.equals(txtSdt.getClientProperty("greenhome.hasError"))) {
                 return;

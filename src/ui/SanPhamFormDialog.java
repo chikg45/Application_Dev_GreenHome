@@ -118,7 +118,6 @@ public final class SanPhamFormDialog {
 
     private static void xuLyLuuSanPham(Component parent, JDialog dlg, SanPhamBUS sanPhamBUS,
                                        SanPham spCu, FormSanPham f, Runnable khiThanhCong) {
-        f.daThuLuu = true;
         if (!f.kiemTraTatCa()) {
             return;
         }
@@ -190,9 +189,10 @@ public final class SanPhamFormDialog {
         final JTextField txtTinhTrangHienTai;
         final JTextArea txaThongSo;
         final JTextArea txaMoTa;
-        boolean daThuLuu = false;
+        final boolean laThemMoi;
 
         FormSanPham(SanPham spCu, List<ThuongHieu> dsThuongHieu) {
+            this.laThemMoi = (spCu == null);
             txtMa = taoO(spCu == null ? "" : spCu.getMaSP());
             if (spCu != null) {
                 txtMa.setEditable(false);
@@ -240,38 +240,50 @@ public final class SanPhamFormDialog {
             chkNgungBan.addActionListener(e -> capNhatTinhTrangHienTai());
             capNhatTinhTrangHienTai();
 
-            Runnable kiemTraLaiNeuDaLuu = () -> {
-                if (daThuLuu) {
-                    kiemTraTatCa();
-                }
-            };
-            UiTheme.khiThayDoiText(txtMa, kiemTraLaiNeuDaLuu);
-            UiTheme.khiThayDoiText(txtTen, kiemTraLaiNeuDaLuu);
-            UiTheme.khiThayDoiText(txtDvt, kiemTraLaiNeuDaLuu);
-            UiTheme.khiThayDoiText(txtGia, kiemTraLaiNeuDaLuu);
-            UiTheme.khiThayDoiText(txtTon, kiemTraLaiNeuDaLuu);
-            UiTheme.khiThayDoiText(txtLoi, kiemTraLaiNeuDaLuu);
-            UiTheme.khiThayDoiText(txtToiThieu, kiemTraLaiNeuDaLuu);
+            Runnable kiemTraMa = () -> kiemTraMa();
+            Runnable kiemTraTen = () -> kiemTraTen();
+            Runnable kiemTraDvt = () -> kiemTraDvt();
+            Runnable kiemTraGia = () -> kiemTraGia();
+            Runnable kiemTraTonLoi = () -> kiemTraTonVaLoi();
+            Runnable kiemTraToiThieu = () -> docNguyen(txtToiThieu, lblToiThieu, NHAN_TOI_THIEU);
+
+            UiTheme.khiThayDoiText(txtMa, kiemTraMa);
+            UiTheme.khiThayDoiText(txtTen, kiemTraTen);
+            UiTheme.khiThayDoiText(txtDvt, kiemTraDvt);
+            UiTheme.khiThayDoiText(txtGia, kiemTraGia);
+            UiTheme.khiThayDoiText(txtTon, kiemTraTonLoi);
+            UiTheme.khiThayDoiText(txtLoi, kiemTraTonLoi);
+            UiTheme.khiThayDoiText(txtToiThieu, kiemTraToiThieu);
         }
 
-        boolean kiemTraTatCa() {
-            boolean hopLe = true;
+        private boolean kiemTraMa() {
+            if (!laThemMoi) {
+                UiTheme.datTrangThaiLoi(txtMa, lblMa, NHAN_MA, null);
+                return true;
+            }
             String ma = txtMa.getText().trim();
-            String loiMa = ma.isEmpty() ? "Nhập mã SP" : (ma.length() > 20 ? "Tối đa 20 ký tự" : null);
+            String loiMa = ma.isEmpty() ? "Nhập mã SP"
+                    : (!ma.matches("SP\\d{4}") ? "Dạng SP + 4 số (VD: SP0001)" : null);
             UiTheme.datTrangThaiLoi(txtMa, lblMa, NHAN_MA, loiMa);
-            if (loiMa != null) hopLe = false;
+            return loiMa == null;
+        }
 
+        private boolean kiemTraTen() {
             String ten = txtTen.getText().trim();
             String loiTen = ten.isEmpty() ? "Nhập tên SP"
                     : (ten.length() < 2 || ten.length() > 100 ? "Từ 2-100 ký tự" : null);
             UiTheme.datTrangThaiLoi(txtTen, lblTen, NHAN_TEN, loiTen);
-            if (loiTen != null) hopLe = false;
+            return loiTen == null;
+        }
 
+        private boolean kiemTraDvt() {
             String dvt = txtDvt.getText().trim();
             String loiDvt = dvt.isEmpty() ? "Nhập đơn vị tính" : null;
             UiTheme.datTrangThaiLoi(txtDvt, lblDvt, NHAN_DVT, loiDvt);
-            if (loiDvt != null) hopLe = false;
+            return loiDvt == null;
+        }
 
+        private boolean kiemTraGia() {
             String giaStr = txtGia.getText().trim();
             String loiGia = null;
             if (giaStr.isEmpty()) {
@@ -287,22 +299,30 @@ public final class SanPhamFormDialog {
                 }
             }
             UiTheme.datTrangThaiLoi(txtGia, lblGia, NHAN_GIA, loiGia);
-            if (loiGia != null) hopLe = false;
+            return loiGia == null;
+        }
 
+        private boolean kiemTraTonVaLoi() {
             Integer ton = docNguyen(txtTon, lblTon, NHAN_TON);
-            if (ton == null) hopLe = false;
-
             Integer loi = docNguyen(txtLoi, lblLoi, NHAN_LOI);
-            if (loi == null) {
-                hopLe = false;
-            } else if (ton != null && loi > ton) {
+            if (ton == null || loi == null) {
+                return false;
+            }
+            if (loi > ton) {
                 UiTheme.datTrangThaiLoi(txtLoi, lblLoi, NHAN_LOI, "Không được > Tồn (" + ton + ")");
-                hopLe = false;
+                return false;
             }
+            return true;
+        }
 
-            if (docNguyen(txtToiThieu, lblToiThieu, NHAN_TOI_THIEU) == null) {
-                hopLe = false;
-            }
+        boolean kiemTraTatCa() {
+            boolean hopLe = true;
+            if (!kiemTraMa()) hopLe = false;
+            if (!kiemTraTen()) hopLe = false;
+            if (!kiemTraDvt()) hopLe = false;
+            if (!kiemTraGia()) hopLe = false;
+            if (!kiemTraTonVaLoi()) hopLe = false;
+            if (docNguyen(txtToiThieu, lblToiThieu, NHAN_TOI_THIEU) == null) hopLe = false;
             return hopLe;
         }
 

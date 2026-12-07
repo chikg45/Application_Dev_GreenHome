@@ -78,23 +78,13 @@ public final class NhanVienFormDialog {
         JLabel lblNgaySinh = taoNhanTruong("Ngày sinh * (dd/MM/yyyy)");
         JLabel lblNgayVaoLam = taoNhanTruong("Ngày vào làm * (dd/MM/yyyy)");
         JLabel lblTenDangNhap = taoNhanTruong("Tên đăng nhập *");
-        final boolean[] daThuLuu = {false};
 
-        Runnable kiemTraForm = () -> kiemTraTatCaTruong(
-                txtHoTen, lblHoTen, txtSdt, lblSdt, txtCccd, lblCccd,
-                txtNgaySinh, lblNgaySinh, txtNgayVaoLam, lblNgayVaoLam,
-                txtTenDangNhap, lblTenDangNhap);
-        Runnable capNhatNeuDaLuu = () -> {
-            if (daThuLuu[0]) {
-                kiemTraForm.run();
-            }
-        };
-        UiTheme.khiThayDoiText(txtHoTen, capNhatNeuDaLuu);
-        UiTheme.khiThayDoiText(txtSdt, capNhatNeuDaLuu);
-        UiTheme.khiThayDoiText(txtCccd, capNhatNeuDaLuu);
-        UiTheme.khiThayDoiText(txtNgaySinh, capNhatNeuDaLuu);
-        UiTheme.khiThayDoiText(txtNgayVaoLam, capNhatNeuDaLuu);
-        UiTheme.khiThayDoiText(txtTenDangNhap, capNhatNeuDaLuu);
+        UiTheme.khiThayDoiText(txtHoTen, () -> kiemTraHoTen(txtHoTen, lblHoTen));
+        UiTheme.khiThayDoiText(txtSdt, () -> kiemTraSdt(txtSdt, lblSdt));
+        UiTheme.khiThayDoiText(txtCccd, () -> kiemTraCccd(txtCccd, lblCccd));
+        UiTheme.khiThayDoiText(txtNgaySinh, () -> kiemTraNgay(txtNgaySinh, lblNgaySinh, txtNgayVaoLam, lblNgayVaoLam));
+        UiTheme.khiThayDoiText(txtNgayVaoLam, () -> kiemTraNgay(txtNgaySinh, lblNgaySinh, txtNgayVaoLam, lblNgayVaoLam));
+        UiTheme.khiThayDoiText(txtTenDangNhap, () -> kiemTraTenDangNhap(txtTenDangNhap, lblTenDangNhap));
 
         JCheckBox chkDangLam = taoCheckBox("Nhân viên đang làm việc", !dangSua || nvCu.isDangLamViec());
         JCheckBox chkTruyCap = taoCheckBox("Cho phép truy cập tài khoản",
@@ -116,7 +106,6 @@ public final class NhanVienFormDialog {
                 cmbChonVaiTro, txtTenDangNhap, lblTenDangNhap,
                 txtDiaChi, chkDangLam, chkTruyCap), BorderLayout.CENTER);
         pnlGoc.add(taoChanForm(dlg, () -> {
-            daThuLuu[0] = true;
             if (!kiemTraTatCaTruong(
                     txtHoTen, lblHoTen, txtSdt, lblSdt, txtCccd, lblCccd,
                     txtNgaySinh, lblNgaySinh, txtNgayVaoLam, lblNgayVaoLam,
@@ -210,36 +199,38 @@ public final class NhanVienFormDialog {
         return pnlChan;
     }
 
-    private static boolean kiemTraTatCaTruong(
-            JTextField txtHoTen, JLabel lblHoTen,
-            JTextField txtSdt, JLabel lblSdt,
-            JTextField txtCccd, JLabel lblCccd,
-            JTextField txtNgaySinh, JLabel lblNgaySinh,
-            JTextField txtNgayVaoLam, JLabel lblNgayVaoLam,
-            JTextField txtTenDangNhap, JLabel lblTenDangNhap) {
-        boolean hopLe = true;
+    private static boolean kiemTraHoTen(JTextField txtHoTen, JLabel lblHoTen) {
         String hoTen = txtHoTen.getText().trim();
         String loiTen = hoTen.isEmpty() ? "Nhập họ tên"
                 : (!hoTen.matches("[\\p{L} ]{2,50}") ? "Chỉ gồm chữ, 2-50 ký tự" : null);
         UiTheme.datTrangThaiLoi(txtHoTen, lblHoTen, "Họ tên *", loiTen);
-        if (loiTen != null) hopLe = false;
+        return loiTen == null;
+    }
 
+    private static boolean kiemTraSdt(JTextField txtSdt, JLabel lblSdt) {
         String sdt = txtSdt.getText().trim();
         String loiSdt = !sdt.matches("0\\d{9}") ? "10 số, bắt đầu bằng 0" : null;
         UiTheme.datTrangThaiLoi(txtSdt, lblSdt, "Số điện thoại *", loiSdt);
-        if (loiSdt != null) hopLe = false;
+        return loiSdt == null;
+    }
 
+    private static boolean kiemTraCccd(JTextField txtCccd, JLabel lblCccd) {
         String cccd = txtCccd.getText().trim();
         String loiCccd = !cccd.matches("\\d{12}") ? "Đúng 12 chữ số" : null;
         UiTheme.datTrangThaiLoi(txtCccd, lblCccd, "CCCD (12 số) *", loiCccd);
-        if (loiCccd != null) hopLe = false;
+        return loiCccd == null;
+    }
 
+    private static boolean kiemTraTenDangNhap(JTextField txtTenDangNhap, JLabel lblTenDangNhap) {
         String tenDN = txtTenDangNhap.getText().trim().toLowerCase(Locale.ROOT);
         String loiDN = tenDN.isEmpty() ? "Nhập tên đăng nhập"
                 : (!tenDN.matches("[a-z0-9_]{4,30}") ? "4-30 ký tự: a-z, 0-9, _" : null);
         UiTheme.datTrangThaiLoi(txtTenDangNhap, lblTenDangNhap, "Tên đăng nhập *", loiDN);
-        if (loiDN != null) hopLe = false;
+        return loiDN == null;
+    }
 
+    private static boolean kiemTraNgay(JTextField txtNgaySinh, JLabel lblNgaySinh,
+                                       JTextField txtNgayVaoLam, JLabel lblNgayVaoLam) {
         LocalDate ngaySinh = null;
         String loiNS = null;
         String nsText = txtNgaySinh.getText().trim();
@@ -279,8 +270,22 @@ public final class NhanVienFormDialog {
         }
         UiTheme.datTrangThaiLoi(txtNgaySinh, lblNgaySinh, "Ngày sinh * (dd/MM/yyyy)", loiNS);
         UiTheme.datTrangThaiLoi(txtNgayVaoLam, lblNgayVaoLam, "Ngày vào làm * (dd/MM/yyyy)", loiNVL);
-        if (loiNS != null || loiNVL != null) hopLe = false;
+        return loiNS == null && loiNVL == null;
+    }
 
+    private static boolean kiemTraTatCaTruong(
+            JTextField txtHoTen, JLabel lblHoTen,
+            JTextField txtSdt, JLabel lblSdt,
+            JTextField txtCccd, JLabel lblCccd,
+            JTextField txtNgaySinh, JLabel lblNgaySinh,
+            JTextField txtNgayVaoLam, JLabel lblNgayVaoLam,
+            JTextField txtTenDangNhap, JLabel lblTenDangNhap) {
+        boolean hopLe = true;
+        if (!kiemTraHoTen(txtHoTen, lblHoTen)) hopLe = false;
+        if (!kiemTraSdt(txtSdt, lblSdt)) hopLe = false;
+        if (!kiemTraCccd(txtCccd, lblCccd)) hopLe = false;
+        if (!kiemTraTenDangNhap(txtTenDangNhap, lblTenDangNhap)) hopLe = false;
+        if (!kiemTraNgay(txtNgaySinh, lblNgaySinh, txtNgayVaoLam, lblNgayVaoLam)) hopLe = false;
         return hopLe;
     }
 
