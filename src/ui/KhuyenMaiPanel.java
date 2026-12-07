@@ -107,35 +107,28 @@ public class KhuyenMaiPanel extends JPanel implements HoTroPhimTat {
     }
 
     private void taoGiaoDien() {
-        JPanel pnlNoiDung = new JPanel();
-        pnlNoiDung.setOpaque(false);
-        pnlNoiDung.setLayout(new BoxLayout(pnlNoiDung, BoxLayout.Y_AXIS));
-        pnlNoiDung.setBorder(new EmptyBorder(24, 28, 25, 28));
+        setLayout(new BorderLayout(0, 14));
+        setBorder(new EmptyBorder(18, 24, 18, 24));
 
-        pnlNoiDung.add(taoPhanDauTrang());
-        pnlNoiDung.add(Box.createVerticalStrut(18));
-        pnlNoiDung.add(taoHangKpi());
-        pnlNoiDung.add(Box.createVerticalStrut(18));
+        JPanel pnlTren = new JPanel();
+        pnlTren.setOpaque(false);
+        pnlTren.setLayout(new BoxLayout(pnlTren, BoxLayout.Y_AXIS));
+        pnlTren.add(taoPhanDauTrang());
+        pnlTren.add(Box.createVerticalStrut(14));
+        pnlTren.add(taoHangKpi());
+        add(pnlTren, BorderLayout.NORTH);
 
         UiTheme.RoundedPanel pnlBang = new UiTheme.RoundedPanel(UiTheme.BG_SURFACE, UiTheme.BORDER, 12);
-        pnlBang.setLayout(new BorderLayout(0, 14));
-        pnlBang.setBorder(new EmptyBorder(18, 18, 18, 18));
+        pnlBang.setLayout(new BorderLayout(0, 12));
+        pnlBang.setBorder(new EmptyBorder(16, 16, 16, 16));
         pnlBang.add(taoThanhLocBang(), BorderLayout.NORTH);
 
         cauHinhBang();
         JScrollPane scrBang = UiTheme.bocScrollPane(tblKhuyenMai);
-        scrBang.setPreferredSize(new Dimension(760, 370));
         pnlBang.add(scrBang, BorderLayout.CENTER);
         pnlBang.add(taoThanhHanhDongDuoi(), BorderLayout.SOUTH);
 
-        pnlBang.setAlignmentX(Component.LEFT_ALIGNMENT);
-        pnlNoiDung.add(pnlBang);
-
-        JScrollPane scrTrang = new JScrollPane(pnlNoiDung);
-        scrTrang.setBorder(null);
-        scrTrang.getViewport().setBackground(UiTheme.BG_APP);
-        scrTrang.getVerticalScrollBar().setUnitIncrement(18);
-        add(scrTrang, BorderLayout.CENTER);
+        add(pnlBang, BorderLayout.CENTER);
     }
 
     private JPanel taoPhanDauTrang() {

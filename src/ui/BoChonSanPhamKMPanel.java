@@ -48,6 +48,10 @@ public class BoChonSanPhamKMPanel extends JPanel {
     private final JTextField txtGiaTu = new JTextField();
     private final JTextField txtGiaDen = new JTextField();
     private final JTextField txtTonToiThieu = new JTextField();
+    private final JLabel lblGiaTu = UiTheme.taoNhan("Giá niêm yết từ (đ)", 11, Font.BOLD, UiTheme.TEXT_MUTED);
+    private final JLabel lblGiaDen = UiTheme.taoNhan("Đến giá (đ)", 11, Font.BOLD, UiTheme.TEXT_MUTED);
+    private final JLabel lblTonToiThieu = UiTheme.taoNhan("Tồn kho sẵn >=", 11, Font.BOLD, UiTheme.TEXT_MUTED);
+    private Runnable khiThayDoiChon;
 
     private final DefaultListModel<String> mdlKetQua = new DefaultListModel<>();
     private final DefaultListModel<String> mdlDaChon = new DefaultListModel<>();
@@ -162,15 +166,18 @@ public class BoChonSanPhamKMPanel extends JPanel {
 
         JPanel pnlHang2 = new JPanel(new GridLayout(1, 3, 8, 0));
         pnlHang2.setOpaque(false);
-        pnlHang2.add(taoTruongNho("Giá niêm yết từ (đ)", txtGiaTu));
-        pnlHang2.add(taoTruongNho("Đến giá (đ)", txtGiaDen));
-        pnlHang2.add(taoTruongNho("Tồn kho sẵn >=", txtTonToiThieu));
+        pnlHang2.add(taoTruongNho(lblGiaTu, txtGiaTu));
+        pnlHang2.add(taoTruongNho(lblGiaDen, txtGiaDen));
+        pnlHang2.add(taoTruongNho(lblTonToiThieu, txtTonToiThieu));
+
+        UiTheme.khiThayDoiText(txtGiaTu, this::kiemTraBoLocTrucTiep);
+        UiTheme.khiThayDoiText(txtGiaDen, this::kiemTraBoLocTrucTiep);
+        UiTheme.khiThayDoiText(txtTonToiThieu, this::kiemTraBoLocTrucTiep);
 
         JPanel pnlNutTieuChi = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         pnlNutTieuChi.setOpaque(false);
         JButton btnDatLai = UiTheme.taoNutPhu("Đặt lại");
-        JButton btnLoc = UiTheme.taoNutPhu("Lọc danh sách");
-        JButton btnApDungTieuChi = UiTheme.taoNutChinh("Áp dụng tiêu chí (Chọn tất cả khớp)");
+        JButton btnLoc = UiTheme.taoNutChinh("Lọc danh sách");
 
         btnDatLai.addActionListener(e -> {
             txtTuKhoa.setText("");
@@ -179,24 +186,23 @@ public class BoChonSanPhamKMPanel extends JPanel {
             txtGiaTu.setText("");
             txtGiaDen.setText("");
             txtTonToiThieu.setText("");
+            kiemTraBoLocTrucTiep();
             taiLaiKetQua();
         });
         btnLoc.addActionListener(e -> taiLaiKetQua());
-        btnApDungTieuChi.addActionListener(e -> apDungTieuChiChonTatCa());
 
         cmbDanhMuc.addActionListener(e -> taiLaiKetQua());
         cmbThuongHieu.addActionListener(e -> taiLaiKetQua());
 
         pnlNutTieuChi.add(btnDatLai);
         pnlNutTieuChi.add(btnLoc);
-        pnlNutTieuChi.add(btnApDungTieuChi);
 
         JPanel pnlNoi = new JPanel(new GridLayout(2, 1, 0, 6));
         pnlNoi.setOpaque(false);
         pnlNoi.add(pnlHang1);
         pnlNoi.add(pnlHang2);
 
-        pnlKhung.add(UiTheme.taoNhan("Bộ tiêu chí chọn nhanh sản phẩm khuyến mãi:",
+        pnlKhung.add(UiTheme.taoNhan("Bộ lọc tìm sản phẩm (lọc rồi tự chọn sản phẩm bên dưới để thêm):",
                 12, Font.BOLD, UiTheme.BRAND_EMERALD_DARK), BorderLayout.NORTH);
         pnlKhung.add(pnlNoi, BorderLayout.CENTER);
         pnlKhung.add(pnlNutTieuChi, BorderLayout.SOUTH);
@@ -204,9 +210,13 @@ public class BoChonSanPhamKMPanel extends JPanel {
     }
 
     private JPanel taoTruongNho(String nhan, java.awt.Component comp) {
+        return taoTruongNho(UiTheme.taoNhan(nhan, 11, Font.BOLD, UiTheme.TEXT_MUTED), comp);
+    }
+
+    private JPanel taoTruongNho(JLabel lblNhan, java.awt.Component comp) {
         JPanel p = new JPanel(new BorderLayout(0, 3));
         p.setOpaque(false);
-        p.add(UiTheme.taoNhan(nhan, 11, Font.BOLD, UiTheme.TEXT_MUTED), BorderLayout.NORTH);
+        p.add(lblNhan, BorderLayout.NORTH);
         p.add(comp, BorderLayout.CENTER);
         return p;
     }
@@ -221,7 +231,24 @@ public class BoChonSanPhamKMPanel extends JPanel {
         return pnl;
     }
 
+    private boolean kiemTraBoLocTrucTiep() {
+        String loiGiaTu = KhuyenMaiBUS.kiemTraGiaLoc(txtGiaTu.getText());
+        String loiGiaDen = KhuyenMaiBUS.kiemTraGiaLoc(txtGiaDen.getText());
+        if (loiGiaDen == null) {
+            loiGiaDen = KhuyenMaiBUS.kiemTraKhoangGiaLoc(txtGiaTu.getText(), txtGiaDen.getText());
+        }
+        String loiTon = KhuyenMaiBUS.kiemTraTonLoc(txtTonToiThieu.getText());
+
+        UiTheme.datTrangThaiLoi(txtGiaTu, lblGiaTu, "Giá niêm yết từ (đ)", loiGiaTu);
+        UiTheme.datTrangThaiLoi(txtGiaDen, lblGiaDen, "Đến giá (đ)", loiGiaDen);
+        UiTheme.datTrangThaiLoi(txtTonToiThieu, lblTonToiThieu, "Tồn kho sẵn >=", loiTon);
+        return loiGiaTu == null && loiGiaDen == null && loiTon == null;
+    }
+
     private boolean taiLaiKetQua() {
+        if (!kiemTraBoLocTrucTiep()) {
+            return false;
+        }
         try {
             String maDM = dsMaDanhMuc.get(cmbDanhMuc.getSelectedIndex());
             String maTH = dsMaThuongHieu.get(cmbThuongHieu.getSelectedIndex());
@@ -246,26 +273,6 @@ public class BoChonSanPhamKMPanel extends JPanel {
             UiTheme.hienThiLoi(this, ex);
             return false;
         }
-    }
-
-    private void apDungTieuChiChonTatCa() {
-        if (!taiLaiKetQua()) {
-            return;
-        }
-        if (dsMaKetQua.isEmpty()) {
-            UiTheme.hienThiCanhBao(this, "Không có sản phẩm nào khớp bộ tiêu chí vừa chọn.");
-            return;
-        }
-        int soMoi = 0;
-        for (String ma : dsMaKetQua) {
-            if (tapMaDaChon.add(ma)) {
-                soMoi++;
-            }
-        }
-        capNhatDanhSachDaChon();
-        UiTheme.hienThiThongBao(this,
-                "Đã áp dụng tiêu chí: chọn " + dsMaKetQua.size()
-                + " sản phẩm khớp (thêm mới " + soMoi + " sản phẩm).");
     }
 
     private Double docSoThucTuyChon(String text, String tenTruong) {
@@ -314,6 +321,13 @@ public class BoChonSanPhamKMPanel extends JPanel {
             mdlDaChon.addElement(id + " — " + tenSanPham.getOrDefault(id, "(chưa có tên)"));
         }
         lblSoDaChon.setText("Đã chọn áp dụng (" + tapMaDaChon.size() + ")");
+        if (khiThayDoiChon != null) {
+            khiThayDoiChon.run();
+        }
+    }
+
+    public void setKhiThayDoiChon(Runnable khiThayDoiChon) {
+        this.khiThayDoiChon = khiThayDoiChon;
     }
 
     public List<String> layDanhSachMaDaChon() {

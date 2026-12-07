@@ -27,6 +27,7 @@ import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
+import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
@@ -38,6 +39,8 @@ import javax.swing.SwingUtilities;
 import javax.swing.border.CompoundBorder;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.MatteBorder;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import ui.theme.UiTheme;
 
 /**
@@ -152,13 +155,15 @@ public final class KhuyenMaiFormDialog {
     }
 
     private static JPanel taoPhanDauLuu(boolean dangSua) {
-        JPanel pnlDau = new JPanel(new BorderLayout());
+        JPanel pnlDau = new JPanel(new BorderLayout(0, 4));
         pnlDau.setBackground(UiTheme.BG_SURFACE);
         pnlDau.setBorder(new CompoundBorder(
                 new MatteBorder(0, 0, 1, 0, UiTheme.BORDER),
-                new EmptyBorder(16, 22, 16, 22)));
+                new EmptyBorder(14, 22, 14, 22)));
         pnlDau.add(UiTheme.taoNhan(dangSua ? "Cập nhật khuyến mãi" : "Thêm chương trình khuyến mãi",
-                18, Font.BOLD, UiTheme.TEXT_PRIMARY), BorderLayout.WEST);
+                18, Font.BOLD, UiTheme.TEXT_PRIMARY), BorderLayout.NORTH);
+        pnlDau.add(UiTheme.taoNhan("Các trường có dấu (*) là bắt buộc. Lỗi định dạng sẽ hiển thị trực tiếp ngay dưới ô nhập.",
+                12, Font.PLAIN, UiTheme.TEXT_MUTED), BorderLayout.SOUTH);
         return pnlDau;
     }
 
@@ -172,17 +177,17 @@ public final class KhuyenMaiFormDialog {
         JPanel pnlForm = new JPanel(new GridBagLayout());
         pnlForm.setBackground(UiTheme.BG_SURFACE);
         pnlForm.setBorder(new EmptyBorder(14, 20, 14, 20));
-        themTruongForm(pnlForm, 0, "Mã KM (tự động):", f.txtMaKM, 36);
-        themTruongForm(pnlForm, 1, "Tên chương trình:", f.txtTenKM, 36);
-        themTruongForm(pnlForm, 2, "Loại giảm:", f.cmbLoaiGiam, 36);
-        themTruongForm(pnlForm, 3, "Giá trị giảm:", f.txtGiaTri, 36);
-        themTruongForm(pnlForm, 4, "Phạm vi áp dụng:", f.cmbPhamVi, 36);
-        themTruongForm(pnlForm, 5, "Mã áp dụng riêng:", f.txtMaCode, 36);
-        themTruongForm(pnlForm, 6, "Điều kiện áp dụng:", pnlDieuKien, 38);
-        themTruongForm(pnlForm, 7, "Ngày giờ bắt đầu:", f.pnlBatDau, 36);
-        themTruongForm(pnlForm, 8, "Ngày giờ kết thúc:", f.pnlKetThuc, 36);
-        themTruongForm(pnlForm, 9, "Mô tả:", UiTheme.bocScrollPane(f.txaMoTa), 68);
-        themTruongForm(pnlForm, 10, "Sản phẩm áp dụng:", f.pnlChonSP, 350);
+        themTruongForm(pnlForm, 0, taoNhanTruong("Mã KM (tự động):"), f.txtMaKM, 36, null);
+        themTruongForm(pnlForm, 1, f.lblTenKM, f.txtTenKM, 36, f.lblLoiTenKM);
+        themTruongForm(pnlForm, 2, taoNhanTruong("Loại giảm *:"), f.cmbLoaiGiam, 36, null);
+        themTruongForm(pnlForm, 3, f.lblGiaTri, f.txtGiaTri, 36, f.lblLoiGiaTri);
+        themTruongForm(pnlForm, 4, taoNhanTruong("Phạm vi áp dụng *:"), f.cmbPhamVi, 36, null);
+        themTruongForm(pnlForm, 5, f.lblMaCode, f.txtMaCode, 36, f.lblLoiMaCode);
+        themTruongForm(pnlForm, 6, taoNhanTruong("Điều kiện áp dụng:"), pnlDieuKien, 38, f.lblLoiDonToiThieu);
+        themTruongForm(pnlForm, 7, taoNhanTruong("Ngày giờ bắt đầu *:"), f.pnlBatDau, 36, null);
+        themTruongForm(pnlForm, 8, taoNhanTruong("Ngày giờ kết thúc *:"), f.pnlKetThuc, 36, f.lblLoiThoiGian);
+        themTruongForm(pnlForm, 9, taoNhanTruong("Mô tả:"), UiTheme.bocScrollPane(f.txaMoTa), 68, f.lblLoiMoTa);
+        themTruongForm(pnlForm, 10, f.lblSanPham, f.pnlChonSP, 355, f.lblLoiSanPham);
 
         JScrollPane scrForm = new JScrollPane(pnlForm);
         scrForm.setBorder(null);
@@ -209,6 +214,10 @@ public final class KhuyenMaiFormDialog {
     private static void xuLyLuuKhuyenMai(Component parent, JDialog dlg, KhuyenMaiBUS khuyenMaiBUS,
                                          KhuyenMai kmCu, String maDuKien,
                                          FormKhuyenMai f, Runnable khiThanhCong) {
+        if (!f.kiemTraTatCaTrucTiep()) {
+            UiTheme.hienThiCanhBao(dlg, "Vui lòng kiểm tra và sửa các trường đang báo lỗi màu đỏ trên biểu mẫu.");
+            return;
+        }
         try {
             boolean dangSua = (kmCu != null);
             LoaiGiam loai = (LoaiGiam) f.cmbLoaiGiam.getSelectedItem();
@@ -218,9 +227,6 @@ public final class KhuyenMaiFormDialog {
             boolean laKhuyenMaiRieng = (f.cmbPhamVi.getSelectedIndex() == 1);
 
             List<String> dsMaChon = f.pnlChonSP.layDanhSachMaDaChon();
-            if (dsMaChon.isEmpty()) {
-                throw new IllegalArgumentException("Hãy chọn ít nhất một sản phẩm áp dụng.");
-            }
             KhuyenMai kmMoi = new KhuyenMai(
                     dangSua ? kmCu.getMaKM() : maDuKien,
                     f.txtTenKM.getText().trim(),
@@ -266,6 +272,19 @@ public final class KhuyenMaiFormDialog {
         final BoChonSanPhamKMPanel pnlChonSP;
         final JTextArea txaMoTa;
 
+        final JLabel lblTenKM = taoNhanTruong("Tên chương trình *:");
+        final JLabel lblGiaTri = taoNhanTruong("Giá trị giảm *:");
+        final JLabel lblMaCode = taoNhanTruong("Mã áp dụng riêng:");
+        final JLabel lblSanPham = taoNhanTruong("Sản phẩm áp dụng *:");
+
+        final JLabel lblLoiTenKM = taoNhanLoi();
+        final JLabel lblLoiGiaTri = taoNhanLoi();
+        final JLabel lblLoiMaCode = taoNhanLoi();
+        final JLabel lblLoiDonToiThieu = taoNhanLoi();
+        final JLabel lblLoiThoiGian = taoNhanLoi();
+        final JLabel lblLoiMoTa = taoNhanLoi();
+        final JLabel lblLoiSanPham = taoNhanLoi();
+
         FormKhuyenMai(KhuyenMai kmCu, String maDuKien, KhuyenMaiBUS khuyenMaiBUS,
                       LinkedHashMap<String, String> dsDanhMuc,
                       LinkedHashMap<String, String> dsThuongHieu, List<String> dsMaDaChon) {
@@ -301,7 +320,6 @@ public final class KhuyenMaiFormDialog {
                     ? kmCu.getMaCode() : "");
             UiTheme.dinhDangInput(txtMaCode);
             txtMaCode.putClientProperty("JTextField.placeholderText", "VD: VIP2026, TRIAN10 (chỉ nhập khi là KM riêng)");
-            ganSuKienPhamVi();
 
             String donBanDau = (dangSua && kmCu.getGiaTriDonToiThieu() > 0)
                     ? String.valueOf(Math.round(kmCu.getGiaTriDonToiThieu())) : "0";
@@ -322,17 +340,22 @@ public final class KhuyenMaiFormDialog {
             txaMoTa.setLineWrap(true);
             txaMoTa.setWrapStyleWord(true);
             UiTheme.dinhDangTextArea(txaMoTa);
+
+            ganSuKienPhamVi();
+            ganKiemTraTrucTiep();
         }
 
         private void ganSuKienPhamVi() {
             Runnable capNhat = () -> {
                 boolean laRieng = cmbPhamVi.getSelectedIndex() == 1;
+                lblMaCode.setText(laRieng ? "Mã áp dụng riêng *:" : "Mã áp dụng riêng:");
                 txtMaCode.setEditable(laRieng);
                 txtMaCode.setEnabled(laRieng);
                 txtMaCode.setBackground(laRieng ? UiTheme.BG_SURFACE : UiTheme.BG_HEADER);
                 if (!laRieng) {
                     txtMaCode.setText("");
                 }
+                kiemTraMaCodeTrucTiep();
             };
             capNhat.run();
             cmbPhamVi.addActionListener(e -> {
@@ -342,6 +365,105 @@ public final class KhuyenMaiFormDialog {
                 }
             });
         }
+
+        private void ganKiemTraTrucTiep() {
+            UiTheme.khiThayDoiText(txtTenKM, this::kiemTraTenTrucTiep);
+            UiTheme.khiThayDoiText(txtGiaTri, this::kiemTraGiaTriTrucTiep);
+            cmbLoaiGiam.addActionListener(e -> kiemTraGiaTriTrucTiep());
+            UiTheme.khiThayDoiText(txtMaCode, this::kiemTraMaCodeTrucTiep);
+            UiTheme.khiThayDoiText(txtDonToiThieu, this::kiemTraDonToiThieuTrucTiep);
+            pnlBatDau.khiThayDoi(this::kiemTraThoiGianTrucTiep);
+            pnlKetThuc.khiThayDoi(this::kiemTraThoiGianTrucTiep);
+            pnlChonSP.setKhiThayDoiChon(this::kiemTraSanPhamTrucTiep);
+            txaMoTa.getDocument().addDocumentListener(new DocumentListener() {
+                @Override public void insertUpdate(DocumentEvent e) { kiemTraMoTaTrucTiep(); }
+                @Override public void removeUpdate(DocumentEvent e) { kiemTraMoTaTrucTiep(); }
+                @Override public void changedUpdate(DocumentEvent e) { kiemTraMoTaTrucTiep(); }
+            });
+        }
+
+        private boolean kiemTraTenTrucTiep() {
+            String loi = KhuyenMaiBUS.kiemTraTenKhuyenMai(txtTenKM.getText());
+            UiTheme.datTrangThaiLoi(txtTenKM, null, null, loi);
+            hienThiLoiDong(lblLoiTenKM, loi);
+            return loi == null;
+        }
+
+        private boolean kiemTraGiaTriTrucTiep() {
+            String loi = KhuyenMaiBUS.kiemTraGiaTriGiam((LoaiGiam) cmbLoaiGiam.getSelectedItem(), txtGiaTri.getText());
+            UiTheme.datTrangThaiLoi(txtGiaTri, null, null, loi);
+            hienThiLoiDong(lblLoiGiaTri, loi);
+            return loi == null;
+        }
+
+        private boolean kiemTraMaCodeTrucTiep() {
+            boolean laRieng = cmbPhamVi.getSelectedIndex() == 1;
+            String loi = KhuyenMaiBUS.kiemTraMaCodeNhap(laRieng, txtMaCode.getText());
+            UiTheme.datTrangThaiLoi(txtMaCode, null, null, loi);
+            hienThiLoiDong(lblLoiMaCode, loi);
+            return loi == null;
+        }
+
+        private boolean kiemTraDonToiThieuTrucTiep() {
+            String loi = KhuyenMaiBUS.kiemTraDonToiThieu(txtDonToiThieu.getText());
+            UiTheme.datTrangThaiLoi(txtDonToiThieu, null, null, loi);
+            hienThiLoiDong(lblLoiDonToiThieu, loi);
+            return loi == null;
+        }
+
+        private boolean kiemTraThoiGianTrucTiep() {
+            String loi = KhuyenMaiBUS.kiemTraThoiGianApDung(pnlBatDau.layThoiGian(), pnlKetThuc.layThoiGian());
+            hienThiLoiDong(lblLoiThoiGian, loi);
+            return loi == null;
+        }
+
+        private boolean kiemTraMoTaTrucTiep() {
+            String loi = KhuyenMaiBUS.kiemTraMoTa(txaMoTa.getText());
+            hienThiLoiDong(lblLoiMoTa, loi);
+            return loi == null;
+        }
+
+        private boolean kiemTraSanPhamTrucTiep() {
+            String loi = KhuyenMaiBUS.kiemTraDanhSachSanPhamApDung(pnlChonSP.layDanhSachMaDaChon());
+            hienThiLoiDong(lblLoiSanPham, loi);
+            return loi == null;
+        }
+
+        boolean kiemTraTatCaTrucTiep() {
+            boolean okTen = kiemTraTenTrucTiep();
+            boolean okGia = kiemTraGiaTriTrucTiep();
+            boolean okMa = kiemTraMaCodeTrucTiep();
+            boolean okDon = kiemTraDonToiThieuTrucTiep();
+            boolean okTg = kiemTraThoiGianTrucTiep();
+            boolean okMoTa = kiemTraMoTaTrucTiep();
+            boolean okSp = kiemTraSanPhamTrucTiep();
+            if (!okTen) {
+                txtTenKM.requestFocusInWindow();
+            } else if (!okGia) {
+                txtGiaTri.requestFocusInWindow();
+            } else if (!okMa) {
+                txtMaCode.requestFocusInWindow();
+            } else if (!okDon) {
+                txtDonToiThieu.requestFocusInWindow();
+            }
+            return okTen && okGia && okMa && okDon && okTg && okMoTa && okSp;
+        }
+    }
+
+    private static JLabel taoNhanTruong(String text) {
+        return UiTheme.taoNhan(text, 13, Font.BOLD, UiTheme.TEXT_MUTED);
+    }
+
+    private static JLabel taoNhanLoi() {
+        JLabel lbl = UiTheme.taoNhan(" ", 11, Font.PLAIN, UiTheme.DANGER_RED);
+        lbl.setVisible(false);
+        return lbl;
+    }
+
+    private static void hienThiLoiDong(JLabel lbl, String loi) {
+        boolean coLoi = (loi != null && !loi.isBlank());
+        lbl.setText(coLoi ? "• " + loi : " ");
+        lbl.setVisible(coLoi);
     }
 
     private static double docSoThuc(String giaTri, String tenTruong) {
@@ -352,19 +474,29 @@ public final class KhuyenMaiFormDialog {
         }
     }
 
-    private static void themTruongForm(JPanel pnlForm, int dong, String nhan, JComponent comp, int chieuCao) {
+    private static void themTruongForm(JPanel pnlForm, int dong, JLabel lblNhan,
+                                       JComponent comp, int chieuCao, JLabel lblLoi) {
         GridBagConstraints g = new GridBagConstraints();
         g.gridy = dong;
         g.insets = new Insets(5, 6, 5, 6);
-        g.anchor = GridBagConstraints.WEST;
+        g.anchor = GridBagConstraints.NORTHWEST;
         g.gridx = 0;
         g.weightx = 0;
-        pnlForm.add(UiTheme.taoNhan(nhan, 13, Font.BOLD, UiTheme.TEXT_MUTED), g);
+        lblNhan.setBorder(new EmptyBorder(8, 0, 0, 0));
+        pnlForm.add(lblNhan, g);
         g.gridx = 1;
         g.weightx = 1;
         g.fill = GridBagConstraints.HORIZONTAL;
         comp.setPreferredSize(new Dimension(340, chieuCao));
-        pnlForm.add(comp, g);
+        if (lblLoi == null) {
+            pnlForm.add(comp, g);
+        } else {
+            JPanel pnlBoc = new JPanel(new BorderLayout(0, 3));
+            pnlBoc.setOpaque(false);
+            pnlBoc.add(comp, BorderLayout.CENTER);
+            pnlBoc.add(lblLoi, BorderLayout.SOUTH);
+            pnlForm.add(pnlBoc, g);
+        }
     }
 
     /** Bo chon ngay gio bang JSpinner dong bo Studio Light Mode. */
@@ -391,6 +523,12 @@ public final class KhuyenMaiFormDialog {
             add(spnGio);
             add(UiTheme.taoNhan(":", 14, Font.BOLD, UiTheme.TEXT_PRIMARY));
             add(spnPhut);
+        }
+
+        void khiThayDoi(Runnable suKien) {
+            spnNgay.addChangeListener(e -> suKien.run());
+            spnGio.addChangeListener(e -> suKien.run());
+            spnPhut.addChangeListener(e -> suKien.run());
         }
 
         LocalDateTime layThoiGian() {
