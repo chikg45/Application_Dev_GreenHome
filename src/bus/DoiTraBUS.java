@@ -202,8 +202,14 @@ public class DoiTraBUS {
                     tomTat.append("; ");
                 }
                 tomTat.append(d.getMaSP()).append(" - ").append(d.getTenSP()).append(" × ").append(d.getSoLuong());
-                if (!d.getSerialIMEI().isEmpty()) {
-                    tomTat.append(" [Serial: ").append(d.getSerialIMEI()).append("]");
+                List<String> serialPhieu = SerialUtils.tachDanhSach(d.getSerialIMEI());
+                if (!serialPhieu.isEmpty()) {
+                    if (serialPhieu.size() == d.getSoLuong()) {
+                        tomTat.append(" [Serial đã chọn: ").append(String.join(", ", serialPhieu)).append("]");
+                    } else {
+                        tomTat.append(" [Serial phiếu cũ chưa xác định thiết bị: ")
+                                .append(String.join(", ", serialPhieu)).append("]");
+                    }
                 }
             }
 
