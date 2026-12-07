@@ -1,0 +1,100 @@
+# Phân công sở hữu mã nguồn chuẩn 4 thành viên (Kiến trúc 3 tầng: ui -> bus -> dao)
+# Nhóm 08 — Green Home (90 tệp Java trong 12 package; 11 BUS <-> 11 DAO)
+# Thay @github-username bằng tài khoản GitHub thực tế trước khi bật Branch Protection trên develop.
+
+# ============================================================================
+# 1. T.Tai (nhánh feature/T.Tai) — Bán hàng (POS), Hóa đơn, Quét mã & In ấn
+# ============================================================================
+# /src/ui/BanHangPanel.java              @ttai
+# /src/ui/ChonSanPhamPanel.java          @ttai
+# /src/ui/KhachHangKhuyenMaiPanel.java   @ttai
+# /src/ui/ThanhToanPanel.java            @ttai
+# /src/ui/HuongDanQuetMaDialog.java      @ttai
+# /src/ui/HoaDonPanel.java               @ttai
+# /src/bus/BanHangBUS.java               @ttai
+# /src/bus/HoaDonBUS.java                @ttai
+# /src/dao/BanHangDAO.java               @ttai
+# /src/dao/HoaDonDAO.java                @ttai
+# /src/dto/GioHangDTO.java               @ttai
+# /src/dto/BaoGiaDTO.java                @ttai
+# /src/dto/KetQuaQuetDTO.java            @ttai
+# /src/entity/DonHang.java               @ttai
+# /src/entity/ChiTietDonHang.java        @ttai
+# /src/entity/HoaDon.java                @ttai
+# /src/entity/ChiTietHoaDon.java         @ttai
+# /src/report/InBaoCaoJasper.java        @ttai
+# /src/util/TaiAnhVietQR.java            @ttai
+# /resources/reports/                    @ttai
+
+# ============================================================================
+# 2. Quý (nhánh feature/Quy) — Đổi / Trả, Thống kê & Tổng quan (Dashboard)
+# ============================================================================
+# /src/ui/DoiTraPanel.java               @quy
+# /src/ui/DoiTraDialog.java              @quy
+# /src/ui/ThongKePanel.java              @quy
+# /src/ui/TongQuanPanel.java             @quy
+# /src/bus/DoiTraBUS.java                @quy
+# /src/bus/ThongKeBUS.java               @quy
+# /src/dao/DoiTraDAO.java                @quy
+# /src/dao/ThongKeDAO.java               @quy
+# /src/dto/DoiTraDTO.java                @quy
+# /src/dto/ThongKeDTO.java               @quy
+# /src/entity/PhieuDoiTra.java           @quy
+# /src/entity/ChiTietPhieuDoiTra.java    @quy
+
+# ============================================================================
+# 3. Khoa (nhánh feature/Khoa) — Sản phẩm, Thương hiệu, Phân công ca & Excel/Undo
+# ============================================================================
+# /src/ui/SanPhamPanel.java              @khoa
+# /src/ui/SanPhamFormDialog.java         @khoa
+# /src/ui/ThuongHieuPanel.java           @khoa
+# /src/ui/LichLamViecPanel.java          @khoa
+# /src/bus/SanPhamBUS.java               @khoa
+# /src/bus/ThuongHieuBUS.java            @khoa
+# /src/bus/PhanCongCaBUS.java            @khoa
+# /src/dao/SanPhamDAO.java               @khoa
+# /src/dao/ThuongHieuDAO.java            @khoa
+# /src/dao/PhanCongCaDAO.java            @khoa
+# /src/entity/SanPham.java               @khoa
+# /src/entity/ThuongHieu.java            @khoa
+# /src/entity/CaLamViec.java             @khoa
+# /src/entity/PhanCongCa.java            @khoa
+# /src/util/ExcelXlsx.java               @khoa
+# /src/util/QuanLyHoanTac.java           @khoa
+
+# ============================================================================
+# 4. C.Tai (nhánh feature/C.Tai) — Khuyến mãi, Tài khoản/Nhân viên, Khách hàng & Core
+# ============================================================================
+# /src/ui/KhuyenMaiPanel.java            @ctai
+# /src/ui/KhuyenMaiFormDialog.java       @ctai
+# /src/ui/BoChonSanPhamKMPanel.java      @ctai
+# /src/ui/LoginFrame.java                @ctai
+# /src/ui/NhanVienPanel.java             @ctai
+# /src/ui/NhanVienFormDialog.java        @ctai
+# /src/ui/KhachHangPanel.java            @ctai
+# /src/ui/MainFrame.java                 @ctai
+# /src/ui/HuongDanDialog.java            @ctai
+# /src/ui/UiIcon.java                    @ctai
+# /src/ui/theme/UiTheme.java             @ctai
+# /src/bus/KhuyenMaiBUS.java             @ctai
+# /src/bus/DangNhapBUS.java              @ctai
+# /src/bus/NhanVienBUS.java              @ctai
+# /src/bus/KhachHangBUS.java             @ctai
+# /src/dao/KhuyenMaiDAO.java             @ctai
+# /src/dao/TaiKhoanDAO.java              @ctai
+# /src/dao/NhanVienDAO.java              @ctai
+# /src/dao/KhachHangDAO.java             @ctai
+# /src/dto/KhachHangThongKeDTO.java      @ctai
+# /src/entity/KhuyenMai.java             @ctai
+# /src/entity/SanPhamKhuyenMai.java      @ctai
+# /src/entity/NhanVien.java              @ctai
+# /src/entity/TaiKhoan.java              @ctai
+# /src/entity/KhachHang.java             @ctai
+# /src/connectDB/                        @ctai
+# /src/enums/                            @ctai
+# /src/exception/                        @ctai
+# /src/util/MatKhau.java                 @ctai
+# /src/util/PhienDangNhap.java           @ctai
+# /src/util/HoTroPhimTat.java            @ctai
+# /src/test/                             @ctai
+# /database/                             @ctai
