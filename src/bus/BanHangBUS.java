@@ -3,7 +3,8 @@ package bus;
 import dao.BanHangDAO;
 import dao.KhachHangDAO;
 import dto.BaoGiaDTO;
-import dto.DongBaoGiaDTO;
+import dto.GioHangDTO;
+import dto.KetQuaQuetDTO;
 import entity.ChiTietDonHang;
 import entity.ChiTietHoaDon;
 import entity.DonHang;
@@ -12,29 +13,41 @@ import entity.KhachHang;
 import entity.KhuyenMai;
 import entity.NhanVien;
 import entity.SanPham;
+import enums.LoaiMaQuet;
 import enums.PhuongThucThanhToan;
+import enums.TinhTrangSP;
 import enums.TrangThaiDonHang;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.net.URI;
 import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeSet;
 
 /**
- * Lớp nghiệp vụ Bán hàng, Tính khuyến mãi, Tính điểm tích lũy, Tách thuế VAT 10% và Thanh toán (UC001).
+ * Lớp nghiệp vụ Bán hàng, Quét mã SP & Serial/IMEI, Tính khuyến mãi (KM-05),
+ * Tính điểm tích lũy (TD-01..TD-05), Tách thuế VAT 10% và Thanh toán (UC001).
  */
 public class BanHangBUS {
     public static final String VIETQR_BANK_ID = "963388";
     public static final String VIETQR_TEN_NGAN_HANG = "Timo (BVBank)";
-    public static final String VIETQR_SO_TAI_KHOAN = "03032006799244";
-    public static final String VIETQR_CHU_TAI_KHOAN = "GREEN HOME";
+    public static final String VIETQR_SO_TAI_KHOAN = "9021737673043";
+    public static final String VIETQR_CHU_TAI_KHOAN = "GreenHome";
     public static final String VIETQR_TEMPLATE = "compact2";
+    public static final String VIETQR_API_GENERATE = "https://api.vietqr.io/v2/generate";
 
     private final BanHangDAO banHangDAO = new BanHangDAO();
     private final KhachHangDAO khachHangDAO = new KhachHangDAO();
@@ -69,21 +82,60 @@ public class BanHangBUS {
         return khachHangDAO.timTheoSDT(sdt.trim());
     }
 
-    /** Tạo nội dung chuyển khoản tự động, không dấu, có nghĩa theo mã hóa đơn. */
+    /** Tạo nội dung chuyển khoản tự động, không dấu, ngắn gọn, có nghĩa theo mã hóa đơn. */
     public static String taoMoTaChuyenKhoan(String maHD) {
-        String ma = (maHD == null || maHD.isBlank()) ? "DONHANG" : maHD.trim();
-        return "Thanh toan hoa don " + ma + " Green Home";
+        String ma = (maHD == null || maHD.isBlank()) ? "DONHANG" : maHD.trim().toUpperCase(Locale.ROOT);
+        return "GH TT " + ma;
     }
 
     /** Tạo URL ảnh VietQR thật (Timo - compact2) từ img.vietqr.io. */
     public static String taoUrlVietQR(String maHD, BigDecimal soTien) {
         BigDecimal tienChuan = (soTien == null || soTien.signum() < 0)
                 ? BigDecimal.ZERO : soTien.setScale(0, RoundingMode.HALF_UP);
-        String moTa = URLEncoder.encode(taoMoTaChuyenKhoan(maHD), StandardCharsets.UTF_8).replace("+", "%20");
-        String chuTK = URLEncoder.encode(VIETQR_CHU_TAI_KHOAN, StandardCharsets.UTF_8).replace("+", "%20");
         return "https://img.vietqr.io/image/" + VIETQR_BANK_ID + "-" + VIETQR_SO_TAI_KHOAN
                 + "-" + VIETQR_TEMPLATE + ".svg?amount=" + tienChuan.toPlainString()
-                + "&addInfo=" + moTa + "&accountName=" + chuTK;
+                + "&addInfo=" + maHoaUrl(taoMoTaChuyenKhoan(maHD))
+                + "&accountName=" + maHoaUrl(VIETQR_CHU_TAI_KHOAN);
+    }
+
+    /**
+     * Gọi thẳng API chính thức api.vietqr.io/v2/generate để lấy ảnh PNG thật (compact2) —
+     * không cần tự vẽ SVG, đảm bảo mọi app ngân hàng quét chính xác 100%.
+     */
+    public static byte[] taiAnhPngVietQR(String maHD, BigDecimal soTien) throws Exception {
+        long tienVnd = (soTien == null || soTien.signum() < 0)
+                ? 0L : soTien.setScale(0, RoundingMode.HALF_UP).longValue();
+        String addInfo = taoMoTaChuyenKhoan(maHD).replace("\\", "\\\\").replace("\"", "\\\"");
+        String json = "{\"accountNo\":\"" + VIETQR_SO_TAI_KHOAN + "\","
+                + "\"accountName\":\"" + VIETQR_CHU_TAI_KHOAN + "\","
+                + "\"acqId\":" + VIETQR_BANK_ID + ","
+                + "\"amount\":" + tienVnd + ","
+                + "\"addInfo\":\"" + addInfo + "\","
+                + "\"format\":\"text\","
+                + "\"template\":\"" + VIETQR_TEMPLATE + "\"}";
+
+        HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+        HttpRequest req = HttpRequest.newBuilder(URI.create(VIETQR_API_GENERATE))
+                .timeout(Duration.ofSeconds(8))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(json, StandardCharsets.UTF_8))
+                .build();
+        HttpResponse<String> res = client.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        if (res.statusCode() != 200) {
+            throw new IllegalStateException("API VietQR phản hồi mã HTTP " + res.statusCode());
+        }
+        String body = res.body();
+        String moc = "data:image/png;base64,";
+        int batDau = body.indexOf(moc);
+        if (batDau < 0) {
+            throw new IllegalStateException("API VietQR không trả về ảnh PNG hợp lệ.");
+        }
+        int viTriBase64 = batDau + moc.length();
+        int ketThuc = body.indexOf('"', viTriBase64);
+        if (ketThuc < 0) {
+            throw new IllegalStateException("Dữ liệu ảnh VietQR bị thiếu.");
+        }
+        return Base64.getDecoder().decode(body.substring(viTriBase64, ketThuc));
     }
 
     /** Phát sinh mã hóa đơn mới (HD + 8 chữ số). */
@@ -106,18 +158,6 @@ public class BanHangBUS {
         return KhachHang.taoKhachVangLai();
     }
 
-    /** Thêm nhanh khách hàng mới tại quầy qua KhachHangDAO. */
-    public KhachHang themKhach(String ten, String sdt, String diaChi) {
-        KhachHangBUS.kiemTra(ten, sdt, diaChi);
-        String sdtChuan = sdt.trim();
-        KhachHang daTonTai = khachHangDAO.timTheoSDT(sdtChuan);
-        if (daTonTai != null) {
-            throw new IllegalArgumentException(
-                    "Số điện thoại " + sdtChuan + " đã tồn tại ở hồ sơ " + daTonTai.getMaKH() + ".");
-        }
-        return khachHangDAO.them(ten.trim(), sdtChuan, diaChi == null ? "" : diaChi.trim());
-    }
-
     /** Giá niêm yết đã gồm 10% VAT nên giá chưa thuế = làm tròn(giaNiemYet / 1.1). */
     public static long tinhGiaChuaThueVAT(double giaNiemYet) {
         if (!Double.isFinite(giaNiemYet) || giaNiemYet < 0) {
@@ -132,6 +172,14 @@ public class BanHangBUS {
         return giaLamTron - tinhGiaChuaThueVAT(giaNiemYet);
     }
 
+    /** Tính tiền thối khi thanh toán tiền mặt (dương = thối lại, âm = còn thiếu). */
+    public static BigDecimal tinhTienThoi(BigDecimal tienKhachDua, BigDecimal tongPhaiTra) {
+        if (tienKhachDua == null || tongPhaiTra == null) {
+            return BigDecimal.ZERO;
+        }
+        return tienKhachDua.subtract(tongPhaiTra);
+    }
+
     /** Chuẩn hóa giá trị tiền BigDecimal với 2 chữ số thập phân. */
     public static BigDecimal tien(double giaTri) {
         if (!Double.isFinite(giaTri) || giaTri < 0) {
@@ -141,9 +189,511 @@ public class BanHangBUS {
     }
 
     /**
-     * Kiểm tra số lượng nhập trực tiếp trên bảng giỏ hàng:
-     * phải là số nguyên từ 1 đến số lượng có thể bán của sản phẩm.
+     * Đối chiếu chuỗi mã quét (từ Camera trực tiếp hoặc máy quét mã vạch USB)
+     * với danh sách sản phẩm theo thứ tự: khớp chính xác Mã SP -> khớp chính xác Model.
      */
+    public static SanPham timSanPhamTheoMaQuet(List<SanPham> danhSach, String maQuet) {
+        if (danhSach == null || maQuet == null || maQuet.isBlank()) {
+            return null;
+        }
+        String maChuan = maQuet.trim();
+        for (SanPham sp : danhSach) {
+            if (sp.getMaSP() != null && sp.getMaSP().equalsIgnoreCase(maChuan)) {
+                return sp;
+            }
+        }
+        for (SanPham sp : danhSach) {
+            if (sp.getModel() != null && !sp.getModel().isBlank()
+                    && sp.getModel().trim().equalsIgnoreCase(maChuan)) {
+                return sp;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Tự động nhận diện loại mã vừa quét:
+     * 1. Khớp Mã SP hoặc Model trong danh mục -> MA_SAN_PHAM
+     * 2. Đúng định dạng IMEI/Serial thiết bị điện máy -> SERIAL_IMEI
+     * 3. Còn lại -> KHONG_HOP_LE
+     */
+    public static LoaiMaQuet phanLoaiMaQuet(List<SanPham> dsSanPham, String maQuet) {
+        if (maQuet == null || maQuet.isBlank()) {
+            return LoaiMaQuet.KHONG_HOP_LE;
+        }
+        String maChuan = maQuet.trim();
+        if (timSanPhamTheoMaQuet(dsSanPham, maChuan) != null) {
+            return LoaiMaQuet.MA_SAN_PHAM;
+        }
+        if (laChuoiSerialHoacIMEI(maChuan)) {
+            return LoaiMaQuet.SERIAL_IMEI;
+        }
+        return LoaiMaQuet.KHONG_HOP_LE;
+    }
+
+    /**
+     * Nhận diện chuỗi quét có dạng mã Serial hoặc IMEI thiết bị điện máy:
+     * - IMEI đúng 15 chữ số
+     * - Serial có tiền tố SN-, SN:, IMEI-, IMEI:, S/N
+     * - Serial hãng gồm chữ + số dài từ 8 ký tự trở lên (VD: C02M3AIR260201) và không phải mã SPxxxx
+     */
+    public static boolean laChuoiSerialHoacIMEI(String maQuet) {
+        if (maQuet == null) {
+            return false;
+        }
+        String s = maQuet.trim();
+        if (s.isEmpty() || s.length() > 100 || chuaKyTuDieuKhien(s)) {
+            return false;
+        }
+        if (s.matches("\\d{15}")) {
+            return true;
+        }
+        String upper = s.toUpperCase(Locale.ROOT);
+        if (upper.startsWith("SN-") || upper.startsWith("SN:")
+                || upper.startsWith("IMEI-") || upper.startsWith("IMEI:")
+                || upper.startsWith("S/N")) {
+            return upper.length() >= 5;
+        }
+        return upper.length() >= 8
+                && upper.matches("[A-Z0-9\\-/_]+")
+                && upper.matches(".*[A-Z].*")
+                && upper.matches(".*[0-9].*")
+                && !upper.matches("SP\\d+");
+    }
+
+    /** Tách chuỗi Serial/IMEI (ngăn cách bằng dấu phẩy) thành danh sách từng mã sạch. */
+    public static List<String> tachDanhSachSerial(String chuoiSerial) {
+        List<String> ds = new ArrayList<>();
+        if (chuoiSerial == null || chuoiSerial.isBlank()) {
+            return ds;
+        }
+        for (String phan : chuoiSerial.split(",")) {
+            String s = phan.trim();
+            if (!s.isEmpty()) {
+                ds.add(s);
+            }
+        }
+        return ds;
+    }
+
+    /** Đếm số mã Serial/IMEI hiện có trong chuỗi ngăn cách bằng dấu phẩy. */
+    public static int demSoSerial(String chuoiSerial) {
+        return tachDanhSachSerial(chuoiSerial).size();
+    }
+
+    /**
+     * Kiểm tra đủ Serial/IMEI cho từng máy trước khi chuyển bước hoặc thanh toán.
+     * Ngoài số lượng, kiểm tra luôn Serial rỗng, sai định dạng, quá dài và trùng
+     * trên toàn bộ giỏ hàng để không thể bỏ qua quy tắc bằng cách gọi trực tiếp BUS.
+     * Trả về null khi dữ liệu Serial hợp lệ hoàn toàn.
+     */
+    public static String taoThongBaoSerialConThieu(Map<String, Integer> gioHang,
+                                                   Map<String, String> serials) {
+        if (gioHang == null || gioHang.isEmpty()) {
+            return "Giỏ hàng đang trống.";
+        }
+
+        List<String> dsCanQuet = new ArrayList<>();
+        Set<String> serialDaGap = new HashSet<>();
+
+        for (Map.Entry<String, Integer> dong : gioHang.entrySet()) {
+            String maSP = dong.getKey();
+            int soLuong = dong.getValue() == null ? 0 : dong.getValue();
+            if (maSP == null || maSP.isBlank()) {
+                dsCanQuet.add("• Có dòng sản phẩm không có mã hợp lệ.");
+                continue;
+            }
+            if (soLuong <= 0) {
+                dsCanQuet.add("• " + maSP + ": số lượng trong giỏ hàng không hợp lệ.");
+                continue;
+            }
+
+            List<String> loiDong = new ArrayList<>();
+            List<String> dsSerial = new ArrayList<>();
+            String chuoiSerial = serials == null ? null : serials.get(maSP);
+            if (chuoiSerial != null && !chuoiSerial.isBlank()) {
+                for (String phan : chuoiSerial.split(",", -1)) {
+                    String serial = phan == null ? "" : phan.trim();
+                    if (serial.isEmpty()) {
+                        loiDong.add("có Serial/IMEI trống");
+                    } else {
+                        dsSerial.add(serial);
+                    }
+                }
+            }
+
+            if (dsSerial.size() < soLuong) {
+                loiDong.add("đã quét " + dsSerial.size() + "/" + soLuong
+                        + " Serial/IMEI, còn thiếu " + (soLuong - dsSerial.size()));
+            } else if (dsSerial.size() > soLuong) {
+                loiDong.add("có " + dsSerial.size()
+                        + " Serial/IMEI nhưng số lượng mua chỉ là " + soLuong);
+            }
+
+            for (String serial : dsSerial) {
+                if (serial.length() > 100 || serial.contains(";") || serial.contains("|")
+                        || chuaKyTuDieuKhien(serial)) {
+                    loiDong.add("Serial/IMEI [" + serial + "] không hợp lệ (tối đa 100 ký tự)");
+                    continue;
+                }
+
+                String serialChuanHoa = serial.toUpperCase(Locale.ROOT);
+                if (!serialDaGap.add(serialChuanHoa)) {
+                    loiDong.add("Serial/IMEI [" + serial + "] bị trùng trong giỏ hàng");
+                }
+            }
+
+            if (!loiDong.isEmpty()) {
+                dsCanQuet.add("• " + maSP + ": " + String.join("; ", loiDong) + ".");
+            }
+        }
+
+        if (dsCanQuet.isEmpty()) {
+            return null;
+        }
+        return "Vui lòng kiểm tra và quét đủ Serial/IMEI riêng cho từng thiết bị trước khi tiếp tục:\n"
+                + String.join("\n", dsCanQuet)
+                + "\n\nHãy chọn đúng dòng sản phẩm hoặc máy con trong giỏ hàng rồi quét lại.";
+    }
+
+    /** Chặn chuyển bước hoặc thanh toán nếu Serial thiếu, sai định dạng hoặc bị trùng. */
+    public static void kiemTraDuSerial(Map<String, Integer> gioHang, Map<String, String> serials) {
+        String thongBao = taoThongBaoSerialConThieu(gioHang, serials);
+        if (thongBao != null) {
+            throw new IllegalArgumentException(thongBao);
+        }
+    }
+
+    /** Xóa một mã Serial/IMEI cụ thể khỏi danh sách Serial của một sản phẩm trong giỏ. */
+    public static void xoaMotSerial(GioHangDTO gioHang, String maSP, String serialCanXoa) {
+        if (gioHang == null || maSP == null || serialCanXoa == null) {
+            return;
+        }
+        List<String> slots = gioHang.layDanhSachSerialTungMay(maSP);
+        for (int i = 0; i < slots.size(); i++) {
+            if (slots.get(i).equalsIgnoreCase(serialCanXoa.trim())) {
+                gioHang.datSerialTaiViTri(maSP, i, "");
+                return;
+            }
+        }
+    }
+
+    /** Xóa Serial tại đúng vị trí máy thứ (viTriMay + 1) của sản phẩm trong giỏ. */
+    public static void xoaSerialTaiViTri(GioHangDTO gioHang, String maSP, int viTriMay) {
+        if (gioHang == null || maSP == null) {
+            return;
+        }
+        gioHang.datSerialTaiViTri(maSP, viTriMay, "");
+    }
+
+    /**
+     * Gán mã Serial/IMEI vào đúng vị trí máy cụ thể (viTriMay: 0..SL-1) khi mở dropdown từng sản phẩm.
+     * Chặn trùng lặp Serial trên toàn giỏ hàng và giới hạn tối đa 500 ký tự của CSDL.
+     */
+    public static String ganSerialTheoViTri(GioHangDTO gioHang, SanPham sp, int viTriMay, String serial) {
+        if (gioHang == null || sp == null || gioHang.laySoLuong(sp.getMaSP()) <= 0) {
+            throw new IllegalArgumentException("Chưa có sản phẩm trong giỏ hàng để gán Serial/IMEI.");
+        }
+        int soLuong = gioHang.laySoLuong(sp.getMaSP());
+        if (viTriMay < 0 || viTriMay >= soLuong) {
+            throw new IllegalArgumentException("Vị trí sản phẩm cần gán Serial không hợp lệ.");
+        }
+        String s = serial == null ? "" : serial.trim();
+        if (s.isEmpty()) {
+            throw new IllegalArgumentException("Mã Serial/IMEI không được để trống.");
+        }
+        if (s.length() > 100 || s.contains(",") || s.contains(";") || s.contains("|") || chuaKyTuDieuKhien(s)) {
+            throw new IllegalArgumentException("Serial/IMEI không hợp lệ.");
+        }
+        kiemTraKhongTrungSerialKhacViTri(gioHang, sp.getMaSP(), viTriMay, s);
+
+        String cu = gioHang.laySerialTaiViTri(sp.getMaSP(), viTriMay);
+        gioHang.datSerialTaiViTri(sp.getMaSP(), viTriMay, s);
+        if (gioHang.laySerial(sp.getMaSP()).length() > 500) {
+            gioHang.datSerialTaiViTri(sp.getMaSP(), viTriMay, cu);
+            throw new IllegalArgumentException("Danh sách Serial/IMEI vượt giới hạn 500 ký tự của CSDL.");
+        }
+        int daCo = demSoSerial(gioHang.laySerial(sp.getMaSP()));
+        if (soLuong > 1) {
+            return "Đã gắn Serial [" + s + "] cho " + sp.getTenSP() + " — Máy #" + (viTriMay + 1) + " (" + daCo + "/" + soLuong + ")";
+        }
+        return "Đã gắn Serial [" + s + "] cho " + sp.getTenSP();
+    }
+
+    /**
+     * Gán mã Serial/IMEI liên tiếp vào ô máy trống tiếp theo của sản phẩm đang chọn
+     * (dùng khi nhân viên nhấn vào dòng sản phẩm mà không mở dropdown từng máy).
+     */
+    public static String ganSerialVaoGio(GioHangDTO gioHang, SanPham sp, String serial) {
+        if (gioHang == null || sp == null || gioHang.laySoLuong(sp.getMaSP()) <= 0) {
+            throw new IllegalArgumentException("Chưa có sản phẩm trong giỏ hàng để gán Serial/IMEI.");
+        }
+        int soLuong = gioHang.laySoLuong(sp.getMaSP());
+        List<String> slots = gioHang.layDanhSachSerialTungMay(sp.getMaSP());
+        int viTriTrong = -1;
+        for (int i = 0; i < slots.size(); i++) {
+            if (slots.get(i).isBlank()) {
+                viTriTrong = i;
+                break;
+            }
+        }
+        if (viTriTrong < 0) {
+            throw new IllegalArgumentException(
+                    sp.getTenSP() + " đã đủ " + soLuong + "/" + soLuong + " Serial/IMEI.");
+        }
+        return ganSerialTheoViTri(gioHang, sp, viTriTrong, serial);
+    }
+
+    private static void kiemTraKhongTrungSerialKhacViTri(GioHangDTO gioHang, String maSP, int viTriDangGan, String serial) {
+        for (String maKhac : gioHang.getSoLuongMap().keySet()) {
+            List<String> dsMay = gioHang.layDanhSachSerialTungMay(maKhac);
+            for (int i = 0; i < dsMay.size(); i++) {
+                if (maKhac.equalsIgnoreCase(maSP) && i == viTriDangGan) {
+                    continue;
+                }
+                if (dsMay.get(i).equalsIgnoreCase(serial)) {
+                    throw new IllegalArgumentException(
+                            "Serial/IMEI [" + serial + "] đã được ghi nhận cho " + maKhac
+                            + (dsMay.size() > 1 ? " (Máy #" + (i + 1) + ")" : "") + " — không được trùng.");
+                }
+            }
+        }
+    }
+
+    /**
+     * Cập nhật thủ công chuỗi Serial/IMEI của một sản phẩm trong giỏ (cho phép để trống để xóa).
+     */
+    public static void capNhatSerialThuCong(GioHangDTO gioHang, String maSP, String chuoiSerial) {
+        if (gioHang == null || maSP == null || gioHang.laySoLuong(maSP) <= 0) {
+            throw new IllegalArgumentException("Sản phẩm không có trong giỏ hàng.");
+        }
+        String sach = chuoiSerial == null ? "" : chuoiSerial.trim();
+        if (sach.isEmpty()) {
+            gioHang.datSerial(maSP, "");
+            return;
+        }
+        if (sach.length() > 500 || chuaKyTuDieuKhien(sach)) {
+            throw new IllegalArgumentException("Serial / IMEI không hợp lệ hoặc vượt quá 500 ký tự.");
+        }
+        List<String> dsSerial = tachDanhSachSerial(sach);
+        int soLuong = gioHang.laySoLuong(maSP);
+        if (dsSerial.size() > soLuong) {
+            throw new IllegalArgumentException(
+                    "Số lượng mã Serial/IMEI (" + dsSerial.size()
+                    + ") không được vượt quá số lượng mua (" + soLuong + ").");
+        }
+        List<String> daKiemTra = new ArrayList<>();
+        for (String s : dsSerial) {
+            for (String cu : daKiemTra) {
+                if (cu.equalsIgnoreCase(s)) {
+                    throw new IllegalArgumentException("Serial/IMEI [" + s + "] bị trùng lặp trong cùng sản phẩm.");
+                }
+            }
+            daKiemTra.add(s);
+            for (Map.Entry<String, String> entry : gioHang.getSerialMap().entrySet()) {
+                if (!entry.getKey().equalsIgnoreCase(maSP) && chuaSerial(entry.getValue(), s)) {
+                    throw new IllegalArgumentException(
+                            "Serial/IMEI [" + s + "] đã được gán cho sản phẩm " + entry.getKey() + ".");
+                }
+            }
+        }
+        gioHang.datSerial(maSP, String.join(", ", dsSerial));
+    }
+
+    /** Đồng bộ cắt bớt danh sách Serial nếu nhân viên giảm số lượng mua trên giỏ hàng. */
+    public static void dongBoSerialTheoSoLuong(GioHangDTO gioHang, String maSP, int soLuongMoi) {
+        if (gioHang == null || maSP == null || soLuongMoi <= 0) {
+            return;
+        }
+        gioHang.datSoLuong(maSP, soLuongMoi);
+    }
+
+    /**
+     * Quy trình quét 2 bước rõ ràng cho màn hình Bán hàng:
+     * - Bước 1 (Quét Mã SP / Model): Thêm +1 sản phẩm vào danh sách giỏ hàng.
+     * - Bước 2 (Nhấn chọn dòng sản phẩm trong danh sách rồi quét Serial/IMEI):
+     *   + Nếu đang chọn 1 dòng con cụ thể trong dropdown (viTriMayDangChon != null) -> gắn Serial vào đúng máy đó.
+     *   + Nếu chỉ nhấn vào dòng sản phẩm cha (không mở dropdown) -> quét liên tiếp nhiều lần lấp đầy từng máy đến khi đủ SL.
+     */
+    public static KetQuaQuetDTO xuLyMaQuetHaiBuoc(List<SanPham> dsSanPham,
+                                                  GioHangDTO gioHang,
+                                                  String maQuet,
+                                                  String maSPDangChon,
+                                                  Integer viTriMayDangChon) {
+        String maChuan = maQuet == null ? "" : maQuet.trim();
+        if (maChuan.isEmpty() || maChuan.length() > 128) {
+            throw new IllegalArgumentException("Mã quét không hợp lệ.");
+        }
+
+        LoaiMaQuet loai = phanLoaiMaQuet(dsSanPham, maChuan);
+
+        if (loai == LoaiMaQuet.MA_SAN_PHAM) {
+            SanPham sp = timSanPhamTheoMaQuet(dsSanPham, maChuan);
+            if (sp.getTinhTrang() == TinhTrangSP.NgungBan) {
+                throw new IllegalArgumentException(sp.getTenSP() + " đã ngừng bán.");
+            }
+            int slMoi = gioHang.laySoLuong(sp.getMaSP()) + 1;
+            kiemTraSoLuongHopLe(sp, slMoi);
+            gioHang.datSoLuong(sp.getMaSP(), slMoi);
+            String tb = "Đã thêm: " + sp.getTenSP() + " (SL: " + slMoi + ")";
+            return new KetQuaQuetDTO(true, LoaiMaQuet.MA_SAN_PHAM, maChuan, sp.getMaSP(), tb);
+        }
+
+        if (loai == LoaiMaQuet.SERIAL_IMEI) {
+            if (gioHang == null || gioHang.isRong()) {
+                return new KetQuaQuetDTO(false, LoaiMaQuet.SERIAL_IMEI, maChuan, null,
+                        "Giỏ hàng đang trống — hãy quét Mã sản phẩm trước.");
+            }
+            if (maSPDangChon == null || gioHang.laySoLuong(maSPDangChon) <= 0) {
+                return new KetQuaQuetDTO(false, LoaiMaQuet.SERIAL_IMEI, maChuan, null,
+                        "Hãy nhấp chọn dòng sản phẩm trong danh sách trước khi quét Serial/IMEI.");
+            }
+            SanPham spDich = timTheoMaExact(dsSanPham, maSPDangChon);
+            if (spDich == null) {
+                return new KetQuaQuetDTO(false, LoaiMaQuet.SERIAL_IMEI, maChuan, null,
+                        "Không tìm thấy sản phẩm đang chọn.");
+            }
+            String tb = (viTriMayDangChon != null && viTriMayDangChon >= 0)
+                    ? ganSerialTheoViTri(gioHang, spDich, viTriMayDangChon, maChuan)
+                    : ganSerialVaoGio(gioHang, spDich, maChuan);
+            return new KetQuaQuetDTO(true, LoaiMaQuet.SERIAL_IMEI, maChuan, spDich.getMaSP(), tb);
+        }
+
+        return new KetQuaQuetDTO(false, LoaiMaQuet.KHONG_HOP_LE, maChuan, null,
+                "Không nhận diện được mã: " + maChuan);
+    }
+
+    /** Hỗ trợ xử lý quét tự động tương thích cho kiểm thử đơn vị tầng BUS. */
+    public static KetQuaQuetDTO xuLyMaQuetTuDong(List<SanPham> dsSanPham,
+                                                 GioHangDTO gioHang,
+                                                 String maQuet,
+                                                 String maSPDangChon,
+                                                 String maSPGanNhat) {
+        String maChuan = maQuet == null ? "" : maQuet.trim();
+        if (maChuan.isEmpty() || maChuan.length() > 128) {
+            throw new IllegalArgumentException("Mã quét không hợp lệ.");
+        }
+        LoaiMaQuet loai = phanLoaiMaQuet(dsSanPham, maChuan);
+        if (loai == LoaiMaQuet.MA_SAN_PHAM) {
+            return xuLyMaQuetHaiBuoc(dsSanPham, gioHang, maChuan, maSPDangChon, null);
+        }
+        if (loai == LoaiMaQuet.SERIAL_IMEI) {
+            if (gioHang == null || gioHang.isRong()) {
+                return new KetQuaQuetDTO(false, LoaiMaQuet.SERIAL_IMEI, maChuan, null,
+                        "Giỏ hàng đang trống — hãy quét Mã sản phẩm trước.");
+            }
+            SanPham spDich = timSanPhamCanSerial(dsSanPham, gioHang, maSPDangChon, maSPGanNhat);
+            if (spDich == null) {
+                SanPham spUuTien = timSanPhamUuTienTrongGio(dsSanPham, gioHang, maSPDangChon, maSPGanNhat);
+                return new KetQuaQuetDTO(false, LoaiMaQuet.SERIAL_IMEI, maChuan,
+                        spUuTien == null ? null : spUuTien.getMaSP(),
+                        "Các sản phẩm trong giỏ đã đủ Serial/IMEI.");
+            }
+            String tb = ganSerialVaoGio(gioHang, spDich, maChuan);
+            return new KetQuaQuetDTO(true, LoaiMaQuet.SERIAL_IMEI, maChuan, spDich.getMaSP(), tb);
+        }
+        return new KetQuaQuetDTO(false, LoaiMaQuet.KHONG_HOP_LE, maChuan, null,
+                "Không nhận diện được mã: " + maChuan);
+    }
+
+    /** Tìm sản phẩm đang còn thiếu Serial/IMEI trong giỏ (ưu tiên dòng đang chọn -> vừa quét -> dòng mới nhất thiếu Serial). */
+    private static SanPham timSanPhamCanSerial(List<SanPham> dsSanPham,
+                                               GioHangDTO gioHang,
+                                               String maSPDangChon,
+                                               String maSPGanNhat) {
+        if (conThieuSerial(gioHang, maSPDangChon)) {
+            return timTheoMaExact(dsSanPham, maSPDangChon);
+        }
+        if (conThieuSerial(gioHang, maSPGanNhat)) {
+            return timTheoMaExact(dsSanPham, maSPGanNhat);
+        }
+        String maCuoiThieu = null;
+        for (String ma : gioHang.getSoLuongMap().keySet()) {
+            if (conThieuSerial(gioHang, ma)) {
+                maCuoiThieu = ma;
+            }
+        }
+        return maCuoiThieu == null ? null : timTheoMaExact(dsSanPham, maCuoiThieu);
+    }
+
+    private static boolean conThieuSerial(GioHangDTO gioHang, String maSP) {
+        if (gioHang == null || maSP == null || maSP.isBlank()) {
+            return false;
+        }
+        int sl = gioHang.laySoLuong(maSP);
+        return sl > 0 && demSoSerial(gioHang.laySerial(maSP)) < sl;
+    }
+
+    private static SanPham timSanPhamUuTienTrongGio(List<SanPham> dsSanPham,
+                                                    GioHangDTO gioHang,
+                                                    String maSPDangChon,
+                                                    String maSPGanNhat) {
+        if (maSPDangChon != null && gioHang.laySoLuong(maSPDangChon) > 0) {
+            return timTheoMaExact(dsSanPham, maSPDangChon);
+        }
+        if (maSPGanNhat != null && gioHang.laySoLuong(maSPGanNhat) > 0) {
+            return timTheoMaExact(dsSanPham, maSPGanNhat);
+        }
+        String cuoi = null;
+        for (String ma : gioHang.getSoLuongMap().keySet()) {
+            cuoi = ma;
+        }
+        return cuoi == null ? null : timTheoMaExact(dsSanPham, cuoi);
+    }
+
+    private static SanPham timTheoMaExact(List<SanPham> danhSach, String maSP) {
+        if (danhSach == null || maSP == null) {
+            return null;
+        }
+        for (SanPham sp : danhSach) {
+            if (maSP.equalsIgnoreCase(sp.getMaSP())) {
+                return sp;
+            }
+        }
+        return null;
+    }
+
+    private static boolean chuaKyTuDieuKhien(String s) {
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c < 32 || c == 127) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean chuaSerial(String danhSachSerial, String serialCanTim) {
+        if (danhSachSerial == null || danhSachSerial.isBlank()) {
+            return false;
+        }
+        for (String phan : danhSachSerial.split(",")) {
+            if (phan.trim().equalsIgnoreCase(serialCanTim)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String maHoaUrl(String chuoi) {
+        return URLEncoder.encode(chuoi == null ? "" : chuoi, StandardCharsets.UTF_8).replace("+", "%20");
+    }
+
+    /** Kiểm tra số lượng nguyên hợp lệ và đủ tồn kho bán. */
+    public static void kiemTraSoLuongHopLe(SanPham sp, int soLuong) {
+        if (sp == null) {
+            throw new IllegalArgumentException("Không tìm thấy sản phẩm trong danh mục.");
+        }
+        if (soLuong < 1) {
+            throw new IllegalArgumentException("Số lượng phải lớn hơn hoặc bằng 1.");
+        }
+        if (!sp.kiemTraDuSoLuongBan(soLuong)) {
+            throw new IllegalArgumentException(
+                    "Số lượng vượt quá tồn sẵn bán (" + sp.getSoLuongCoTheBan() + ").");
+        }
+    }
+
+    /** Kiểm tra số lượng nhập từ chuỗi trên bảng giỏ hàng. */
     public static int kiemTraSoLuongNhap(SanPham sp, String chuoiSoLuong) {
         if (sp == null) {
             throw new IllegalArgumentException("Không tìm thấy sản phẩm trong danh mục.");
@@ -157,19 +707,28 @@ public class BanHangBUS {
         } catch (NumberFormatException ex) {
             throw new IllegalArgumentException("Số lượng phải là số nguyên dương.");
         }
-        if (soLuong < 1) {
-            throw new IllegalArgumentException("Số lượng phải lớn hơn hoặc bằng 1.");
-        }
-        if (!sp.kiemTraDuSoLuongBan(soLuong)) {
-            throw new IllegalArgumentException(
-                    "Số lượng vượt quá tồn sẵn bán (" + sp.getSoLuongCoTheBan() + ").");
-        }
+        kiemTraSoLuongHopLe(sp, soLuong);
         return soLuong;
     }
 
-    /**
-     * Kiểm tra số tiền nhập ở màn hình Thanh toán (Tiền mặt >= phải trả; Chuyển khoản == phải trả).
-     */
+    /** Chuẩn hóa chuỗi tiền nhập từ ô văn bản (hỗ trợ cả phân tách hàng nghìn bằng dấu chấm, dấu phẩy hoặc khoảng trắng). */
+    public static String lamSachChuoiTien(String chuoiTien) {
+        if (chuoiTien == null) {
+            return "";
+        }
+        String s = chuoiTien.trim().replace(" ", "").replace("đ", "").replace("Đ", "").trim();
+        // Nếu dạng phân tách hàng nghìn kiểu Việt Nam (VD: 32.428.100 hoặc 500.000) thì bỏ dấu chấm hàng nghìn
+        if (s.matches("-?\\d{1,3}(\\.\\d{3})+")) {
+            s = s.replace(".", "");
+        } else if (s.matches("-?\\d{1,3}(,\\d{3})+")) {
+            s = s.replace(",", "");
+        } else {
+            s = s.replace(",", "");
+        }
+        return s;
+    }
+
+    /** Kiểm tra số tiền nhập ở màn hình Thanh toán (Tiền mặt >= phải trả; Chuyển khoản == phải trả). */
     public static BigDecimal kiemTraTienThanhToan(PhuongThucThanhToan phuongThuc,
                                                   String chuoiTien, BigDecimal tongPhaiTra) {
         if (chuoiTien == null || chuoiTien.trim().isEmpty()) {
@@ -177,7 +736,7 @@ public class BanHangBUS {
         }
         BigDecimal soTien;
         try {
-            String sach = chuoiTien.trim().replace(",", "").replace(" ", "");
+            String sach = lamSachChuoiTien(chuoiTien);
             soTien = new BigDecimal(sach).setScale(2, RoundingMode.HALF_UP);
         } catch (NumberFormatException ex) {
             throw new IllegalArgumentException("Số tiền phải là số hợp lệ.");
@@ -196,6 +755,29 @@ public class BanHangBUS {
                     + String.format(Locale.forLanguageTag("vi-VN"), "%,.0f đ", tongPhaiTra) + ").");
         }
         return soTien;
+    }
+
+    /**
+     * Xác định nút xác nhận thanh toán có được phép bật hay không.
+     * Chuyển khoản chỉ hợp lệ khi nhân viên đã xác nhận tiền thực tế vào tài khoản cửa hàng.
+     * Phương thức này chỉ dùng để điều khiển giao diện; tầng thanh toán vẫn kiểm tra lại độc lập.
+     */
+    public static boolean coTheXacNhanThanhToan(PhuongThucThanhToan phuongThuc,
+                                                 String chuoiTien,
+                                                 BigDecimal tongPhaiTra,
+                                                 boolean daXacNhanNhanChuyenKhoan) {
+        if (phuongThuc == null || tongPhaiTra == null) {
+            return false;
+        }
+        if (phuongThuc == PhuongThucThanhToan.CHUYEN_KHOAN && !daXacNhanNhanChuyenKhoan) {
+            return false;
+        }
+        try {
+            kiemTraTienThanhToan(phuongThuc, chuoiTien, tongPhaiTra);
+            return true;
+        } catch (IllegalArgumentException ex) {
+            return false;
+        }
     }
 
     /** Tính số tiền giảm của 1 khuyến mãi cho 1 đơn vị sản phẩm tại thời điểm bán. */
@@ -228,7 +810,7 @@ public class BanHangBUS {
         BigDecimal tongTienHangTruocGiam = kiemTraGioHangVaTinhTongGoc(spMap, gioHang);
 
         TrangThaiMaKM trangThaiMa = new TrangThaiMaKM(code.isEmpty());
-        List<DongBaoGiaDTO> danhSachDong = new ArrayList<>();
+        List<BaoGiaDTO.DongBaoGia> danhSachDong = new ArrayList<>();
         BigDecimal tongTienHang = tien(0);
         BigDecimal tongGiamKM = tien(0);
 
@@ -240,7 +822,7 @@ public class BanHangBUS {
                     tongTienHangTruocGiam, thoiDiem, trangThaiMa);
 
             BigDecimal giamDong = kmTotNhat.giamMoiSP.multiply(BigDecimal.valueOf(soLuong));
-            DongBaoGiaDTO dong = new DongBaoGiaDTO(maSP, sp.getTenSP(), soLuong, gia,
+            BaoGiaDTO.DongBaoGia dong = new BaoGiaDTO.DongBaoGia(maSP, sp.getTenSP(), soLuong, gia,
                     giamDong, tien(0), kmTotNhat.maKM);
             danhSachDong.add(dong);
             tongTienHang = tongTienHang.add(dong.getTongTienHang());
@@ -254,12 +836,12 @@ public class BanHangBUS {
         }
 
         BigDecimal tienSauKM = tongTienHang.subtract(tongGiamKM);
-        int diemSuDung = dungDiem
-                ? Math.min(kh.getDiemTichLuy(), tienSauKM.divideToIntegralValue(BigDecimal.valueOf(1000)).intValue())
-                : 0;
-        List<DongBaoGiaDTO> danhSachDaPhanBo = phanBoGiamDiemTheoDong(danhSachDong, tienSauKM, diemSuDung);
+        int diemToiDaChoDon = (int) (tienSauKM.longValue() / KhachHang.GIA_TRI_MOT_DIEM);
+        int diemSuDung = dungDiem ? Math.min(kh.getDiemTichLuy(), diemToiDaChoDon) : 0;
 
-        BigDecimal tienCanTra = tienSauKM.subtract(BigDecimal.valueOf(diemSuDung).multiply(BigDecimal.valueOf(1000)));
+        List<BaoGiaDTO.DongBaoGia> danhSachDaPhanBo = phanBoGiamDiemTheoDong(danhSachDong, tienSauKM, diemSuDung);
+        long tienGiamDiem = (long) diemSuDung * KhachHang.GIA_TRI_MOT_DIEM;
+        BigDecimal tienCanTra = tienSauKM.subtract(BigDecimal.valueOf(tienGiamDiem));
         int diemDuocCong = (kh == null) ? 0 : kh.tinhDiemCongThem(tienCanTra.doubleValue());
 
         return new BaoGiaDTO(
@@ -333,32 +915,41 @@ public class BanHangBUS {
         if (!km.dieuKienKM(thoiDiem)) {
             return "Mã khuyến mãi " + code + " đã hết hạn hoặc chưa đến thời gian áp dụng.";
         }
-        if (km.isChiKhachThanhVien() && laKhachVangLai) {
-            return "Mã khuyến mãi " + code
-                    + " chỉ áp dụng cho khách hàng thành viên (vui lòng tìm khách bằng SĐT).";
-        }
-        if (km.getGiaTriDonToiThieu() > 0 && tongDonGoc.doubleValue() < km.getGiaTriDonToiThieu()) {
+        if (!km.duDieuKienDonHang(tongDonGoc.doubleValue(), laKhachVangLai)) {
+            if (km.isChiKhachThanhVien() && laKhachVangLai) {
+                return "Mã khuyến mãi " + code
+                        + " chỉ áp dụng cho khách hàng thành viên (vui lòng tìm khách bằng SĐT).";
+            }
             return "Mã khuyến mãi " + code + " yêu cầu đơn hàng tối thiểu "
                     + String.format(Locale.forLanguageTag("vi-VN"), "%,.0f đ.", km.getGiaTriDonToiThieu());
         }
         return null;
     }
 
-    private static List<DongBaoGiaDTO> phanBoGiamDiemTheoDong(List<DongBaoGiaDTO> danhSachDong,
-                                                              BigDecimal tienSauKM, int diemSuDung) {
-        BigDecimal tienGiamConLai = BigDecimal.valueOf(diemSuDung).multiply(BigDecimal.valueOf(1000)).setScale(2);
-        BigDecimal tongTrongSoConLai = tienSauKM;
-        List<DongBaoGiaDTO> ketQua = new ArrayList<>();
-        for (DongBaoGiaDTO d : danhSachDong) {
-            BigDecimal trongSo = d.getTienThucTra();
-            BigDecimal giamDiemDong = (tongTrongSoConLai.signum() == 0)
-                    ? tien(0)
-                    : tienGiamConLai.multiply(trongSo).divide(tongTrongSoConLai, 2, RoundingMode.DOWN);
-            ketQua.add(new DongBaoGiaDTO(
+    /** Phân bổ tiền giảm từ điểm theo tỷ lệ từng dòng bằng phép chia làm tròn VNĐ đơn giản. */
+    private static List<BaoGiaDTO.DongBaoGia> phanBoGiamDiemTheoDong(List<BaoGiaDTO.DongBaoGia> danhSachDong,
+                                                                      BigDecimal tienSauKM, int diemSuDung) {
+        long tongGiamDiem = (long) diemSuDung * KhachHang.GIA_TRI_MOT_DIEM;
+        long conLai = tongGiamDiem;
+        double tongGiaTri = tienSauKM.doubleValue();
+
+        List<BaoGiaDTO.DongBaoGia> ketQua = new ArrayList<>();
+        for (int i = 0; i < danhSachDong.size(); i++) {
+            BaoGiaDTO.DongBaoGia d = danhSachDong.get(i);
+            long giamDong = 0;
+            if (conLai > 0 && tongGiaTri > 0) {
+                if (i == danhSachDong.size() - 1) {
+                    giamDong = conLai;
+                } else {
+                    double tyLe = d.getTienThucTra().doubleValue() / tongGiaTri;
+                    giamDong = Math.min(conLai, Math.round(tongGiamDiem * tyLe));
+                }
+                giamDong = Math.min(giamDong, d.getTienThucTra().longValue());
+                conLai -= giamDong;
+            }
+            ketQua.add(new BaoGiaDTO.DongBaoGia(
                     d.getMaSP(), d.getTenSP(), d.getSoLuong(), d.getDonGia(),
-                    d.getGiamKhuyenMai(), giamDiemDong, d.getMaKM()));
-            tienGiamConLai = tienGiamConLai.subtract(giamDiemDong);
-            tongTrongSoConLai = tongTrongSoConLai.subtract(trongSo);
+                    d.getGiamKhuyenMai(), tien(giamDong), d.getMaKM()));
         }
         return ketQua;
     }
@@ -388,7 +979,7 @@ public class BanHangBUS {
             throw new IllegalArgumentException("Giỏ hàng đang trống.");
         }
         KhachHang kh = layKhachDeTinhTien(maKH);
-        List<SanPham> dsSP = taiSanPhamTheoGioHang(gioHang);
+        List<SanPham> dsSP = banHangDAO.laySanPhamTheoDanhSachMa(gioHang.keySet());
         return tinhGia(dsSP, gioHang, kh, maKM, dungDiem, LocalDateTime.now());
     }
 
@@ -401,7 +992,7 @@ public class BanHangBUS {
 
         NhanVien nv = banHangDAO.timNhanVienTheoMa(maNV);
         if (nv == null || nv.getTaiKhoan() == null || !nv.getTaiKhoan().dangHoatDongHopLe()) {
-            throw new IllegalArgumentException("Nhân viên không tồn tại hoặc tài khoản đang bị khóa.");
+            throw new SecurityException("Nhân viên không tồn tại hoặc tài khoản đang bị khóa.");
         }
 
         HoaDon hoaDonDaLuu = banHangDAO.timHoaDonTheoMa(maHD);
@@ -410,8 +1001,11 @@ public class BanHangBUS {
             return maHD;
         }
 
+        // Kiểm tra ở tầng nghiệp vụ để không thể lưu hóa đơn thiếu Serial dù bỏ qua giao diện.
+        kiemTraDuSerial(gioHang, serials);
+
         KhachHang kh = layKhachDeTinhTien(baoGiaXacNhan.getMaKH());
-        List<SanPham> dsSP = taiSanPhamTheoGioHang(gioHang);
+        List<SanPham> dsSP = banHangDAO.laySanPhamTheoDanhSachMa(gioHang.keySet());
         LocalDateTime thoiDiem = LocalDateTime.now();
         BaoGiaDTO baoGiaThucTe = tinhGia(dsSP, gioHang, kh,
                 baoGiaXacNhan.getMaKM(), baoGiaXacNhan.isDungDiem(), thoiDiem);
@@ -421,7 +1015,6 @@ public class BanHangBUS {
         }
 
         kiemTraTienNhanKhongLech(phuongThuc, tienNhan, baoGiaThucTe.getTienCanThanhToan());
-        Math.addExact(kh.getDiemTichLuy() - baoGiaThucTe.getDiemSuDung(), baoGiaThucTe.getDiemDuocCong());
 
         HoaDon hd = taoHoaDonDeLuu(maHD, thoiDiem, phuongThuc, kh, nv,
                 dsSP, baoGiaThucTe, tienNhan, serials);
@@ -485,16 +1078,22 @@ public class BanHangBUS {
         }
 
         Map<String, SanPham> spMap = lapBanDoSanPham(dsSP);
-        for (DongBaoGiaDTO dong : baoGiaThucTe.getDanhSachDong()) {
+        for (BaoGiaDTO.DongBaoGia dong : baoGiaThucTe.getDanhSachDong()) {
             SanPham sp = spMap.get(dong.getMaSP());
             KhuyenMai kmApDung = timKhuyenMaiTrongSanPham(sp, dong.getMaKM());
-            String serial = serials == null ? "" : serials.getOrDefault(dong.getMaSP(), "").trim();
-            if (serial.length() > 100) {
-                throw new IllegalArgumentException("Serial/IMEI tối đa 100 ký tự.");
+            String serialTho = serials == null ? "" : serials.getOrDefault(dong.getMaSP(), "").trim();
+            String serial = String.join(", ", tachDanhSachSerial(serialTho));
+            if (serial.length() > 500) {
+                throw new IllegalArgumentException("Danh sách Serial/IMEI vượt giới hạn 500 ký tự.");
             }
-            new ChiTietDonHang(dong.getSoLuong(), dong.getDonGia().doubleValue(), serial, sp, dh);
-            new ChiTietHoaDon(dong.getSoLuong(), dong.getDonGia().doubleValue(), serial,
+            ChiTietDonHang ctDH = new ChiTietDonHang(
+                    dong.getSoLuong(), dong.getDonGia().doubleValue(), serial, sp, dh);
+            dh.themChiTietDonHang(ctDH);
+
+            ChiTietHoaDon ctHD = new ChiTietHoaDon(
+                    dong.getSoLuong(), dong.getDonGia().doubleValue(), serial,
                     dong.getGiamKhuyenMai().add(dong.getGiamDiem()).doubleValue(), sp, hd, kmApDung);
+            hd.themChiTietHoaDon(ctHD);
         }
         return hd;
     }
@@ -508,10 +1107,6 @@ public class BanHangBUS {
             throw new IllegalArgumentException("Cần chọn hoặc thêm hồ sơ khách hàng trước khi thanh toán.");
         }
         return kh;
-    }
-
-    private List<SanPham> taiSanPhamTheoGioHang(Map<String, Integer> gioHang) {
-        return banHangDAO.laySanPhamTheoDanhSachMa(gioHang.keySet());
     }
 
     private KhuyenMai timKhuyenMaiTrongSanPham(SanPham sp, String maKM) {
@@ -538,13 +1133,13 @@ public class BanHangBUS {
             throw new IllegalStateException(thongBao);
         }
 
-        Map<String, DongBaoGiaDTO> mapDong = new HashMap<>();
-        for (DongBaoGiaDTO d : baoGia.getDanhSachDong()) {
+        Map<String, BaoGiaDTO.DongBaoGia> mapDong = new HashMap<>();
+        for (BaoGiaDTO.DongBaoGia d : baoGia.getDanhSachDong()) {
             mapDong.put(d.getMaSP(), d);
         }
 
         for (ChiTietHoaDon ct : hoaDonDaLuu.getDanhSachChiTietHoaDon()) {
-            DongBaoGiaDTO d = mapDong.remove(ct.getSanPham().getMaSP());
+            BaoGiaDTO.DongBaoGia d = mapDong.remove(ct.getSanPham().getMaSP());
             if (d == null
                     || d.getSoLuong() != ct.getSoLuong()
                     || d.getDonGia().compareTo(BigDecimal.valueOf(ct.getDonGia()).setScale(2, RoundingMode.HALF_UP)) != 0

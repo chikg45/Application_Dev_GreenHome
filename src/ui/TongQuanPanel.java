@@ -1,19 +1,39 @@
 package ui;
 
-import bus.SanPhamBUS;
 import bus.ThongKeBUS;
-import dto.TongQuanDTO;
-import entity.SanPham;
-import enums.TinhTrangSP;
-import java.awt.*;
-import java.awt.event.*;
+import dto.ThongKeDTO;
+import java.awt.BasicStroke;
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.GridLayout;
+import java.awt.Insets;
+import java.awt.RenderingHints;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.awt.geom.Path2D;
 import java.math.BigDecimal;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
-import javax.swing.*;
-import javax.swing.border.*;
+import javax.swing.Box;
+import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTable;
+import javax.swing.ScrollPaneConstants;
+import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
+import javax.swing.border.EmptyBorder;
+import javax.swing.border.LineBorder;
 import javax.swing.table.DefaultTableModel;
 import ui.theme.UiTheme;
 import util.PhienDangNhap;
@@ -79,8 +99,7 @@ public class TongQuanPanel extends JPanel {
 
     public TongQuanPanel(String tenNguoiDung, boolean laQuanLy, ThongKeBUS thongKeBUS,
                          Runnable dieuHuongBanHang, Runnable dieuHuongHoaDon,
-                         Runnable dieuHuongThongKe, Runnable dieuHuongDoiTra,
-                         Runnable dieuHuongLich) {
+                         Runnable dieuHuongThongKe, Runnable dieuHuongDoiTra, Runnable dieuHuongLich) {
         this(tenNguoiDung, laQuanLy, thongKeBUS, dieuHuongBanHang, dieuHuongHoaDon,
                 dieuHuongThongKe, dieuHuongDoiTra, dieuHuongLich, null, null, null);
     }
@@ -161,14 +180,7 @@ public class TongQuanPanel extends JPanel {
         pnlNut.setOpaque(false);
         JButton btnLamMoi = UiTheme.taoNutPhu("Làm mới");
         btnLamMoi.addActionListener(e -> taiDuLieuTongQuan());
-        JButton btnBanHang = UiTheme.taoNutChinh("Bán hàng", new UiIcon("cart", UiTheme.WHITE, 14));
-        btnBanHang.addActionListener(e -> {
-            if (dieuHuongBanHang != null) {
-                dieuHuongBanHang.run();
-            }
-        });
         pnlNut.add(btnLamMoi);
-        pnlNut.add(btnBanHang);
         pnlChao.add(pnlNut, BorderLayout.EAST);
         return pnlChao;
     }
@@ -192,7 +204,7 @@ public class TongQuanPanel extends JPanel {
         return pnlKpis;
     }
 
-    /** Tải số liệu thực từ BUS trên luồng nền để không làm đứng giao diện khi chuyển tab Tổng quan. */
+    /** Tải số liệu thực từ BUS trên luồng nền để không bao giờ làm đứng giao diện khi chuyển tab Tổng quan. */
     public void taiDuLieuTongQuan() {
         if (dangTaiDuLieu) {
             return;
@@ -203,24 +215,9 @@ public class TongQuanPanel extends JPanel {
 
         Thread luongTai = new Thread(() -> {
             try {
-                TongQuanDTO dto = thongKeBUS.taiTongQuan(maNV, laQuanLy);
-                int demSapHet = dto.getSoSanPhamSapHet();
-                int demHetHang = 0;
-                if (!laQuanLy) {
-                    List<SanPham> dsSP = new SanPhamBUS(maNV).layTatCa();
-                    demSapHet = 0;
-                    for (SanPham sp : dsSP) {
-                        if (sp.dangSapHetHang()) {
-                            demSapHet++;
-                        } else if (sp.getTinhTrang() != TinhTrangSP.NgungBan && sp.getSoLuongCoTheBan() == 0) {
-                            demHetHang++;
-                        }
-                    }
-                }
-                final int finalSapHet = demSapHet;
-                final int finalHetHang = demHetHang;
+                ThongKeDTO.TongQuan dto = thongKeBUS.taiTongQuan(maNV, laQuanLy);
                 SwingUtilities.invokeLater(() -> {
-                    capNhatGiaoDienTongQuan(dto, finalSapHet, finalHetHang);
+                    capNhatGiaoDienTongQuan(dto);
                     dangTaiDuLieu = false;
                 });
             } catch (Exception ex) {
@@ -234,15 +231,15 @@ public class TongQuanPanel extends JPanel {
         luongTai.start();
     }
 
-    private void capNhatGiaoDienTongQuan(TongQuanDTO dto, int soSapHetNV, int soHetHangNV) {
+    private void capNhatGiaoDienTongQuan(ThongKeDTO.TongQuan dto) {
         lblKpiDoanhThu.setText(UiTheme.dinhDangTien(dto.getTienBan7Ngay()));
         lblKpiTienHoan.setText(UiTheme.dinhDangTien(dto.getTienHoan7Ngay()));
         lblKpiThuan.setText(UiTheme.dinhDangTien(dto.getDoanhThuThuan7Ngay()));
         lblKpiSoHD.setText(String.valueOf(dto.getSoGiaoDich7Ngay()));
         lblSoChoDuyet.setText(String.valueOf(dto.getSoPhieuChoDuyet()));
         lblSoSapHet.setText(String.valueOf(dto.getSoSanPhamSapHet()));
-        lblSoSapHetNV.setText(String.valueOf(soSapHetNV));
-        lblSoHetHangNV.setText(String.valueOf(soHetHangNV));
+        lblSoSapHetNV.setText(String.valueOf(dto.getSoSanPhamSapHet()));
+        lblSoHetHangNV.setText(String.valueOf(dto.getSoSanPhamHetHang()));
         lblTrangThaiTongQuan.setText(moTaPhamViMacDinh());
 
         pnlBieuDoTongQuan.capNhatDuLieu(dto.getDoanhThuTheoNgay());
@@ -389,15 +386,7 @@ public class TongQuanPanel extends JPanel {
         pnlMuc.setOpaque(false);
         pnlMuc.setBorder(new EmptyBorder(6, 4, 6, 4));
         pnlMuc.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
-        if (khiClick != null) {
-            pnlMuc.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            pnlMuc.addMouseListener(new MouseAdapter() {
-                @Override
-                public void mouseClicked(MouseEvent e) {
-                    khiClick.run();
-                }
-            });
-        }
+        ganSuKienClick(pnlMuc, khiClick);
         pnlMuc.add(new JLabel(new UiIcon(icon, mau, 16)), BorderLayout.WEST);
 
         JPanel pnlGiua = UiTheme.taoBoxDoc();
@@ -448,15 +437,7 @@ public class TongQuanPanel extends JPanel {
         pnlMuc.setOpaque(false);
         pnlMuc.setBorder(new EmptyBorder(12, 4, 12, 4));
         pnlMuc.setMaximumSize(new Dimension(Integer.MAX_VALUE, 64));
-        if (khiClick != null) {
-            pnlMuc.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            pnlMuc.addMouseListener(new MouseAdapter() {
-                @Override
-                public void mouseClicked(MouseEvent e) {
-                    khiClick.run();
-                }
-            });
-        }
+        ganSuKienClick(pnlMuc, khiClick);
         pnlMuc.add(new JLabel(new UiIcon(icon, mau, 18)), BorderLayout.WEST);
 
         JPanel pnlGiua = UiTheme.taoBoxDoc();
@@ -468,13 +449,41 @@ public class TongQuanPanel extends JPanel {
         return pnlMuc;
     }
 
+    private static void ganSuKienClick(JPanel pnl, Runnable khiClick) {
+        if (khiClick == null) {
+            return;
+        }
+        pnl.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        pnl.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                khiClick.run();
+            }
+        });
+    }
+
     private JPanel taoCardGiaoDichGanDay() {
-        String moTa = laQuanLy
-                ? "5 hóa đơn mới nhất toàn cửa hàng"
-                : "5 hóa đơn mới nhất của bạn";
+        String moTa = laQuanLy ? "5 hóa đơn mới nhất toàn cửa hàng" : "5 hóa đơn mới nhất của bạn";
         UiTheme.RoundedPanel pnlCard = taoSection("Giao dịch gần đây", moTa,
                 "Tra cứu", () -> { if (dieuHuongHoaDon != null) dieuHuongHoaDon.run(); });
         UiTheme.dinhDangBang(tblGiaoDich);
+        tblGiaoDich.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (e.getClickCount() == 2) {
+                    int r = tblGiaoDich.getSelectedRow();
+                    if (r >= 0) {
+                        String maHD = String.valueOf(mdlGiaoDich.getValueAt(tblGiaoDich.convertRowIndexToModel(r), 0));
+                        if (maHD != null && !maHD.isBlank()) {
+                            MainFrame.thucHienTaiTrang(TongQuanPanel.this, "Hóa đơn", page -> {
+                                ((HoaDonPanel) page).moHoaDonTheoMa(maHD);
+                                return null;
+                            });
+                        }
+                    }
+                }
+            }
+        });
         pnlCard.add(UiTheme.bocScrollPane(tblGiaoDich), BorderLayout.CENTER);
         return pnlCard;
     }

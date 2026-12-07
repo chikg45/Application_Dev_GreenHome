@@ -7,6 +7,7 @@ import entity.KhachHang;
 import entity.NhanVien;
 import entity.SanPham;
 import enums.PhuongThucThanhToan;
+import enums.TrangThaiDuyet;
 import exception.LoiDuLieu;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -111,7 +112,8 @@ public class HoaDonDAO {
                 ps.setString(1, maHD);
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
-                        ketQua.add(rs.getString("maPhieuDoiTra") + " - " + rs.getString("trangThaiDuyet"));
+                        TrangThaiDuyet trangThai = TrangThaiDuyet.tuCSDL(rs.getString("trangThaiDuyet"));
+                        ketQua.add(rs.getString("maPhieuDoiTra") + " - " + trangThai.getTenHienThi());
                     }
                 }
             }

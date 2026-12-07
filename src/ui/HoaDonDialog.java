@@ -9,7 +9,7 @@ import report.InBaoCaoJasper;
 import ui.theme.UiTheme;
 
 /**
- * Hộp thoại xem trước và in Hóa đơn bán hàng bằng JasperReports 6.x (chỉ xem trước & in, không xuất PDF).
+ * Hộp thoại xem trước và in Hóa đơn bán hàng bằng JasperReports 6.x.
  * Luồng chuẩn 3 tầng: UI (HoaDonDialog) -> BUS (HoaDonBUS) -> report (InBaoCaoJasper).
  */
 public final class HoaDonDialog {

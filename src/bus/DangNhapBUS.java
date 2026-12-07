@@ -1,6 +1,6 @@
 package bus;
 
-import dao.DangNhapDAO;
+import dao.TaiKhoanDAO;
 import entity.NhanVien;
 import java.util.Arrays;
 import util.MatKhau;
@@ -9,16 +9,16 @@ import util.MatKhau;
  * Lớp nghiệp vụ xử lý đăng nhập, xác thực và đổi mật khẩu tài khoản (UC011).
  */
 public class DangNhapBUS {
-    private final DangNhapDAO dangNhapDAO = new DangNhapDAO();
+    private final TaiKhoanDAO taiKhoanDAO = new TaiKhoanDAO();
 
     /** Kiểm tra kết nối tới SQL Server trước khi cho phép người dùng đăng nhập. */
     public boolean kiemTraKetNoi() {
-        return dangNhapDAO.kiemTraKetNoi();
+        return taiKhoanDAO.kiemTraKetNoi();
     }
 
     /** Đóng kết nối CSDL khi người dùng đăng xuất. */
     public void dangXuat() {
-        dangNhapDAO.dongKetNoi();
+        taiKhoanDAO.dongKetNoi();
     }
 
     /** Kiểm tra thông tin đầu vào, trạng thái hoạt động và mật khẩu đăng nhập. */
@@ -29,7 +29,7 @@ public class DangNhapBUS {
         if (matKhau == null || matKhau.length == 0) {
             throw new IllegalArgumentException("Vui lòng nhập mật khẩu.");
         }
-        NhanVien nv = dangNhapDAO.timTheoTenDangNhap(tenDangNhap.trim());
+        NhanVien nv = taiKhoanDAO.timTheoTenDangNhap(tenDangNhap.trim());
         if (nv == null || nv.getTaiKhoan() == null
                 || !nv.getTaiKhoan().dangHoatDongHopLe()
                 || !MatKhau.khop(matKhau, nv.getTaiKhoan().getMatKhau())) {
@@ -56,7 +56,7 @@ public class DangNhapBUS {
         if (Arrays.equals(matKhauCu, matKhauMoi)) {
             throw new IllegalArgumentException("Mật khẩu mới phải khác mật khẩu hiện tại.");
         }
-        NhanVien nv = dangNhapDAO.timTheoMaNV(maNV.trim());
+        NhanVien nv = taiKhoanDAO.timTheoMaNV(maNV.trim());
         if (nv == null || nv.getTaiKhoan() == null || !nv.getTaiKhoan().dangHoatDongHopLe()) {
             throw new IllegalStateException("Tài khoản không còn hoạt động.");
         }
@@ -64,7 +64,7 @@ public class DangNhapBUS {
             throw new IllegalArgumentException("Mật khẩu hiện tại không đúng.");
         }
         String hashMoi = MatKhau.taoHash(matKhauMoi);
-        if (!dangNhapDAO.capNhatMatKhau(nv.getMaNV(), hashMoi)) {
+        if (!taiKhoanDAO.capNhatMatKhau(nv.getMaNV(), hashMoi)) {
             throw new IllegalStateException("Không cập nhật được mật khẩu.");
         }
     }

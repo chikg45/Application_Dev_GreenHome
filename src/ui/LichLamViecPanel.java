@@ -42,9 +42,10 @@ import javax.swing.border.LineBorder;
 import ui.theme.UiTheme;
 import util.HoTroPhimTat;
 import util.PhienDangNhap;
+import util.QuanLyHoanTac;
 
 /**
- * Man hinh Lich lam viec dang LICH TUAN TRUC QUAN (Calendar Grid Thu 2 -> Chu nhat x 3 ca co dinh).
+ * Man hinh Lich lam viec dang LICH TUAN TRUC QUAN (Calendar Grid Thu 2 -> Chu nhat x 2 ca co dinh).
  * Ho tro phan cong/huy ca truc tiep tren tung o lich cho Quan ly va xem lich ca nhan cho Nhan vien (CL-01..CL-07).
  */
 public class LichLamViecPanel extends JPanel implements HoTroPhimTat {
@@ -95,10 +96,39 @@ public class LichLamViecPanel extends JPanel implements HoTroPhimTat {
         }
     }
 
+    @Override
+    public void phimHoanTac() {
+        if (!laQuanLy || !QuanLyHoanTac.getInstance().coTheHoanTac()) {
+            return;
+        }
+        try {
+            String moTa = QuanLyHoanTac.getInstance().hoanTac();
+            if (moTa != null) {
+                UiTheme.hienThiThongBao(this, "Đã hoàn tác: " + moTa);
+            }
+        } catch (RuntimeException ex) {
+            UiTheme.hienThiLoi(this, ex);
+        }
+    }
+
     private void taoGiaoDien() {
         JPanel pnlDau = new JPanel(new BorderLayout(0, 12));
         pnlDau.setOpaque(false);
+        pnlDau.add(taoPhanTieuDe(), BorderLayout.NORTH);
+        pnlDau.add(taoThanhDieuHuongTuan(), BorderLayout.SOUTH);
+        add(pnlDau, BorderLayout.NORTH);
 
+        UiTheme.RoundedPanel pnlKhungLich = new UiTheme.RoundedPanel(UiTheme.BG_SURFACE, UiTheme.BORDER, 12);
+        pnlKhungLich.setLayout(new BorderLayout());
+        pnlKhungLich.setBorder(new EmptyBorder(14, 14, 14, 14));
+        pnlLuoiLich.setBackground(UiTheme.BG_SURFACE);
+        JScrollPane scr = UiTheme.bocScrollPane(pnlLuoiLich);
+        scr.getVerticalScrollBar().setUnitIncrement(16);
+        pnlKhungLich.add(scr, BorderLayout.CENTER);
+        add(pnlKhungLich, BorderLayout.CENTER);
+    }
+
+    private JPanel taoPhanTieuDe() {
         JPanel pnlTieuDe = new JPanel(new BorderLayout());
         pnlTieuDe.setOpaque(false);
         JPanel pnlChu = new JPanel();
@@ -107,7 +137,7 @@ public class LichLamViecPanel extends JPanel implements HoTroPhimTat {
         pnlChu.add(UiTheme.taoNhan("Lịch làm việc theo tuần", 22, Font.BOLD, UiTheme.TEXT_PRIMARY));
         pnlChu.add(Box.createVerticalStrut(4));
         pnlChu.add(UiTheme.taoNhan(
-                laQuanLy ? "Lưới lịch 3 ca cố định (Sáng 08-14h, Chiều 14-18h, Tối 18-22h). Bấm '+' tại ô ngày/ca để xếp lịch hoặc [×] để hủy."
+                laQuanLy ? "Lưới lịch 2 ca cố định (Ca sáng 06:00–14:00, Ca tối 14:00–22:00). Bấm '+' tại ô ngày/ca để xếp lịch, [×] để hủy hoặc Ctrl + Z để hoàn tác."
                          : "Lịch làm việc cá nhân theo tuần đã được phân công cho " + tenNguoiDung + " (CL-02).",
                 13, Font.PLAIN, UiTheme.TEXT_MUTED));
         pnlTieuDe.add(pnlChu, BorderLayout.WEST);
@@ -115,6 +145,11 @@ public class LichLamViecPanel extends JPanel implements HoTroPhimTat {
         JPanel pnlNut = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         pnlNut.setOpaque(false);
         if (laQuanLy) {
+            JButton btnNhanVien = UiTheme.taoNutPhu("Trang nhân viên →");
+            btnNhanVien.setToolTipText("Chuyển sang màn hình Quản lý nhân viên");
+            btnNhanVien.addActionListener(e -> MainFrame.chuyenTrang(this, "Nhân viên"));
+            pnlNut.add(btnNhanVien);
+
             JButton btnPhanCong = UiTheme.taoNutChinh("+ Phân công ca");
             btnPhanCong.setToolTipText("Phân công nhanh cho nhiều ngày trong tuần (Ctrl + N)");
             btnPhanCong.addActionListener(e -> moHopThoaiPhanCongNhieuNgay());
@@ -125,8 +160,10 @@ public class LichLamViecPanel extends JPanel implements HoTroPhimTat {
         btnLamMoi.addActionListener(e -> lamMoiTuCSDL());
         pnlNut.add(btnLamMoi);
         pnlTieuDe.add(pnlNut, BorderLayout.EAST);
-        pnlDau.add(pnlTieuDe, BorderLayout.NORTH);
+        return pnlTieuDe;
+    }
 
+    private JPanel taoThanhDieuHuongTuan() {
         UiTheme.RoundedPanel pnlTuan = new UiTheme.RoundedPanel(UiTheme.BG_SURFACE, UiTheme.BORDER, 10);
         pnlTuan.setLayout(new BorderLayout(12, 0));
         pnlTuan.setBorder(new EmptyBorder(8, 12, 8, 14));
@@ -148,18 +185,7 @@ public class LichLamViecPanel extends JPanel implements HoTroPhimTat {
         pnlDieuHuongTuan.add(lblKhoangTuan);
         pnlTuan.add(pnlDieuHuongTuan, BorderLayout.WEST);
         pnlTuan.add(lblTongCaTuan, BorderLayout.EAST);
-        pnlDau.add(pnlTuan, BorderLayout.SOUTH);
-
-        add(pnlDau, BorderLayout.NORTH);
-
-        UiTheme.RoundedPanel pnlKhungLich = new UiTheme.RoundedPanel(UiTheme.BG_SURFACE, UiTheme.BORDER, 12);
-        pnlKhungLich.setLayout(new BorderLayout());
-        pnlKhungLich.setBorder(new EmptyBorder(14, 14, 14, 14));
-        pnlLuoiLich.setBackground(UiTheme.BG_SURFACE);
-        JScrollPane scr = UiTheme.bocScrollPane(pnlLuoiLich);
-        scr.getVerticalScrollBar().setUnitIncrement(16);
-        pnlKhungLich.add(scr, BorderLayout.CENTER);
-        add(pnlKhungLich, BorderLayout.CENTER);
+        return pnlTuan;
     }
 
     /** Tai lai lich lam viec tuan hien tai tu SQL Server va ve lai luoi Calendar Grid. */
@@ -352,7 +378,7 @@ public class LichLamViecPanel extends JPanel implements HoTroPhimTat {
             btnHuyNhanh.setContentAreaFilled(false);
             btnHuyNhanh.setFocusPainted(false);
             btnHuyNhanh.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            btnHuyNhanh.setToolTipText("Hủy ca " + pc.getMaPhanCong());
+            btnHuyNhanh.setToolTipText("Hủy ca " + pc.getMaPhanCong() + " (Hoàn tác bằng Ctrl + Z)");
             btnHuyNhanh.addActionListener(e -> xacNhanVaHuyCa(pc));
             chip.add(btnHuyNhanh, BorderLayout.EAST);
         }
@@ -589,13 +615,26 @@ public class LichLamViecPanel extends JPanel implements HoTroPhimTat {
         if (xacNhan != JOptionPane.YES_OPTION) {
             return;
         }
+        final String maPhanCongCu = pc.getMaPhanCong();
+        final String maNV = pc.getNhanVien().getMaNV();
+        final String hoTenNV = pc.getNhanVien().getHoTen();
+        final LocalDate ngayLam = pc.getNgayLam();
+        final String maCa = pc.getCaLamViec().getMaCa();
+        final String tenCa = pc.getCaLamViec().getTenCa();
         try {
             String maQL = PhienDangNhap.maNVAnToan();
-            layPhanCongCaBUS(maQL).huy(pc.getMaPhanCong());
+            layPhanCongCaBUS(maQL).huy(maPhanCongCu);
             if (pc.equals(pcDangChon)) {
                 pcDangChon = null;
             }
-            UiTheme.hienThiThongBao(this, "Đã hủy phân công ca " + pc.getMaPhanCong() + ".");
+            QuanLyHoanTac.getInstance().ghiNhan(
+                    "Hủy ca " + tenCa + " của " + hoTenNV + " (" + ngayLam.format(NGAY_FULL) + ")",
+                    () -> {
+                        layPhanCongCaBUS(PhienDangNhap.maNVAnToan()).them(maNV, ngayLam, maCa);
+                        lamMoiTuCSDL();
+                    });
+            UiTheme.hienThiThongBao(this,
+                    "Đã hủy phân công ca " + maPhanCongCu + " (Nhấn Ctrl + Z để hoàn tác).");
             lamMoiTuCSDL();
         } catch (Exception ex) {
             UiTheme.hienThiLoi(this, ex);

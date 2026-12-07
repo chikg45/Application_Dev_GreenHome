@@ -40,9 +40,10 @@ public class KhachHangDAO {
                 while (rs.next()) {
                     KhachHang kh = docKhachHang(rs);
                     Timestamp ts = rs.getTimestamp("ngayMuaGanNhat");
-                    String ngayGanNhat = (ts == null) ? "—" : ts.toLocalDateTime().toLocalDate().format(DINH_DANG_NGAY);
+                    java.time.LocalDateTime mocGanNhat = (ts == null) ? null : ts.toLocalDateTime();
+                    String ngayGanNhat = (mocGanNhat == null) ? "—" : mocGanNhat.toLocalDate().format(DINH_DANG_NGAY);
                     ketQua.add(new KhachHangThongKeDTO(
-                            kh, ngayGanNhat, rs.getInt("soHoaDon"),
+                            kh, ngayGanNhat, mocGanNhat, rs.getInt("soHoaDon"),
                             rs.getBigDecimal("tongChiTieu").longValue()));
                 }
                 return ketQua;
@@ -128,7 +129,7 @@ public class KhachHangDAO {
                 conn.commit();
                 return kh;
             } catch (SQLException | RuntimeException ex) {
-                conn.rollback();
+                ConnectDB.rollbackAnToan(conn);
                 if (ex instanceof SQLException sqlEx) {
                     throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(sqlEx), sqlEx);
                 }
@@ -161,7 +162,7 @@ public class KhachHangDAO {
                 conn.commit();
                 return soDong == 1;
             } catch (SQLException | RuntimeException ex) {
-                conn.rollback();
+                ConnectDB.rollbackAnToan(conn);
                 if (ex instanceof SQLException sqlEx) {
                     throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(sqlEx), sqlEx);
                 }

@@ -21,24 +21,30 @@ import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
+import javax.swing.JMenu;
+import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.border.EmptyBorder;
+import javax.swing.border.LineBorder;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import ui.theme.UiTheme;
 import util.HoTroPhimTat;
 import util.PhienDangNhap;
+import util.QuanLyHoanTac;
 
 /**
- * Giao dien quan ly san pham va thuong hieu (UC002 - Studio Light Mode).
- * Du lieu doc/ghi qua SanPhamBUS va ThuongHieuBUS.
+ * Giao dien quan ly san pham (UC002 - Studio Light Mode).
+ * Quan ly danh muc thuong hieu duoc tach rieng tai ThuongHieuPanel.
  */
 public class SanPhamPanel extends JPanel implements HoTroPhimTat {
 
     private final boolean laQuanLy;
+    private boolean daCanhBaoTonTrongPhien = false;
     private final SanPhamBUS sanPhamBUS;
     private final ThuongHieuBUS thuongHieuBUS;
 
@@ -50,6 +56,7 @@ public class SanPhamPanel extends JPanel implements HoTroPhimTat {
     private final JComboBox<Object> cmbDanhMuc = new JComboBox<>();
     private final JComboBox<Object> cmbTrangThai = new JComboBox<>();
     private final JComboBox<Object> cmbThuongHieu = new JComboBox<>();
+    private final JComboBox<String> cmbSapXep = new JComboBox<>(SanPhamBUS.TUY_CHON_SAP_XEP);
     private final JCheckBox chkChiXemSapHet = new JCheckBox("Chỉ sắp hết hàng");
 
     private final JLabel lblThongBao = UiTheme.taoNhan("Sẵn sàng.", 12, Font.PLAIN, UiTheme.TEXT_MUTED);
@@ -63,8 +70,8 @@ public class SanPhamPanel extends JPanel implements HoTroPhimTat {
     private final JButton btnXoa = UiTheme.taoNutNguyHiem("Xóa");
     private final JButton btnDoiTrangThai = UiTheme.taoNutPhu("Ngừng / Mở bán");
     private final JButton btnLamMoi = UiTheme.taoNutPhu("Làm mới");
-    private final JButton btnTaiMauExcel = UiTheme.taoNutPhu("Tải mẫu Excel");
-    private final JButton btnNhapExcel = UiTheme.taoNutChinh("Nhập Excel");
+    private final JButton btnThuongHieu = UiTheme.taoNutPhu("Thương hiệu →");
+    private final JButton btnExcelMenu = UiTheme.taoNutPhu("Nhập Excel");
 
     private final DefaultTableModel mdlSanPham = UiTheme.taoModelBang(
             "Mã SP", "Tên sản phẩm", "Danh mục", "Thương hiệu", "Giá niêm yết",
@@ -87,8 +94,8 @@ public class SanPhamPanel extends JPanel implements HoTroPhimTat {
             btnSua.setVisible(false);
             btnXoa.setVisible(false);
             btnDoiTrangThai.setVisible(false);
-            btnTaiMauExcel.setVisible(false);
-            btnNhapExcel.setVisible(false);
+            btnThuongHieu.setVisible(false);
+            btnExcelMenu.setVisible(false);
         }
         taiDuLieu();
     }
@@ -96,7 +103,73 @@ public class SanPhamPanel extends JPanel implements HoTroPhimTat {
     @Override public void phimThemMoi() { if (laQuanLy) moFormSanPham(null); }
     @Override public void phimTimKiem() { txtTimKiem.requestFocusInWindow(); txtTimKiem.selectAll(); }
     @Override public void phimLamMoi() { taiDuLieu(); }
+
+    /** Hien thi popup canh bao san pham het hang / sap het hang (chi Quan ly, 1 lan moi phien). */
+    public void hienThiCanhBaoTonKhoPopup() {
+        if (!laQuanLy || daCanhBaoTonTrongPhien) {
+            return;
+        }
+        List<SanPham> dsHetHang = new ArrayList<>();
+        List<SanPham> dsSapHet = new ArrayList<>();
+        for (SanPham sp : dsTatCa) {
+            if (sp.getTinhTrang() == TinhTrangSP.NgungBan) {
+                continue;
+            }
+            if (sp.getSoLuongCoTheBan() <= 0) {
+                dsHetHang.add(sp);
+            } else if (SanPhamBUS.sapHetHang(sp)) {
+                dsSapHet.add(sp);
+            }
+        }
+        if (dsHetHang.isEmpty() && dsSapHet.isEmpty()) {
+            return;
+        }
+        daCanhBaoTonTrongPhien = true;
+        StringBuilder sb = new StringBuilder();
+        sb.append("Cảnh báo tồn kho hiện tại:\n");
+        if (!dsHetHang.isEmpty()) {
+            sb.append("• Đã hết hàng: ").append(dsHetHang.size()).append(" sản phẩm\n");
+        }
+        if (!dsSapHet.isEmpty()) {
+            sb.append("• Sắp hết hàng: ").append(dsSapHet.size()).append(" sản phẩm\n");
+        }
+        sb.append("\nDanh sách cần nhập thêm:");
+        int dem = 0;
+        for (SanPham sp : dsHetHang) {
+            if (dem >= 6) break;
+            sb.append("\n  - [HẾT] ").append(sp.getMaSP()).append(" · ").append(sp.getTenSP())
+                    .append(" (có thể bán: 0)");
+            dem++;
+        }
+        for (SanPham sp : dsSapHet) {
+            if (dem >= 8) break;
+            sb.append("\n  - [SẮP HẾT] ").append(sp.getMaSP()).append(" · ").append(sp.getTenSP())
+                    .append(" (còn: ").append(sp.getSoLuongCoTheBan())
+                    .append(" / tối thiểu: ").append(SanPhamBUS.nguongCanhBao(sp)).append(")");
+            dem++;
+        }
+        int tong = dsHetHang.size() + dsSapHet.size();
+        if (tong > dem) {
+            sb.append("\n  ... và ").append(tong - dem).append(" sản phẩm khác.");
+        }
+        UiTheme.hienThiCanhBao(this, sb.toString());
+    }
     @Override public void phimXoa() { if (laQuanLy && laySanPhamDangChon() != null) xoaSanPham(); }
+
+    @Override
+    public void phimHoanTac() {
+        if (!laQuanLy || !QuanLyHoanTac.getInstance().coTheHoanTac()) {
+            return;
+        }
+        try {
+            String moTa = QuanLyHoanTac.getInstance().hoanTac();
+            if (moTa != null) {
+                UiTheme.hienThiThongBao(this, "Đã hoàn tác: " + moTa);
+            }
+        } catch (RuntimeException ex) {
+            UiTheme.hienThiLoi(this, ex);
+        }
+    }
 
     private void taoGiaoDien() {
         add(taoPhanDauTrang(), BorderLayout.NORTH);
@@ -140,12 +213,15 @@ public class SanPhamPanel extends JPanel implements HoTroPhimTat {
         pnlNutTren.setOpaque(false);
         btnThem.setToolTipText("Thêm sản phẩm mới (Ctrl + N)");
         btnLamMoi.setToolTipText("Làm mới dữ liệu (F5)");
-        btnXoa.setToolTipText("Xóa sản phẩm đang chọn (Delete)");
-        btnTaiMauExcel.setToolTipText("Tải file Excel .xlsx mẫu để nhập sản phẩm mới");
-        btnNhapExcel.setToolTipText("Nhập hàng loạt sản phẩm mới từ file .xlsx");
+        btnSua.setToolTipText("Sửa thông tin sản phẩm đang chọn (Hoàn tác bằng Ctrl + Z)");
+        btnXoa.setToolTipText("Xóa sản phẩm đang chọn (Delete) · Hoàn tác bằng Ctrl + Z");
+        btnDoiTrangThai.setToolTipText("Ngừng bán hoặc mở bán lại sản phẩm (Hoàn tác bằng Ctrl + Z)");
+        btnThuongHieu.setToolTipText("Chuyển sang màn hình Thương hiệu để thêm / sửa thương hiệu");
+        btnThuongHieu.addActionListener(e -> MainFrame.chuyenTrang(this, "Thương hiệu"));
+        btnExcelMenu.setToolTipText("Nhập sản phẩm mới, cộng thêm tồn kho hoặc tải file Excel mẫu (.xlsx)");
         pnlNutTren.add(btnLamMoi);
-        pnlNutTren.add(btnTaiMauExcel);
-        pnlNutTren.add(btnNhapExcel);
+        pnlNutTren.add(btnThuongHieu);
+        pnlNutTren.add(btnExcelMenu);
         pnlNutTren.add(btnThem);
         pnlDau.add(pnlNutTren, BorderLayout.EAST);
 
@@ -164,7 +240,7 @@ public class SanPhamPanel extends JPanel implements HoTroPhimTat {
     }
 
     private JPanel taoThanhLoc() {
-        JPanel pnlLoc = new JPanel(new GridLayout(1, 5, 10, 0));
+        JPanel pnlLoc = new JPanel(new BorderLayout(0, 8));
         pnlLoc.setOpaque(false);
         UiTheme.dinhDangInput(txtTimKiem);
         txtTimKiem.putClientProperty("JTextField.placeholderText", "Tìm mã, tên hoặc model...");
@@ -172,6 +248,7 @@ public class SanPhamPanel extends JPanel implements HoTroPhimTat {
         UiTheme.dinhDangComboBox(cmbDanhMuc);
         UiTheme.dinhDangComboBox(cmbThuongHieu);
         UiTheme.dinhDangComboBox(cmbTrangThai);
+        UiTheme.dinhDangComboBox(cmbSapXep);
         UiTheme.dinhDangCheckBox(chkChiXemSapHet);
         chkChiXemSapHet.setForeground(UiTheme.WARN_AMBER_TEXT);
         chkChiXemSapHet.setFont(UiTheme.font(12, Font.BOLD));
@@ -183,11 +260,20 @@ public class SanPhamPanel extends JPanel implements HoTroPhimTat {
         cmbTrangThai.addItem("Mọi trạng thái");
         for (TinhTrangSP tt : TinhTrangSP.values()) cmbTrangThai.addItem(tt);
 
-        pnlLoc.add(txtTimKiem);
-        pnlLoc.add(cmbDanhMuc);
-        pnlLoc.add(cmbThuongHieu);
-        pnlLoc.add(cmbTrangThai);
-        pnlLoc.add(chkChiXemSapHet);
+        JPanel pnlHangTren = new JPanel(new BorderLayout(10, 0));
+        pnlHangTren.setOpaque(false);
+        pnlHangTren.add(txtTimKiem, BorderLayout.CENTER);
+        pnlHangTren.add(chkChiXemSapHet, BorderLayout.EAST);
+
+        JPanel pnlHangDuoi = new JPanel(new GridLayout(1, 4, 10, 0));
+        pnlHangDuoi.setOpaque(false);
+        pnlHangDuoi.add(cmbDanhMuc);
+        pnlHangDuoi.add(cmbThuongHieu);
+        pnlHangDuoi.add(cmbTrangThai);
+        pnlHangDuoi.add(cmbSapXep);
+
+        pnlLoc.add(pnlHangTren, BorderLayout.NORTH);
+        pnlLoc.add(pnlHangDuoi, BorderLayout.SOUTH);
         return pnlLoc;
     }
 
@@ -242,6 +328,12 @@ public class SanPhamPanel extends JPanel implements HoTroPhimTat {
         cmbDanhMuc.addActionListener(e -> apDungBoLoc());
         cmbThuongHieu.addActionListener(e -> apDungBoLoc());
         cmbTrangThai.addActionListener(e -> apDungBoLoc());
+        cmbSapXep.addActionListener(e -> {
+            if (tblSanPham.getRowSorter() != null) {
+                tblSanPham.getRowSorter().setSortKeys(null);
+            }
+            apDungBoLoc();
+        });
         chkChiXemSapHet.addActionListener(e -> apDungBoLoc());
 
         tblSanPham.getSelectionModel().addListSelectionListener(e -> {
@@ -265,12 +357,49 @@ public class SanPhamPanel extends JPanel implements HoTroPhimTat {
         });
         btnXoa.addActionListener(e -> xoaSanPham());
         btnDoiTrangThai.addActionListener(e -> doiTrangThaiSanPham());
-        btnTaiMauExcel.addActionListener(e -> {
-            if (duocPhepQuanLy()) SanPhamFormDialog.taiMauExcel(this, sanPhamBUS);
+        btnExcelMenu.addActionListener(e -> {
+            if (duocPhepQuanLy()) moMenuExcel();
         });
-        btnNhapExcel.addActionListener(e -> {
-            if (duocPhepQuanLy()) SanPhamFormDialog.nhapExcel(this, sanPhamBUS, this::taiDuLieu);
-        });
+    }
+
+    private void moMenuExcel() {
+        JPopupMenu popup = new JPopupMenu();
+        popup.setBackground(UiTheme.BG_SURFACE);
+        popup.setBorder(new LineBorder(UiTheme.BORDER_INPUT, 1, true));
+
+        JMenuItem miNhapMoi = taoMucMenu("Nhập sản phẩm mới (.xlsx)");
+        miNhapMoi.addActionListener(e -> SanPhamFormDialog.nhapExcel(this, sanPhamBUS, this::taiDuLieu));
+
+        JMenuItem miCongTon = taoMucMenu("Cộng thêm tồn kho (.xlsx)");
+        miCongTon.addActionListener(e -> SanPhamFormDialog.congTonExcel(this, sanPhamBUS, this::taiDuLieu));
+
+        JMenu mnuTaiMau = new JMenu("Tải file Excel mẫu");
+        dinhDangMucMenu(mnuTaiMau);
+        JMenuItem miMauNhapMoi = taoMucMenu("Mẫu nhập sản phẩm mới (.xlsx)");
+        miMauNhapMoi.addActionListener(e -> SanPhamFormDialog.taiMauExcel(this, sanPhamBUS));
+        JMenuItem miMauCongTon = taoMucMenu("Mẫu cộng thêm tồn kho (.xlsx)");
+        miMauCongTon.addActionListener(e -> SanPhamFormDialog.taiMauExcelCongTon(this, sanPhamBUS));
+        mnuTaiMau.add(miMauNhapMoi);
+        mnuTaiMau.add(miMauCongTon);
+
+        popup.add(miNhapMoi);
+        popup.add(miCongTon);
+        popup.addSeparator();
+        popup.add(mnuTaiMau);
+        popup.show(btnExcelMenu, 0, btnExcelMenu.getHeight() + 4);
+    }
+
+    private static JMenuItem taoMucMenu(String tieuDe) {
+        JMenuItem item = new JMenuItem(tieuDe);
+        dinhDangMucMenu(item);
+        return item;
+    }
+
+    private static void dinhDangMucMenu(JMenuItem item) {
+        item.setFont(UiTheme.font(13, Font.PLAIN));
+        item.setBackground(UiTheme.BG_SURFACE);
+        item.setForeground(UiTheme.TEXT_PRIMARY);
+        item.setBorder(new EmptyBorder(7, 14, 7, 14));
     }
 
     public void taiDuLieu() {
@@ -323,6 +452,9 @@ public class SanPhamPanel extends JPanel implements HoTroPhimTat {
             if (chkChiXemSapHet.isSelected() && !SanPhamBUS.sapHetHang(sp)) continue;
 
             dsDangHienThi.add(sp);
+        }
+        SanPhamBUS.sapXepDanhSach(dsDangHienThi, String.valueOf(cmbSapXep.getSelectedItem()));
+        for (SanPham sp : dsDangHienThi) {
             mdlSanPham.addRow(new Object[]{
                     sp.getMaSP(), sp.getTenSP(), sp.getDanhMuc(), sp.getThuongHieu().getTenThuongHieu(),
                     UiTheme.dinhDangTien(sp.getGiaNiemYet()), sp.getSoLuongTon(),
@@ -367,7 +499,19 @@ public class SanPhamPanel extends JPanel implements HoTroPhimTat {
     }
 
     private void moFormSanPham(SanPham spCu) {
-        if (duocPhepQuanLy()) SanPhamFormDialog.moForm(this, sanPhamBUS, spCu, dsThuongHieu, this::taiDuLieu);
+        if (!duocPhepQuanLy()) return;
+        SanPham banSaoTruocSua = (spCu != null) ? new SanPham(spCu) : null;
+        SanPhamFormDialog.moForm(this, sanPhamBUS, spCu, dsThuongHieu, () -> {
+            if (banSaoTruocSua != null) {
+                QuanLyHoanTac.getInstance().ghiNhan(
+                        "Sửa sản phẩm " + banSaoTruocSua.getMaSP() + " (" + banSaoTruocSua.getTenSP() + ")",
+                        () -> {
+                            sanPhamBUS.capNhatSanPham(new SanPham(banSaoTruocSua));
+                            taiDuLieu();
+                        });
+            }
+            taiDuLieu();
+        });
     }
 
     private void xoaSanPham() {
@@ -377,9 +521,17 @@ public class SanPhamPanel extends JPanel implements HoTroPhimTat {
                 "Xóa sản phẩm " + sp.getMaSP() + "?\nSản phẩm đã phát sinh hóa đơn/đơn hàng sẽ không thể xóa.",
                 "Xác nhận xóa", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
         if (xacNhan != JOptionPane.YES_OPTION) return;
+        SanPham banSaoDaXoa = new SanPham(sp);
         try {
             if (sanPhamBUS.xoaSanPham(sp.getMaSP())) {
-                UiTheme.hienThiThongBao(this, "Đã xóa sản phẩm " + sp.getMaSP() + ".");
+                QuanLyHoanTac.getInstance().ghiNhan(
+                        "Xóa sản phẩm " + banSaoDaXoa.getMaSP() + " (" + banSaoDaXoa.getTenSP() + ")",
+                        () -> {
+                            sanPhamBUS.themSanPham(new SanPham(banSaoDaXoa));
+                            taiDuLieu();
+                        });
+                UiTheme.hienThiThongBao(this,
+                        "Đã xóa sản phẩm " + banSaoDaXoa.getMaSP() + " (Nhấn Ctrl + Z để hoàn tác).");
                 taiDuLieu();
             }
         } catch (RuntimeException ex) {
@@ -396,15 +548,24 @@ public class SanPhamPanel extends JPanel implements HoTroPhimTat {
                 "Đổi trạng thái " + sp.getMaSP() + " thành " + trangThaiMoi + "?",
                 "Xác nhận", JOptionPane.YES_NO_OPTION);
         if (xacNhan != JOptionPane.YES_OPTION) return;
+        SanPham banSaoTruocDoi = new SanPham(sp);
         try {
             if (sanPhamBUS.doiTinhTrang(sp.getMaSP(), trangThaiMoi)) {
-                UiTheme.hienThiThongBao(this, "Đã cập nhật trạng thái sản phẩm.");
+                QuanLyHoanTac.getInstance().ghiNhan(
+                        "Đổi trạng thái " + banSaoTruocDoi.getMaSP() + " (" + banSaoTruocDoi.getTinhTrang() + " → " + trangThaiMoi + ")",
+                        () -> {
+                            sanPhamBUS.capNhatSanPham(new SanPham(banSaoTruocDoi));
+                            taiDuLieu();
+                        });
+                UiTheme.hienThiThongBao(this,
+                        "Đã cập nhật trạng thái sản phẩm (Nhấn Ctrl + Z để hoàn tác).");
                 taiDuLieu();
             }
         } catch (RuntimeException ex) {
             UiTheme.hienThiLoi(this, ex);
         }
     }
+
     /** Đặt lại toàn bộ bộ lọc về mặc định (hiện tất cả sản phẩm). */
     public void datLaiBoLocMacDinh() {
         txtTimKiem.setText("");

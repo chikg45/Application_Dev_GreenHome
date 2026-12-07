@@ -9,8 +9,10 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
+import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import javax.swing.Box;
@@ -26,8 +28,6 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.border.EmptyBorder;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import ui.theme.UiTheme;
@@ -47,13 +47,8 @@ public class KhuyenMaiPanel extends JPanel implements HoTroPhimTat {
     private final boolean laQuanLy;
     private List<KhuyenMai> dsKhuyenMai = new ArrayList<>();
 
-    private final DefaultTableModel mdlKhuyenMai = new DefaultTableModel(
-            new String[]{"Mã KM", "Tên chương trình", "Phạm vi / Mã riêng", "Điều kiện", "Mức giảm", "Bắt đầu", "Kết thúc", "Trạng thái"}, 0) {
-        @Override
-        public boolean isCellEditable(int row, int column) {
-            return false;
-        }
-    };
+    private final DefaultTableModel mdlKhuyenMai = UiTheme.taoModelBang(
+            "Mã KM", "Tên chương trình", "Phạm vi / Mã riêng", "Điều kiện", "Mức giảm", "Bắt đầu", "Kết thúc", "Trạng thái");
     private final JTable tblKhuyenMai = new JTable(mdlKhuyenMai);
     private final JTextField txtTimKiem = new JTextField();
     private final JComboBox<String> cmbPhamVi = new JComboBox<>(new String[]{
@@ -62,6 +57,15 @@ public class KhuyenMaiPanel extends JPanel implements HoTroPhimTat {
     private final JComboBox<String> cmbTrangThai = new JComboBox<>(new String[]{
             "Tất cả trạng thái", "Đang diễn ra", "Sắp diễn ra", "Sắp kết thúc", "Đã kết thúc"
     });
+    private final JComboBox<String> cmbSapXep = new JComboBox<>(new String[]{
+            "Thời gian: Mới nhất",
+            "Thời gian: Trễ nhất (cũ nhất)",
+            "Hạn kết thúc: Sớm nhất",
+            "Hạn kết thúc: Trễ nhất",
+            "Mức giảm: Cao → thấp",
+            "Mức giảm: Thấp → cao"
+    });
+    private final UiTheme.BoLocNgay boLocNgay = new UiTheme.BoLocNgay();
     private final JLabel lblTongKM = new JLabel("0");
     private final JLabel lblDangDienRa = new JLabel("0");
     private final JLabel lblSapKetThuc = new JLabel("0");
@@ -166,30 +170,38 @@ public class KhuyenMaiPanel extends JPanel implements HoTroPhimTat {
     }
 
     private JPanel taoThanhLocBang() {
-        JPanel pnlThanhLoc = new JPanel(new BorderLayout(12, 0));
+        JPanel pnlThanhLoc = new JPanel(new BorderLayout(0, 10));
         pnlThanhLoc.setOpaque(false);
 
         JPanel pnlNhanBang = UiTheme.taoBoxDoc();
         pnlNhanBang.add(UiTheme.taoNhan("Danh sách khuyến mãi", 15, Font.BOLD, UiTheme.TEXT_PRIMARY));
         pnlNhanBang.add(Box.createVerticalStrut(4));
-        pnlNhanBang.add(UiTheme.taoNhan("Tìm kiếm, lọc theo trạng thái và xem chi tiết chương trình.",
+        pnlNhanBang.add(UiTheme.taoNhan("Tìm kiếm, lọc theo phạm vi / trạng thái và sắp xếp theo thời gian hoặc mức giảm.",
                 12, Font.PLAIN, UiTheme.TEXT_MUTED));
-        pnlThanhLoc.add(pnlNhanBang, BorderLayout.WEST);
+        pnlThanhLoc.add(pnlNhanBang, BorderLayout.NORTH);
 
-        JPanel pnlBoLoc = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
-        pnlBoLoc.setOpaque(false);
+        JPanel pnlHangLoc = new JPanel(new BorderLayout(10, 0));
+        pnlHangLoc.setOpaque(false);
         UiTheme.dinhDangInput(txtTimKiem);
-        txtTimKiem.setPreferredSize(new Dimension(210, 36));
         txtTimKiem.putClientProperty("JTextField.placeholderText",
                 laQuanLy ? "Tìm mã KM, tên hoặc mã riêng..." : "Tìm mã / tên khuyến mãi...");
+
+        JPanel pnlBoLoc = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        pnlBoLoc.setOpaque(false);
         UiTheme.dinhDangComboBox(cmbPhamVi);
-        cmbPhamVi.setPreferredSize(new Dimension(160, 36));
+        cmbPhamVi.setPreferredSize(new Dimension(155, 36));
         UiTheme.dinhDangComboBox(cmbTrangThai);
-        cmbTrangThai.setPreferredSize(new Dimension(165, 36));
-        pnlBoLoc.add(txtTimKiem);
+        cmbTrangThai.setPreferredSize(new Dimension(155, 36));
+        UiTheme.dinhDangComboBox(cmbSapXep);
+        cmbSapXep.setPreferredSize(new Dimension(215, 36));
         pnlBoLoc.add(cmbPhamVi);
         pnlBoLoc.add(cmbTrangThai);
-        pnlThanhLoc.add(pnlBoLoc, BorderLayout.EAST);
+        pnlBoLoc.add(cmbSapXep);
+
+        pnlHangLoc.add(txtTimKiem, BorderLayout.CENTER);
+        pnlHangLoc.add(pnlBoLoc, BorderLayout.EAST);
+        pnlThanhLoc.add(pnlHangLoc, BorderLayout.CENTER);
+        pnlThanhLoc.add(boLocNgay, BorderLayout.SOUTH);
         return pnlThanhLoc;
     }
 
@@ -260,18 +272,22 @@ public class KhuyenMaiPanel extends JPanel implements HoTroPhimTat {
     }
 
     private void ganSuKien() {
-        txtTimKiem.getDocument().addDocumentListener(new DocumentListener() {
-            @Override public void insertUpdate(DocumentEvent e) { locDuLieu(); }
-            @Override public void removeUpdate(DocumentEvent e) { locDuLieu(); }
-            @Override public void changedUpdate(DocumentEvent e) { locDuLieu(); }
-        });
+        UiTheme.khiThayDoiText(txtTimKiem, this::locDuLieu);
         cmbPhamVi.addActionListener(e -> locDuLieu());
         cmbTrangThai.addActionListener(e -> locDuLieu());
+        cmbSapXep.addActionListener(e -> locDuLieu());
+        boLocNgay.khiThayDoi(this::locDuLieu);
     }
 
     public void taiDuLieu() {
         try {
             dsKhuyenMai = khuyenMaiBUS.layTatCa();
+            List<LocalDate> dsNgay = new ArrayList<>();
+            for (KhuyenMai km : dsKhuyenMai) {
+                if (km.getNgayBatDau() != null) dsNgay.add(km.getNgayBatDau().toLocalDate());
+                if (km.getNgayKetThuc() != null) dsNgay.add(km.getNgayKetThuc().toLocalDate());
+            }
+            boLocNgay.capNhatDanhSachNam(dsNgay);
             locDuLieu();
         } catch (RuntimeException ex) {
             UiTheme.hienThiLoi(this, ex);
@@ -287,20 +303,59 @@ public class KhuyenMaiPanel extends JPanel implements HoTroPhimTat {
         int dangDienRa = 0;
         int sapKetThuc = 0;
         int daKetThuc = 0;
+        List<KhuyenMai> dsLoc = new ArrayList<>();
         for (KhuyenMai km : dsKhuyenMai) {
             String trangThai = khuyenMaiBUS.layTrangThai(km);
             if ("Đang diễn ra".equals(trangThai)) dangDienRa++;
             else if ("Sắp kết thúc".equals(trangThai)) sapKetThuc++;
             else if ("Đã kết thúc".equals(trangThai)) daKetThuc++;
 
-            if (khopBoLoc(km, trangThai, tuKhoa, phamViLoc, trangThaiLoc)) {
-                themDongKhuyenMai(km, trangThai);
+            LocalDate tuNgay = km.getNgayBatDau() == null ? null : km.getNgayBatDau().toLocalDate();
+            LocalDate denNgay = km.getNgayKetThuc() == null ? null : km.getNgayKetThuc().toLocalDate();
+            if (khopBoLoc(km, trangThai, tuKhoa, phamViLoc, trangThaiLoc)
+                    && boLocNgay.khopKhoang(tuNgay, denNgay)) {
+                dsLoc.add(km);
             }
+        }
+        sapXepKhuyenMai(dsLoc, String.valueOf(cmbSapXep.getSelectedItem()));
+        for (KhuyenMai km : dsLoc) {
+            themDongKhuyenMai(km, khuyenMaiBUS.layTrangThai(km));
         }
         lblTongKM.setText(String.valueOf(dsKhuyenMai.size()));
         lblDangDienRa.setText(String.valueOf(dangDienRa));
         lblSapKetThuc.setText(String.valueOf(sapKetThuc));
         lblDaKetThuc.setText(String.valueOf(daKetThuc));
+    }
+
+    private static void sapXepKhuyenMai(List<KhuyenMai> ds, String kieu) {
+        Comparator<KhuyenMai> cmpMoiNhat = Comparator.comparing(
+                KhuyenMai::getNgayBatDau, Comparator.nullsLast(Comparator.reverseOrder()))
+                .thenComparing(KhuyenMai::getNgayKetThuc, Comparator.nullsLast(Comparator.reverseOrder()))
+                .thenComparing(KhuyenMai::getMaKM, Comparator.reverseOrder());
+        Comparator<KhuyenMai> cmp = switch (kieu) {
+            case "Thời gian: Trễ nhất (cũ nhất)" -> Comparator.comparing(
+                    KhuyenMai::getNgayBatDau, Comparator.nullsLast(Comparator.naturalOrder()))
+                    .thenComparing(KhuyenMai::getNgayKetThuc, Comparator.nullsLast(Comparator.naturalOrder()))
+                    .thenComparing(KhuyenMai::getMaKM);
+            case "Hạn kết thúc: Sớm nhất" -> Comparator.comparing(
+                    KhuyenMai::getNgayKetThuc, Comparator.nullsLast(Comparator.naturalOrder()))
+                    .thenComparing(KhuyenMai::getMaKM);
+            case "Hạn kết thúc: Trễ nhất" -> Comparator.comparing(
+                    KhuyenMai::getNgayKetThuc, Comparator.nullsLast(Comparator.reverseOrder()))
+                    .thenComparing(KhuyenMai::getMaKM, Comparator.reverseOrder());
+            case "Mức giảm: Cao → thấp" -> Comparator.comparingInt((KhuyenMai km) -> km.getLoaiGiam() == LoaiGiam.PHAN_TRAM ? 0 : 1)
+                    .thenComparing(Comparator.comparingDouble(KhuyenMaiPanel::layGiaTriGiam).reversed())
+                    .thenComparing(cmpMoiNhat);
+            case "Mức giảm: Thấp → cao" -> Comparator.comparingInt((KhuyenMai km) -> km.getLoaiGiam() == LoaiGiam.PHAN_TRAM ? 0 : 1)
+                    .thenComparingDouble(KhuyenMaiPanel::layGiaTriGiam)
+                    .thenComparing(cmpMoiNhat);
+            default -> cmpMoiNhat;
+        };
+        ds.sort(cmp);
+    }
+
+    private static double layGiaTriGiam(KhuyenMai km) {
+        return km.getLoaiGiam() == LoaiGiam.PHAN_TRAM ? km.getPhanTramGiam() : km.getSoTienGiam();
     }
 
     private boolean khopBoLoc(KhuyenMai km, String trangThai, String tuKhoa,

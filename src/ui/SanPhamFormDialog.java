@@ -19,6 +19,7 @@ import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JDialog;
 import javax.swing.JFileChooser;
+import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
@@ -80,18 +81,18 @@ public final class SanPhamFormDialog {
         JPanel pnlTruong = new JPanel(new GridLayout(0, 2, 14, 12));
         pnlTruong.setBackground(UiTheme.BG_SURFACE);
         pnlTruong.setBorder(new EmptyBorder(18, 22, 16, 22));
-        pnlTruong.add(taoCot("Mã sản phẩm *", f.txtMa));
-        pnlTruong.add(taoCot("Tên sản phẩm *", f.txtTen));
+        pnlTruong.add(taoCot(f.lblMa, f.txtMa));
+        pnlTruong.add(taoCot(f.lblTen, f.txtTen));
         pnlTruong.add(taoCot("Danh mục *", f.cmbDM));
         pnlTruong.add(taoCot("Thương hiệu *", f.cmbTH));
         pnlTruong.add(taoCot("Model", f.txtModel));
-        pnlTruong.add(taoCot("Đơn vị tính *", f.txtDvt));
-        pnlTruong.add(taoCot("Giá niêm yết (đã VAT) *", f.txtGia));
-        pnlTruong.add(taoCot("Số lượng tồn", f.txtTon));
-        pnlTruong.add(taoCot("Số lượng lỗi", f.txtLoi));
-        pnlTruong.add(taoCot("Tồn tối thiểu", f.txtToiThieu));
+        pnlTruong.add(taoCot(f.lblDvt, f.txtDvt));
+        pnlTruong.add(taoCot(f.lblGia, f.txtGia));
+        pnlTruong.add(taoCot(f.lblTon, f.txtTon));
+        pnlTruong.add(taoCot(f.lblLoi, f.txtLoi));
+        pnlTruong.add(taoCot(f.lblToiThieu, f.txtToiThieu));
         pnlTruong.add(taoCot("Trạng thái kinh doanh", f.chkNgungBan));
-        pnlTruong.add(taoCot("Hình ảnh (đường dẫn)", f.txtHinh));
+        pnlTruong.add(taoCot("Tình trạng hiện tại (tự động)", f.txtTinhTrangHienTai));
         pnlTruong.add(taoCot("Thông số kỹ thuật", UiTheme.bocScrollPane(f.txaThongSo)));
         pnlTruong.add(taoCot("Mô tả", UiTheme.bocScrollPane(f.txaMoTa)));
 
@@ -117,11 +118,14 @@ public final class SanPhamFormDialog {
 
     private static void xuLyLuuSanPham(Component parent, JDialog dlg, SanPhamBUS sanPhamBUS,
                                        SanPham spCu, FormSanPham f, Runnable khiThanhCong) {
+        if (!f.kiemTraTatCa()) {
+            return;
+        }
         try {
-            double giaNiemYet = docSoThucDuong(f.txtGia.getText(), "Giá niêm yết");
-            int soLuongTon = docSoNguyenKhongAm(f.txtTon.getText(), "Số lượng tồn");
-            int soLuongLoi = docSoNguyenKhongAm(f.txtLoi.getText(), "Số lượng lỗi");
-            int tonToiThieu = docSoNguyenKhongAm(f.txtToiThieu.getText(), "Tồn tối thiểu");
+            double giaNiemYet = Double.parseDouble(f.txtGia.getText().trim());
+            int soLuongTon = Integer.parseInt(f.txtTon.getText().trim());
+            int soLuongLoi = Integer.parseInt(f.txtLoi.getText().trim());
+            int tonToiThieu = Integer.parseInt(f.txtToiThieu.getText().trim());
 
             SanPham spMoi = new SanPham(
                     f.txtMa.getText().trim(),
@@ -136,8 +140,7 @@ public final class SanPhamFormDialog {
                     f.chkNgungBan.isSelected() ? TinhTrangSP.NgungBan : TinhTrangSP.DangBan,
                     soLuongTon,
                     soLuongLoi,
-                    tonToiThieu,
-                    f.txtHinh.getText().trim()
+                    tonToiThieu
             );
             boolean thanhCong = (spCu == null)
                     ? sanPhamBUS.themSanPham(spMoi)
@@ -156,6 +159,22 @@ public final class SanPhamFormDialog {
     }
 
     private static final class FormSanPham {
+        static final String NHAN_MA = "Mã sản phẩm *";
+        static final String NHAN_TEN = "Tên sản phẩm *";
+        static final String NHAN_DVT = "Đơn vị tính *";
+        static final String NHAN_GIA = "Giá niêm yết (đã VAT) *";
+        static final String NHAN_TON = "Số lượng tồn";
+        static final String NHAN_LOI = "Số lượng lỗi";
+        static final String NHAN_TOI_THIEU = "Tồn tối thiểu";
+
+        final JLabel lblMa = taoNhanTruong(NHAN_MA);
+        final JLabel lblTen = taoNhanTruong(NHAN_TEN);
+        final JLabel lblDvt = taoNhanTruong(NHAN_DVT);
+        final JLabel lblGia = taoNhanTruong(NHAN_GIA);
+        final JLabel lblTon = taoNhanTruong(NHAN_TON);
+        final JLabel lblLoi = taoNhanTruong(NHAN_LOI);
+        final JLabel lblToiThieu = taoNhanTruong(NHAN_TOI_THIEU);
+
         final JTextField txtMa;
         final JTextField txtTen;
         final JComboBox<DanhMucSP> cmbDM;
@@ -167,13 +186,19 @@ public final class SanPhamFormDialog {
         final JTextField txtLoi;
         final JTextField txtToiThieu;
         final JCheckBox chkNgungBan;
-        final JTextField txtHinh;
+        final JTextField txtTinhTrangHienTai;
         final JTextArea txaThongSo;
         final JTextArea txaMoTa;
+        final boolean laThemMoi;
 
         FormSanPham(SanPham spCu, List<ThuongHieu> dsThuongHieu) {
+            this.laThemMoi = (spCu == null);
             txtMa = taoO(spCu == null ? "" : spCu.getMaSP());
-            txtMa.setEditable(spCu == null);
+            if (spCu != null) {
+                txtMa.setEditable(false);
+                txtMa.setFocusable(false);
+                txtMa.setBackground(UiTheme.BG_SURFACE_ALT);
+            }
             txtTen = taoO(spCu == null ? "" : spCu.getTenSP());
             cmbDM = new JComboBox<>(DanhMucSP.values());
             UiTheme.dinhDangComboBox(cmbDM);
@@ -185,9 +210,17 @@ public final class SanPhamFormDialog {
             txtTon = taoO(spCu == null ? "0" : String.valueOf(spCu.getSoLuongTon()));
             txtLoi = taoO(spCu == null ? "0" : String.valueOf(spCu.getSoLuongLoi()));
             txtToiThieu = taoO(spCu == null ? "5" : String.valueOf(spCu.getSoLuongTonToiThieu()));
+            UiTheme.chiChoNhapSo(txtGia, 12);
+            UiTheme.chiChoNhapSo(txtTon, 7);
+            UiTheme.chiChoNhapSo(txtLoi, 7);
+            UiTheme.chiChoNhapSo(txtToiThieu, 7);
+
             chkNgungBan = new JCheckBox("Chủ động ngừng kinh doanh");
             UiTheme.dinhDangCheckBox(chkNgungBan);
-            txtHinh = taoO(spCu == null ? "" : spCu.getHinhAnh());
+            txtTinhTrangHienTai = taoO("");
+            txtTinhTrangHienTai.setEditable(false);
+            txtTinhTrangHienTai.setFocusable(false);
+            txtTinhTrangHienTai.setBackground(UiTheme.BG_SURFACE_ALT);
             txaThongSo = taoTextArea(spCu == null ? "" : spCu.getThongSoKyThuat());
             txaMoTa = taoTextArea(spCu == null ? "" : spCu.getMoTaSP());
 
@@ -200,6 +233,133 @@ public final class SanPhamFormDialog {
                     }
                 }
                 chkNgungBan.setSelected(spCu.getTinhTrang() == TinhTrangSP.NgungBan);
+            }
+            Runnable capNhatXemTruocTrangThai = this::capNhatTinhTrangHienTai;
+            UiTheme.khiThayDoiText(txtTon, capNhatXemTruocTrangThai);
+            UiTheme.khiThayDoiText(txtLoi, capNhatXemTruocTrangThai);
+            chkNgungBan.addActionListener(e -> capNhatTinhTrangHienTai());
+            capNhatTinhTrangHienTai();
+
+            Runnable kiemTraMa = () -> kiemTraMa();
+            Runnable kiemTraTen = () -> kiemTraTen();
+            Runnable kiemTraDvt = () -> kiemTraDvt();
+            Runnable kiemTraGia = () -> kiemTraGia();
+            Runnable kiemTraTonLoi = () -> kiemTraTonVaLoi();
+            Runnable kiemTraToiThieu = () -> docNguyen(txtToiThieu, lblToiThieu, NHAN_TOI_THIEU);
+
+            UiTheme.khiThayDoiText(txtMa, kiemTraMa);
+            UiTheme.khiThayDoiText(txtTen, kiemTraTen);
+            UiTheme.khiThayDoiText(txtDvt, kiemTraDvt);
+            UiTheme.khiThayDoiText(txtGia, kiemTraGia);
+            UiTheme.khiThayDoiText(txtTon, kiemTraTonLoi);
+            UiTheme.khiThayDoiText(txtLoi, kiemTraTonLoi);
+            UiTheme.khiThayDoiText(txtToiThieu, kiemTraToiThieu);
+        }
+
+        private boolean kiemTraMa() {
+            if (!laThemMoi) {
+                UiTheme.datTrangThaiLoi(txtMa, lblMa, NHAN_MA, null);
+                return true;
+            }
+            String ma = txtMa.getText().trim();
+            String loiMa = ma.isEmpty() ? "Nhập mã SP"
+                    : (!ma.matches("SP\\d{4}") ? "Dạng SP + 4 số (VD: SP0001)" : null);
+            UiTheme.datTrangThaiLoi(txtMa, lblMa, NHAN_MA, loiMa);
+            return loiMa == null;
+        }
+
+        private boolean kiemTraTen() {
+            String ten = txtTen.getText().trim();
+            String loiTen = ten.isEmpty() ? "Nhập tên SP"
+                    : (ten.length() < 2 || ten.length() > 100 ? "Từ 2-100 ký tự" : null);
+            UiTheme.datTrangThaiLoi(txtTen, lblTen, NHAN_TEN, loiTen);
+            return loiTen == null;
+        }
+
+        private boolean kiemTraDvt() {
+            String dvt = txtDvt.getText().trim();
+            String loiDvt = dvt.isEmpty() ? "Nhập đơn vị tính" : null;
+            UiTheme.datTrangThaiLoi(txtDvt, lblDvt, NHAN_DVT, loiDvt);
+            return loiDvt == null;
+        }
+
+        private boolean kiemTraGia() {
+            String giaStr = txtGia.getText().trim();
+            String loiGia = null;
+            if (giaStr.isEmpty()) {
+                loiGia = "Nhập giá > 0";
+            } else {
+                try {
+                    double giaVal = Double.parseDouble(giaStr);
+                    if (!Double.isFinite(giaVal) || giaVal <= 0) {
+                        loiGia = "Phải > 0";
+                    }
+                } catch (NumberFormatException ex) {
+                    loiGia = "Số không hợp lệ";
+                }
+            }
+            UiTheme.datTrangThaiLoi(txtGia, lblGia, NHAN_GIA, loiGia);
+            return loiGia == null;
+        }
+
+        private boolean kiemTraTonVaLoi() {
+            Integer ton = docNguyen(txtTon, lblTon, NHAN_TON);
+            Integer loi = docNguyen(txtLoi, lblLoi, NHAN_LOI);
+            if (ton == null || loi == null) {
+                return false;
+            }
+            if (loi > ton) {
+                UiTheme.datTrangThaiLoi(txtLoi, lblLoi, NHAN_LOI, "Không được > Tồn (" + ton + ")");
+                return false;
+            }
+            return true;
+        }
+
+        boolean kiemTraTatCa() {
+            boolean hopLe = true;
+            if (!kiemTraMa()) hopLe = false;
+            if (!kiemTraTen()) hopLe = false;
+            if (!kiemTraDvt()) hopLe = false;
+            if (!kiemTraGia()) hopLe = false;
+            if (!kiemTraTonVaLoi()) hopLe = false;
+            if (docNguyen(txtToiThieu, lblToiThieu, NHAN_TOI_THIEU) == null) hopLe = false;
+            return hopLe;
+        }
+
+        private static Integer docNguyen(JTextField txt, JLabel lbl, String nhanGoc) {
+            String s = txt.getText().trim();
+            if (s.isEmpty()) {
+                UiTheme.datTrangThaiLoi(txt, lbl, nhanGoc, "Nhập số >= 0");
+                return null;
+            }
+            try {
+                int val = Integer.parseInt(s);
+                if (val < 0) {
+                    UiTheme.datTrangThaiLoi(txt, lbl, nhanGoc, "Phải >= 0");
+                    return null;
+                }
+                UiTheme.datTrangThaiLoi(txt, lbl, nhanGoc, null);
+                return val;
+            } catch (NumberFormatException ex) {
+                UiTheme.datTrangThaiLoi(txt, lbl, nhanGoc, "Số nguyên không hợp lệ");
+                return null;
+            }
+        }
+
+        private void capNhatTinhTrangHienTai() {
+            if (chkNgungBan.isSelected()) {
+                txtTinhTrangHienTai.setText(TinhTrangSP.NgungBan.getTenHienThi());
+                return;
+            }
+            try {
+                int ton = Integer.parseInt(txtTon.getText().trim());
+                int loi = Integer.parseInt(txtLoi.getText().trim());
+                int coTheBan = ton - loi;
+                txtTinhTrangHienTai.setText(coTheBan > 0
+                        ? TinhTrangSP.DangBan.getTenHienThi() + " (có thể bán: " + coTheBan + ")"
+                        : TinhTrangSP.HetHang.getTenHienThi() + " (tồn khả dụng = 0)");
+            } catch (NumberFormatException ex) {
+                txtTinhTrangHienTai.setText("Tự tính theo Tồn kho - Hàng lỗi");
             }
         }
     }
@@ -265,6 +425,43 @@ public final class SanPhamFormDialog {
         }
     }
 
+    /** Chon file Excel va cong them ton kho hang loat vao CSDL. */
+    public static void congTonExcel(Component parent, SanPhamBUS sanPhamBUS, Runnable khiThanhCong) {
+        Path tep = chonFileExcel(parent);
+        if (tep == null) {
+            return;
+        }
+        try {
+            List<SanPham> ds = sanPhamBUS.docExcelCongTon(tep);
+            StringBuilder xemTruoc = new StringBuilder();
+            xemTruoc.append("File: ").append(tep.getFileName()).append("\n");
+            xemTruoc.append(ds.size()).append(" sản phẩm hợp lệ để cộng thêm tồn kho.\n\n");
+            int gioiHan = Math.min(ds.size(), 8);
+            for (int i = 0; i < gioiHan; i++) {
+                SanPham sp = ds.get(i);
+                xemTruoc.append(sp.getMaSP()).append(" - ").append(sp.getTenSP())
+                        .append(" | tồn sau nhập: ").append(sp.getSoLuongTon())
+                        .append(" (").append(sp.getTinhTrang()).append(")\n");
+            }
+            if (ds.size() > 8) {
+                xemTruoc.append("... và ").append(ds.size() - 8).append(" sản phẩm khác.\n");
+            }
+            xemTruoc.append("\nXác nhận cộng tồn kho cho tất cả vào CSDL?");
+            int xacNhan = JOptionPane.showConfirmDialog(parent, xemTruoc.toString(),
+                    "Xác nhận cộng tồn kho từ Excel", JOptionPane.YES_NO_OPTION);
+            if (xacNhan != JOptionPane.YES_OPTION) {
+                return;
+            }
+            int soDaCapNhat = sanPhamBUS.congTonExcel(ds);
+            UiTheme.hienThiThongBao(parent, "Đã cộng tồn kho cho " + soDaCapNhat + " sản phẩm trong SQL Server.");
+            if (khiThanhCong != null) {
+                khiThanhCong.run();
+            }
+        } catch (RuntimeException ex) {
+            UiTheme.hienThiLoi(parent, ex);
+        }
+    }
+
     /** Chon noi luu va xuat file Excel mau nhap san pham moi (.xlsx). */
     public static void taiMauExcel(Component parent, SanPhamBUS sanPhamBUS) {
         JFileChooser chooser = new JFileChooser();
@@ -286,6 +483,27 @@ public final class SanPhamFormDialog {
         }
     }
 
+    /** Chon noi luu va xuat file Excel mau cong them ton kho (.xlsx). */
+    public static void taiMauExcelCongTon(Component parent, SanPhamBUS sanPhamBUS) {
+        JFileChooser chooser = new JFileChooser();
+        chooser.setDialogTitle("Lưu file Excel mẫu cộng tồn kho (.xlsx)");
+        chooser.setSelectedFile(new java.io.File("Mau_Cong_Ton_SanPham_GreenHome.xlsx"));
+        chooser.setFileFilter(new FileNameExtensionFilter("Excel (*.xlsx)", "xlsx"));
+        if (chooser.showSaveDialog(parent) != JFileChooser.APPROVE_OPTION) {
+            return;
+        }
+        Path tep = chooser.getSelectedFile().toPath();
+        if (!tep.getFileName().toString().toLowerCase().endsWith(".xlsx")) {
+            tep = tep.resolveSibling(tep.getFileName() + ".xlsx");
+        }
+        try {
+            sanPhamBUS.xuatExcelMauCongTon(tep);
+            UiTheme.hienThiThongBao(parent, "Đã xuất file Excel mẫu cộng tồn thành công tại:\n" + tep.toAbsolutePath());
+        } catch (RuntimeException ex) {
+            UiTheme.hienThiLoi(parent, ex);
+        }
+    }
+
     private static Path chonFileExcel(Component parent) {
         JFileChooser chooser = new JFileChooser();
         chooser.setDialogTitle("Chọn file Excel .xlsx theo mẫu Green Home");
@@ -294,38 +512,6 @@ public final class SanPhamFormDialog {
             return chooser.getSelectedFile().toPath();
         }
         return null;
-    }
-
-    private static double docSoThucDuong(String vanBan, String tenTruong) {
-        String s = (vanBan == null) ? "" : vanBan.trim();
-        if (s.isEmpty()) {
-            throw new IllegalArgumentException(tenTruong + " không được để trống.");
-        }
-        try {
-            double giaTri = Double.parseDouble(s);
-            if (!Double.isFinite(giaTri) || giaTri <= 0) {
-                throw new IllegalArgumentException(tenTruong + " phải là số lớn hơn 0.");
-            }
-            return giaTri;
-        } catch (NumberFormatException ex) {
-            throw new IllegalArgumentException(tenTruong + " phải là số hợp lệ (không chứa chữ hoặc ký tự đặc biệt).");
-        }
-    }
-
-    private static int docSoNguyenKhongAm(String vanBan, String tenTruong) {
-        String s = (vanBan == null) ? "" : vanBan.trim();
-        if (s.isEmpty()) {
-            throw new IllegalArgumentException(tenTruong + " không được để trống.");
-        }
-        try {
-            int giaTri = Integer.parseInt(s);
-            if (giaTri < 0) {
-                throw new IllegalArgumentException(tenTruong + " phải là số nguyên lớn hơn hoặc bằng 0.");
-            }
-            return giaTri;
-        } catch (NumberFormatException ex) {
-            throw new IllegalArgumentException(tenTruong + " phải là số nguyên hợp lệ (VD: 0, 5, 10).");
-        }
     }
 
     private static JTextField taoO(String giaTri) {
@@ -343,10 +529,18 @@ public final class SanPhamFormDialog {
     }
 
     private static JPanel taoCot(String nhan, Component comp) {
+        return taoCot(taoNhanTruong(nhan), comp);
+    }
+
+    private static JPanel taoCot(JLabel lblNhan, Component comp) {
         JPanel pnl = new JPanel(new BorderLayout(0, 6));
         pnl.setOpaque(false);
-        pnl.add(UiTheme.taoNhan(nhan, 12, Font.BOLD, UiTheme.TEXT_MUTED), BorderLayout.NORTH);
+        pnl.add(lblNhan, BorderLayout.NORTH);
         pnl.add(comp, BorderLayout.CENTER);
         return pnl;
+    }
+
+    private static JLabel taoNhanTruong(String nhan) {
+        return UiTheme.taoNhan(nhan, 12, Font.BOLD, UiTheme.TEXT_MUTED);
     }
 }

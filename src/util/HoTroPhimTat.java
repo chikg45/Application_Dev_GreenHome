@@ -6,4 +6,5 @@ public interface HoTroPhimTat {
     default void phimLamMoi() {}
     default void phimXoa() {}
     default void phimLuuHoacThanhToan() {}
+    default void phimHoanTac() {}
 }

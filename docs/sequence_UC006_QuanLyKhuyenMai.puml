@@ -1,0 +1,87 @@
+@startuml
+title UC006 - Sơ đồ tuần tự: Quản lý khuyến mãi (KM chung/riêng & Lọc tiêu chí SP)
+autonumber
+hide footbox
+skinparam shadowing false
+skinparam maxMessageSize 220
+
+actor "Quản lý" as QL
+boundary "KhuyenMaiPanel /\nKhuyenMaiFormDialog /\nBoChonSanPhamKMPanel" as UI
+control "KhuyenMaiBUS" as BUS
+entity "KhuyenMaiDAO /\nNhanVienDAO /\nSanPhamDAO" as DAO
+database "SQL Server\n(QuanLyBanHang)" as DB
+
+QL -> UI : Mở màn hình Khuyến mãi
+activate UI
+UI -> BUS : layTatCa()
+activate BUS
+BUS -> DAO : khuyenMaiDAO.layTatCa()
+DAO -> DB : SELECT * FROM dbo.KhuyenMai
+DB --> DAO : ResultSet
+DAO --> BUS : List<KhuyenMai>
+BUS --> UI : Hiển thị bảng chương trình & trạng thái (layTrangThai)
+deactivate BUS
+
+alt Thêm mới hoặc Cập nhật khuyến mãi kèm sản phẩm áp dụng
+    QL -> UI : Nhấn Thêm/Sửa -> mở KhuyenMaiFormDialog (nhúng BoChonSanPhamKMPanel)
+    UI -> BUS : xemTruocMaTiepTheo() & layDanhSachSanPhamGoc()
+    activate BUS
+    BUS -> DAO : khuyenMaiDAO.xemTruocMaTiepTheo() & sanPhamDAO.layTatCa()
+    BUS --> UI : Mã dự kiến (KM + 8 số) & danh sách sản phẩm gốc
+    deactivate BUS
+
+    opt Lọc nhanh sản phẩm áp dụng theo tiêu chí
+        QL -> UI : Chọn Danh mục, Thương hiệu, Giá từ/đến, Tồn tối thiểu
+        UI -> BUS : locTrenNguonSanPham(nguon, tuKhoa, maDM, maTH, giaTu, giaDen, tonMin)
+        activate BUS
+        BUS -> BUS : locTheoTieuChi(...) [loại SP NgungBan, kiểm tra giá từ <= giá đến]
+        BUS --> UI : Danh sách sản phẩm khớp tiêu chí
+        deactivate BUS
+    end
+
+    QL -> UI : Nhập tên KM, loại giảm (%/VNĐ), KM chung hoặc KM riêng (maCode), ĐK đơn tối thiểu, chỉ TV & Lưu
+    UI -> BUS : themTuDong(draft, maSPs) / capNhatKemSanPham(km, maSPs)
+    activate BUS
+    BUS -> DAO : nhanVienDAO.laQuanLyHoatDong(maNVDangNhap)
+    alt Chưa đăng nhập hoặc không phải Quản lý
+        BUS --> UI : throw SecurityException
+    else Đúng Quản lý
+        BUS -> BUS : kiemTraDuLieu(km) [thời gian, mức giảm, maCode 3-30 ký tự IN HOA]
+        BUS -> DAO : khuyenMaiDAO.tonTaiMaCode(maCode, maKMBoQua)
+        alt Trùng mã áp dụng riêng (maCode)
+            BUS --> UI : throw IllegalArgumentException ("Mã riêng đã tồn tại")
+        else Hợp lệ
+            BUS -> DAO : khuyenMaiDAO.themTuDong(draft, maSPs) / capNhatKemSanPham(km, maSPs)
+            group Transaction
+                DAO -> DB : BEGIN TRAN
+                DAO -> DB : INSERT/UPDATE dbo.KhuyenMai & đồng bộ dbo.SanPhamKhuyenMai
+                DAO -> DB : COMMIT
+            end
+            DAO --> BUS : KhuyenMai / true
+            BUS --> UI : Lưu thành công
+        end
+    end
+    deactivate BUS
+
+else Xóa chương trình khuyến mãi
+    QL -> UI : Chọn KM & xác nhận Xóa
+    UI -> BUS : xoa(maKM)
+    activate BUS
+    BUS -> DAO : nhanVienDAO.laQuanLyHoatDong(maNVDangNhap)
+    BUS -> DAO : khuyenMaiDAO.daDuocSuDung(maKM)
+    DAO -> DB : SELECT 1 FROM dbo.ChiTietHoaDon WHERE maKM = ?
+    alt Đã sử dụng trên hóa đơn
+        DB --> DAO : true
+        BUS --> UI : throw IllegalStateException ("Không thể xóa KM đã dùng trong hóa đơn")
+    else Chưa sử dụng
+        DB --> DAO : false
+        BUS -> DAO : khuyenMaiDAO.xoa(maKM)
+        DAO -> DB : DELETE SanPhamKhuyenMai & DELETE KhuyenMai
+        BUS --> UI : true
+    end
+    deactivate BUS
+end
+
+UI -> UI : taiDuLieu()
+deactivate UI
+@enduml

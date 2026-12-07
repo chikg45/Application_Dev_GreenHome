@@ -13,6 +13,10 @@ public class KhachHang {
     public static final String MA_KHACH_VANG_LAI = "VL00000000";
     /** SĐT mặc định của hồ sơ Khách vãng lai. */
     public static final String SDT_KHACH_VANG_LAI = "0000000000";
+    /** Quy đổi điểm: 1 điểm = 1.000 VNĐ (TD-02). */
+    public static final int GIA_TRI_MOT_DIEM = 1000;
+    /** Quy tắc tích điểm: mỗi 100.000 VNĐ thực thanh toán tích 1 điểm (TD-05). */
+    public static final int MUC_TICH_MOT_DIEM = 100000;
 
     private String maKH;
     private String tenKH;
@@ -170,12 +174,12 @@ public class KhachHang {
         if (laKhachVangLai() || tongThanhToan <= 0) {
             return 0;
         }
-        return (int) (Math.max(0.0, tongThanhToan) / 100_000.0);
+        return (int) (Math.max(0.0, tongThanhToan) / MUC_TICH_MOT_DIEM);
     }
 
     /** Quy đổi toàn bộ điểm tích lũy hiện có ra số tiền VNĐ (1 điểm = 1.000đ). */
     public double quyDoiDiemRaTien() {
-        return laKhachVangLai() ? 0.0 : diemTichLuy * 1000.0;
+        return laKhachVangLai() ? 0.0 : diemTichLuy * (double) GIA_TRI_MOT_DIEM;
     }
 
     @Override

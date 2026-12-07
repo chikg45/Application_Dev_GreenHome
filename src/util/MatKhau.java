@@ -45,7 +45,7 @@ public final class MatKhau {
     }
 
     /**
-     * Bam mat khau theo SHA-256 (dung cho du lieu khoi tao SeedData.sql).
+     * Bam mat khau theo SHA-256 (dung cho du lieu khoi tao trong database/QuanLyBanHang_GreenHome.sql).
      */
     public static String taoHashSha256(String matKhau) {
         if (matKhau == null || matKhau.length() < 6) {
@@ -68,7 +68,7 @@ public final class MatKhau {
      * So khop mat khau nguoi dung nhap voi chuoi hash luu trong CSDL.
      */
     public static boolean khop(char[] matKhau, String giaTriLuu) {
-        if (matKhau == null || giaTriLuu == null || giaTriLuu.isBlank()) {
+        if (matKhau == null || matKhau.length < 6 || giaTriLuu == null || giaTriLuu.isBlank()) {
             return false;
         }
         if (giaTriLuu.startsWith("SHA256$")) {
@@ -84,7 +84,7 @@ public final class MatKhau {
                 return false;
             }
             int soVong = Integer.parseInt(parts[1]);
-            if (soVong < 100_000 || soVong > 1_000_000) {
+            if (soVong < 100000 || soVong > 1000000) {
                 return false;
             }
             byte[] salt = Base64.getDecoder().decode(parts[2]);

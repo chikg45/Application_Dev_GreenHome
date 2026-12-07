@@ -2,17 +2,55 @@ package ui;
 
 import bus.DangNhapBUS;
 import bus.ThongKeBUS;
-import java.awt.*;
-import java.awt.event.*;
-import java.time.LocalDate;
+import java.awt.BorderLayout;
+import java.awt.CardLayout;
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.KeyboardFocusManager;
+import java.awt.event.ActionEvent;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.*;
-import javax.swing.*;
-import javax.swing.border.*;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import javax.swing.AbstractAction;
+import javax.swing.ActionMap;
+import javax.swing.Box;
+import javax.swing.InputMap;
+import javax.swing.JButton;
+import javax.swing.JComponent;
+import javax.swing.JDialog;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JPasswordField;
+import javax.swing.JRootPane;
+import javax.swing.JSeparator;
+import javax.swing.JTextField;
+import javax.swing.KeyStroke;
+import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
+import javax.swing.Timer;
+import javax.swing.border.CompoundBorder;
+import javax.swing.border.EmptyBorder;
+import javax.swing.border.MatteBorder;
 import javax.swing.text.JTextComponent;
 import ui.theme.UiTheme;
 import util.HoTroPhimTat;
 import util.PhienDangNhap;
+import util.QuanLyHoanTac;
 
 /**
  * Khung cua so chinh cua he thong Green Home (Studio Light Mode).
@@ -44,6 +82,11 @@ public class MainFrame extends JFrame {
     private final Set<String> trangDaMo = new HashSet<>();
     private final JLabel lblTieuDeTrang = UiTheme.taoNhanTrai("Tổng quan", 18, Font.BOLD, UiTheme.TEXT_PRIMARY);
     private TongQuanPanel pnlTongQuan;
+    private static final DateTimeFormatter DINH_DANG_NGAY_GIO =
+            DateTimeFormatter.ofPattern("HH:mm:ss  ·  dd/MM/yyyy");
+    private final JLabel lblNgayGio = UiTheme.taoNhan(
+            LocalDateTime.now().format(DINH_DANG_NGAY_GIO), 13, Font.BOLD, UiTheme.TEXT_MUTED);
+    private final Timer boDemNgayGio;
 
     public MainFrame(String tenNguoiDung, boolean laQuanLy) {
         this.tenNguoiDung = tenNguoiDung;
@@ -62,7 +105,23 @@ public class MainFrame extends JFrame {
         setContentPane(pnlGoc);
 
         dangKyPhimTatToanCuc();
+        boDemNgayGio = new Timer(1000, e -> lblNgayGio.setText(LocalDateTime.now().format(DINH_DANG_NGAY_GIO)));
+        boDemNgayGio.start();
         showPage("Tổng quan");
+    }
+
+    @Override
+    public void dispose() {
+        boDemNgayGio.stop();
+        dongCameraBanHangNeuMo();
+        super.dispose();
+    }
+
+    private void dongCameraBanHangNeuMo() {
+        JPanel page = pnlTrangMap.get("Bán hàng");
+        if (page instanceof BanHangPanel bh) {
+            bh.dongCameraNeuDangMo();
+        }
     }
 
     private void dangKyPhimTatToanCuc() {
@@ -81,6 +140,11 @@ public class MainFrame extends JFrame {
         dangKyPhim(im, am, KeyStroke.getKeyStroke(KeyEvent.VK_DELETE, 0), "DEL", () -> {
             if (!(KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner() instanceof JTextComponent)) {
                 goiHanhDongTabHienTai("XOA_MUC");
+            }
+        });
+        dangKyPhim(im, am, KeyStroke.getKeyStroke(KeyEvent.VK_Z, InputEvent.CTRL_DOWN_MASK), "UNDO", () -> {
+            if (!(KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner() instanceof JTextComponent)) {
+                goiHanhDongTabHienTai("HOAN_TAC");
             }
         });
         dangKyPhim(im, am, KeyStroke.getKeyStroke(KeyEvent.VK_S, InputEvent.CTRL_DOWN_MASK), "SAVE",
@@ -121,6 +185,7 @@ public class MainFrame extends JFrame {
                 case "TIM_KIEM" -> ht.phimTimKiem();
                 case "LAM_MOI" -> ht.phimLamMoi();
                 case "XOA_MUC" -> ht.phimXoa();
+                case "HOAN_TAC" -> ht.phimHoanTac();
                 case "LUU_THANH_TOAN" -> ht.phimLuuHoacThanhToan();
             }
             return;
@@ -204,6 +269,16 @@ public class MainFrame extends JFrame {
         pnlTaiKhoan.add(pnlChuTK, BorderLayout.CENTER);
         pnlTaiKhoan.add(taoNutIconDangXuat(16), BorderLayout.EAST);
         pnlFooter.add(pnlTaiKhoan);
+        pnlFooter.add(Box.createVerticalStrut(10));
+
+        JButton btnDoiMatKhau = UiTheme.taoNutPhu("Đổi mật khẩu");
+        btnDoiMatKhau.setFont(UiTheme.font(12, Font.BOLD));
+        btnDoiMatKhau.setAlignmentX(Component.LEFT_ALIGNMENT);
+        btnDoiMatKhau.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
+        btnDoiMatKhau.setPreferredSize(new Dimension(202, 32));
+        btnDoiMatKhau.setToolTipText("Đổi mật khẩu đăng nhập của tài khoản hiện tại");
+        btnDoiMatKhau.addActionListener(e -> moHopThoaiDoiMatKhau());
+        pnlFooter.add(btnDoiMatKhau);
         pnlSidebar.add(pnlFooter, BorderLayout.SOUTH);
         return pnlSidebar;
     }
@@ -291,15 +366,9 @@ public class MainFrame extends JFrame {
         pnlHeaderTrai.add(lblTieuDeTrang);
         pnlHeader.add(pnlHeaderTrai, BorderLayout.WEST);
 
-        JPanel pnlHeaderPhai = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 6));
+        JPanel pnlHeaderPhai = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 12));
         pnlHeaderPhai.setOpaque(false);
-        JButton btnDoiMatKhau = UiTheme.taoNutPhu("Đổi mật khẩu");
-        btnDoiMatKhau.setToolTipText("Đổi mật khẩu đăng nhập của tài khoản hiện tại");
-        btnDoiMatKhau.addActionListener(e -> moHopThoaiDoiMatKhau());
-        pnlHeaderPhai.add(btnDoiMatKhau);
-        pnlHeaderPhai.add(UiTheme.taoNhan(LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy")),
-                12, Font.PLAIN, UiTheme.TEXT_MUTED));
-        pnlHeaderPhai.add(taoNutIconDangXuat(17));
+        pnlHeaderPhai.add(lblNgayGio);
         pnlHeader.add(pnlHeaderPhai, BorderLayout.EAST);
 
         pnlChinh.add(pnlHeader, BorderLayout.NORTH);
@@ -323,7 +392,7 @@ public class MainFrame extends JFrame {
     private JPanel taoTrang(String ten) {
         return switch (ten) {
             case "Tổng quan" -> taoTrangTongQuan();
-            case "Bán hàng" -> new PnlBanHang();
+            case "Bán hàng" -> new BanHangPanel();
             case "Hóa đơn" -> new HoaDonPanel();
             case "Khách hàng" -> new KhachHangPanel();
             case "Sản phẩm" -> new SanPhamPanel(laQuanLy);
@@ -337,12 +406,61 @@ public class MainFrame extends JFrame {
         };
     }
 
+    /** Chuyển trang từ menu hoặc nút tra cứu. */
     private void showPage(String name) {
+        hienThiTrang(name);
+    }
+
+    /** Chuyển sang màn hình sở hữu chức năng khác. */
+    public static void chuyenTrang(Component nguon, String dich) {
+        MainFrame frame = layMainFrame(nguon);
+        if (frame != null) {
+            frame.showPage(dich);
+        } else {
+            UiTheme.hienThiThongBao(nguon, "Không tìm thấy cửa sổ Green Home.");
+        }
+    }
+
+    private static MainFrame layMainFrame(Component nguon) {
+        java.awt.Window w = nguon instanceof java.awt.Window win ? win : SwingUtilities.getWindowAncestor(nguon);
+        while (w != null && !(w instanceof MainFrame)) {
+            w = w.getOwner();
+        }
+        return w instanceof MainFrame frame ? frame : null;
+    }
+
+    /**
+     * Mở đúng màn hình sở hữu nghiệp vụ, thực hiện thao tác tại đó rồi tự quay về trang cũ (kể cả khi hủy).
+     * Không tạo lại panel cũ nên giỏ hàng, bước bán hàng và bộ lọc đang dùng được giữ nguyên.
+     */
+    public static <T> T thucHienTaiTrang(Component nguon, String dich, Function<JPanel, T> thaoTac) {
+        MainFrame frame = layMainFrame(nguon);
+        if (frame == null) {
+            UiTheme.hienThiThongBao(nguon, "Không tìm thấy cửa sổ Green Home.");
+            return null;
+        }
+        String truoc = frame.lblTieuDeTrang.getText();
+        if (!frame.hienThiTrang(dich)) {
+            return null;
+        }
+        try {
+            return thaoTac.apply(frame.pnlTrangMap.get(dich));
+        } finally {
+            if (!truoc.equals(dich)) {
+                frame.hienThiTrang(truoc);
+            }
+        }
+    }
+
+    private boolean hienThiTrang(String name) {
         if (!btnMenuMap.containsKey(name)) {
             UiTheme.hienThiThongBao(this, "Trang " + name + " chưa có trong menu của vai trò này.");
-            return;
+            return false;
         }
         boolean vuaChuyenTab = !name.equals(lblTieuDeTrang.getText());
+        if (vuaChuyenTab && !"Bán hàng".equals(name)) {
+            dongCameraBanHangNeuMo();
+        }
         boolean lanDauMo = !trangDaMo.contains(name);
         if (lanDauMo) {
             try {
@@ -353,13 +471,14 @@ public class MainFrame extends JFrame {
                 trangDaMo.add(name);
             } catch (RuntimeException ex) {
                 UiTheme.hienThiLoi(this, ex);
-                return;
+                return false;
             }
         } else if (vuaChuyenTab) {
             try {
+                // Chỉ tải lại dữ liệu khi quay lại tab đã mở trước đó (tránh truy vấn 2 lần lúc mới mở)
                 JPanel page = pnlTrangMap.get(name);
                 if (page instanceof TongQuanPanel tq) tq.taiDuLieuTongQuan();
-                else if (page instanceof PnlBanHang bh) bh.lamMoiDuLieu();
+                else if (page instanceof BanHangPanel bh) bh.lamMoiDuLieu();
                 else if (page instanceof HoaDonPanel hd) hd.lamMoiTuCSDL();
                 else if (page instanceof ThuongHieuPanel th) th.lamMoiTuCSDL();
                 else if (page instanceof NhanVienPanel nv) nv.lamMoiTuCSDL();
@@ -367,16 +486,20 @@ public class MainFrame extends JFrame {
                 else if (page instanceof KhachHangPanel kh) kh.lamMoiTuCSDL();
                 else if (page instanceof DoiTraPanel dt) dt.lamMoiTuCSDL();
                 else if (page instanceof SanPhamPanel sp) sp.taiDuLieu();
+                else if (page instanceof KhuyenMaiPanel km) km.taiDuLieu();
                 else if (page instanceof ThongKePanel tk) tk.lamMoiDuLieu();
             } catch (RuntimeException ex) {
                 UiTheme.hienThiLoi(this, ex);
-                return;
             }
         }
 
         crdLayout.show(pnlCard, name);
         lblTieuDeTrang.setText(name);
         capNhatTrangThaiMenu(name);
+        if (vuaChuyenTab && pnlTrangMap.get(name) instanceof SanPhamPanel sp) {
+            SwingUtilities.invokeLater(sp::hienThiCanhBaoTonKhoPopup);
+        }
+        return true;
     }
 
     private void capNhatTrangThaiMenu(String trangDangChon) {
@@ -465,6 +588,7 @@ public class MainFrame extends JFrame {
         int result = JOptionPane.showConfirmDialog(this, "Bạn có muốn đăng xuất không?",
                 "Xác nhận đăng xuất", JOptionPane.YES_NO_OPTION);
         if (result == JOptionPane.YES_OPTION) {
+            QuanLyHoanTac.getInstance().xoaTatCa();
             new DangNhapBUS().dangXuat();
             PhienDangNhap.ketThuc();
             new LoginFrame().setVisible(true);

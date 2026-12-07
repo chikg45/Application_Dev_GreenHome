@@ -56,7 +56,7 @@ public class KhuyenMaiBUS {
     public LinkedHashMap<String, String> layDanhMucSanPham() {
         LinkedHashMap<String, String> ketQua = new LinkedHashMap<>();
         for (DanhMucSP dm : DanhMucSP.values()) {
-            ketQua.put(SanPhamDAO.maDanhMuc(dm), dm.getTenHienThi());
+            ketQua.put(dm.getMaDM(), dm.getTenHienThi());
         }
         return ketQua;
     }
@@ -185,12 +185,7 @@ public class KhuyenMaiBUS {
         if (maDM == null || maDM.isBlank()) {
             return null;
         }
-        for (DanhMucSP dm : DanhMucSP.values()) {
-            if (SanPhamDAO.maDanhMuc(dm).equalsIgnoreCase(maDM.trim())) {
-                return dm;
-            }
-        }
-        throw new IllegalArgumentException("Mã danh mục không hợp lệ: " + maDM);
+        return DanhMucSP.tuTen(maDM);
     }
 
     private String trangThaiTaiThoiDiem(KhuyenMai km, LocalDateTime thoiDiem) {

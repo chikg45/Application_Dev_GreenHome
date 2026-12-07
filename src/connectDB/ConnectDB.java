@@ -19,7 +19,7 @@ import java.util.Properties;
  */
 public class ConnectDB {
 
-    private static final long CHU_KY_KIEM_TRA_MS = 15_000L;
+    private static final long CHU_KY_KIEM_TRA_MS = 15000L;
     private static ConnectDB instance;
 
     private Connection ketNoi;
@@ -77,13 +77,15 @@ public class ConnectDB {
                 return p;
             }
         }
-        Path trucTiep = Path.of("config", "db.properties");
-        if (Files.exists(trucTiep)) {
-            return trucTiep;
-        }
-        Path tuThuMucCha = Path.of("Application_Dev_GreenHome-develop", "config", "db.properties");
-        if (Files.exists(tuThuMucCha)) {
-            return tuThuMucCha;
+        Path[] ungVien = {
+            Path.of("config", "db.properties"),
+            Path.of("Application_Dev_GreenHome", "config", "db.properties"),
+            Path.of("Application_Dev_GreenHome-develop", "config", "db.properties")
+        };
+        for (Path p : ungVien) {
+            if (Files.exists(p)) {
+                return p;
+            }
         }
         try {
             Path thuMucBin = Path.of(ConnectDB.class.getProtectionDomain().getCodeSource().getLocation().toURI());
@@ -92,6 +94,10 @@ public class ConnectDB {
                 Path theoBin = thuMucDuAn.resolve("config").resolve("db.properties");
                 if (Files.exists(theoBin)) {
                     return theoBin;
+                }
+                Path canhJar = thuMucDuAn.resolve("db.properties");
+                if (Files.exists(canhJar)) {
+                    return canhJar;
                 }
             }
         } catch (Exception ignored) {
@@ -233,7 +239,7 @@ public class ConnectDB {
     }
 
     /**
-     * Phat sinh ma tang dan tu SEQUENCE cua SQL Server theo dung SQLQuery27.sql.
+     * Phat sinh ma tang dan tu SEQUENCE cua SQL Server theo dung database/QuanLyBanHang_GreenHome.sql.
      * Ho tro 3 tien to: KH (Seq_GH_KH), DH (Seq_GH_DH), HD (Seq_GH_HD).
      */
     public String phatSinhMaSequence(Connection conn, String tienTo) throws SQLException {
@@ -255,7 +261,7 @@ public class ConnectDB {
                 throw new SQLException("Không đọc được giá trị từ " + tenSequence);
             }
             long soThuTu = rs.getLong(1);
-            if (soThuTu < 1 || soThuTu > 99_999_999L) {
+            if (soThuTu < 1 || soThuTu > 99999999L) {
                 throw new SQLException("Đã hết khoảng mã " + tienTo + " + 8 chữ số.");
             }
             return tienTo + String.format(Locale.ROOT, "%08d", soThuTu);

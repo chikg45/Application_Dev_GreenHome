@@ -23,6 +23,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import util.SerialUtils;
 
 /**
  * Lớp nghiệp vụ xử lý Đổi/Trả sản phẩm (UC007, UC008, DT-01..DT-07, TD-06).
@@ -162,7 +163,8 @@ public class DoiTraBUS {
                 dsDong.add(new DoiTraDTO.DongHoaDon(
                         d.getIdChiTietHD(), d.getMaSP(), d.getTenSP(), d.getSoLuong(),
                         d.getDonGiaGoc(), d.getSoTienGiam(), giaThucTra,
-                        d.getSerialIMEI(), d.getSoLuongDaYeuCau()));
+                        d.getSerialIMEI(), d.getSoLuongDaYeuCau(),
+                        d.getDanhSachSerialDaYeuCau(), d.isLichSuSerialKhongRoRang()));
             }
             ketQua.add(new DoiTraDTO.HoaDonGoc(
                     hdTho.getMaHD(), hdTho.getTenKhachHang(), hdTho.getSoDienThoai(),
@@ -186,7 +188,9 @@ public class DoiTraBUS {
 
             for (int i = 0; i < p.getDanhSachDong().size(); i++) {
                 DoiTraDTO.DongPhieuTho d = p.getDanhSachDong().get(i);
-                chiTiet.add(new DoiTraDTO.DongYeuCau(d.getIdChiTietHD(), d.getSoLuong()));
+                chiTiet.add(new DoiTraDTO.DongYeuCau(
+                        d.getIdChiTietHD(), d.getSoLuong(), SerialUtils.tachDanhSach(d.getSerialIMEI()),
+                        d.getHinhThucXuLy(), d.getTinhTrangKhiDoiTra(), d.getLyDo()));
                 if (i == 0) {
                     lyDo = d.getLyDo();
                     huongXuLy = d.getHinhThucXuLy();
@@ -200,8 +204,17 @@ public class DoiTraBUS {
                     tomTat.append("; ");
                 }
                 tomTat.append(d.getMaSP()).append(" - ").append(d.getTenSP()).append(" × ").append(d.getSoLuong());
-                if (!d.getSerialIMEI().isEmpty()) {
-                    tomTat.append(" [Serial: ").append(d.getSerialIMEI()).append("]");
+                tomTat.append(" | ").append(d.getHinhThucXuLy().getTenHienThi())
+                        .append(" | ").append(d.getTinhTrangKhiDoiTra().getTenHienThi())
+                        .append(" | Lý do: ").append(d.getLyDo());
+                List<String> serialPhieu = SerialUtils.tachDanhSach(d.getSerialIMEI());
+                if (!serialPhieu.isEmpty()) {
+                    if (serialPhieu.size() == d.getSoLuong()) {
+                        tomTat.append(" [Serial đã chọn: ").append(String.join(", ", serialPhieu)).append("]");
+                    } else {
+                        tomTat.append(" [Serial phiếu cũ chưa xác định thiết bị: ")
+                                .append(String.join(", ", serialPhieu)).append("]");
+                    }
                 }
             }
 
@@ -215,7 +228,7 @@ public class DoiTraBUS {
             ketQua.add(new DoiTraDTO.Phieu(
                     p.getMaPhieu(), p.getMaHD(), p.getMaNV(), p.getTenNguoiLap(),
                     p.getTenNguoiDuyet(), p.getTenLienHe(), p.getSdtLienHe(),
-                    lyDo, p.getHienTrang(), p.getPhuKien(),
+                    chiTiet.size() > 1 ? "Xem lý do từng dòng chi tiết" : lyDo, p.getHienTrang(), p.getPhuKien(),
                     huongXuLy, tinhTrangSP, p.getTrangThai(), p.getNgayLap(),
                     chiTiet, BigDecimal.valueOf(tongTienHoan).setScale(2, RoundingMode.HALF_UP),
                     diemHoanLai, tomTat.toString()));
@@ -229,8 +242,25 @@ public class DoiTraBUS {
                            String hienTrang, String phuKien,
                            HinhThucXuLy huongXuLy, TinhTrangKhiDoiTra tinhTrangSP,
                            List<DoiTraDTO.DongYeuCau> dongs) {
+        if (dongs == null) throw new IllegalArgumentException("Vui lòng chọn thiết bị.");
+        List<DoiTraDTO.DongYeuCau> moi = new ArrayList<>();
+        for (DoiTraDTO.DongYeuCau d : dongs) {
+            moi.add(new DoiTraDTO.DongYeuCau(d.getIdChiTietHD(), d.getSoLuong(), d.getDanhSachSerial(),
+                    huongXuLy, tinhTrangSP, lyDo));
+        }
+        return guiPhieu(maHD, maNV, tenLienHe, sdt, hienTrang, phuKien, moi);
+    }
+
+    /** Một phiếu, mỗi dòng hóa đơn có hướng xử lý, tình trạng và lý do riêng. */
+    public String guiPhieu(String maHD, String maNV, String tenLienHe, String sdt,
+                           String hienTrang, String phuKien, List<DoiTraDTO.DongYeuCau> dongs) {
         kiemTraVaiTro(maNV, false);
-        kiemTraThongTinPhieu(maHD, tenLienHe, sdt, lyDo, hienTrang, phuKien, huongXuLy, tinhTrangSP, dongs);
+        if (dongs == null || dongs.isEmpty()) throw new IllegalArgumentException("Vui lòng chọn thiết bị.");
+        for (DoiTraDTO.DongYeuCau d : dongs) {
+            kiemTraThongTinPhieu(maHD, tenLienHe, sdt, d.getLyDo(), hienTrang, phuKien,
+                    d.getHuongXuLy(), d.getTinhTrang(), dongs);
+        }
+
 
         HoaDon hdGoc = doiTraDAO.timHoaDonGoc(maHD);
         if (hdGoc == null) {
@@ -252,7 +282,7 @@ public class DoiTraBUS {
 
         List<ChiTietPhieuDoiTra> danhSachChiTiet = new ArrayList<>();
         Set<Integer> daChon = new HashSet<>();
-
+        Set<String> serialTrongPhieu = new HashSet<>();
         for (DoiTraDTO.DongYeuCau dong : dongs) {
             if (dong.getSoLuong() <= 0 || !daChon.add(dong.getIdChiTietHD())) {
                 throw new IllegalArgumentException(
@@ -264,23 +294,38 @@ public class DoiTraBUS {
                         "Dòng hóa đơn " + dong.getIdChiTietHD() + " không thuộc hóa đơn " + maHD + ".");
             }
 
-            int daYeuCau = doiTraDAO.demSoLuongDaYeuCau(dong.getIdChiTietHD());
-            int conLai = ctGoc.getSoLuong() - daYeuCau;
+            List<String> serialChon = dong.getDanhSachSerial();
+            if (serialChon.size() != dong.getSoLuong()) {
+                throw new IllegalArgumentException("Số lượng đổi/trả phải bằng số Serial/IMEI được chọn.");
+            }
+
+            DoiTraDTO.LichSuSerial lichSu = doiTraDAO.layLichSuSerialDaYeuCau(dong.getIdChiTietHD());
+            String loiSerial = SerialUtils.loiKiemTraDoiTra(
+                    ctGoc.getSerialIMEI(), ctGoc.getSoLuong(), serialChon,
+                    lichSu.getDanhSachSerialDaYeuCau(), lichSu.isKhongRoRang());
+            if (loiSerial != null) {
+                throw new IllegalArgumentException(loiSerial);
+            }
+
+            int conLai = ctGoc.getSoLuong() - lichSu.getSoLuongDaYeuCau();
             if (dong.getSoLuong() > conLai) {
                 throw new IllegalArgumentException(
                         "Sản phẩm " + ctGoc.getSanPham().getMaSP()
-                        + " chỉ còn tối đa " + conLai + " sản phẩm có thể đổi/trả.");
+                        + " chỉ còn tối đa " + conLai + " thiết bị có thể đổi/trả.");
             }
 
+            for (String sn : serialChon) {
+                if (!serialTrongPhieu.add(SerialUtils.chuanHoa(sn))) throw new IllegalArgumentException("Serial trùng trong phiếu: " + sn);
+            }
             ChiTietPhieuDoiTra ctPhieu = new ChiTietPhieuDoiTra();
             ctPhieu.setSanPham(ctGoc.getSanPham());
             ctPhieu.setChiTietHoaDon(ctGoc);
-            ctPhieu.setSerialIMEI(ctGoc.getSerialIMEI());
-            ctPhieu.setSoLuong(dong.getSoLuong());
+            ctPhieu.setSerialIMEI(String.join(", ", serialChon));
+            ctPhieu.setSoLuong(serialChon.size());
             ctPhieu.setDonGia(tinhDonGiaThucTra(ctGoc).doubleValue());
-            ctPhieu.setLyDo(lyDo.trim());
-            ctPhieu.setTinhTrangKhiDoiTra(tinhTrangSP);
-            ctPhieu.setHinhThucXuLy(huongXuLy);
+            ctPhieu.setLyDo(dong.getLyDo().trim());
+            ctPhieu.setTinhTrangKhiDoiTra(dong.getTinhTrang());
+            ctPhieu.setHinhThucXuLy(dong.getHuongXuLy());
             danhSachChiTiet.add(ctPhieu);
         }
 

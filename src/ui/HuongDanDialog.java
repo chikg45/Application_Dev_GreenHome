@@ -41,7 +41,8 @@ public final class HuongDanDialog {
                 new String[]{"Enter", "Bán hàng & Khách hàng", "Quét mã SP tự động cộng +1 vào giỏ; Tìm chính xác KH theo SĐT 10 số"},
                 new String[]{"F5", "Toàn hệ thống", "Làm mới (tải lại) dữ liệu mới nhất từ SQL Server"},
                 new String[]{"Delete", "SP, TH, KM, Giỏ, Lịch", "Xóa dòng đang chọn hoặc hủy ca trực (khi không đặt trong ô nhập chữ)"},
-                new String[]{"Ctrl + S hoặc F9", "Bán hàng & Thống kê", "Mở xác nhận thanh toán / Xuất file CSV báo cáo"},
+                new String[]{"Ctrl + Z", "Sản phẩm & Lịch làm việc", "Hoàn tác thao tác sửa/xóa/đổi trạng thái SP hoặc hủy ca trực gần nhất (tối đa 20 bước)"},
+                new String[]{"Ctrl + S hoặc F9", "Bán hàng", "Chuyển bước hoặc xác nhận thanh toán nhanh tại quầy"},
                 new String[]{"Esc", "Hộp thoại hướng dẫn", "Đóng nhanh cửa sổ hướng dẫn"}
         );
     }
@@ -120,9 +121,15 @@ public final class HuongDanDialog {
     private static String layNoiDung(String tab) {
         return switch (tab) {
             case "Bán hàng" -> """
-                • Bước 1 — Chọn sản phẩm: Quét mã vạch SP + Enter để thêm ngay vào giỏ, gõ số lượng trực tiếp trên cột SL của giỏ hàng, bấm [Serial / IMEI] nếu cần rồi bấm [Tiếp tục].
-                • Bước 2 — Khách hàng & Khuyến mãi: Để trống ô tìm kiếm để chọn mặc định Khách vãng lai (VL00000000); nhập SĐT 10 số để tìm khách thành viên, nhập Mã KM riêng (nếu có) và chọn dùng điểm tích lũy.
-                • Bước 3 — Thanh toán: Chọn Tiền mặt (nhập tiền khách đưa, tự tính tiền thối) hoặc Chuyển khoản (nhập đúng tổng phải trả và xác nhận TT-03), bấm [Xác nhận thanh toán] để xuất hóa đơn JasperReports.
+                • Bước 1 — Quét Mã sản phẩm & Serial/IMEI (Quy trình quét 2 lần):
+                  - Lần 1 (Quét Mã SP, VD: SP0018): Hệ thống tự bật ngay màn hình danh sách sản phẩm và thêm sản phẩm vào danh sách mua.
+                  - Lần 2 (Quét Serial/IMEI): Nhấn chọn dòng sản phẩm vừa thêm trong danh sách bên phải rồi quét mã Serial/IMEI.
+                  - Khi mua nhiều hơn 1 sản phẩm cùng loại (SL > 1):
+                    + Cách 1 (Dropdown từng sản phẩm): Nhấn vào ký hiệu [+] trên dòng sản phẩm để xổ xuống từng máy (#1, #2, #3...) và nhấn chọn từng máy để quét hoặc xóa riêng Serial của máy đó.
+                    + Cách 2 (Quét liên tiếp): Không nhấn dropdown mà chỉ nhấn chọn dòng sản phẩm, sau đó quét Serial liên tiếp nhiều lần cho đến khi đủ số lượng cần quét.
+                  - Quét bằng Camera trực tiếp (hỗ trợ cả iOS & Android cắm cáp USB và Webcam laptop): Cắm cáp USB điện thoại (dùng Iriun Webcam / DroidCam / Camo miễn phí) hoặc dùng Webcam laptop, bấm nút [Quét Camera] ngay trên thanh quét. Cửa sổ Camera nổi tự chọn camera điện thoại, giơ mã QR/mã vạch vào khung xanh là tự trả mã lên thanh trên cùng và nhận diện vào danh sách trong 0.1 giây (cũng hỗ trợ máy quét mã vạch USB vật lý).
+                • Bước 2 — Khách hàng & Khuyến mãi: Để trống để chọn mặc định Khách vãng lai (VL00000000); nhập SĐT 10 số để tìm khách thành viên, nhập Mã KM riêng (nếu có) và chọn dùng điểm tích lũy.
+                • Thanh toán: Chọn Tiền mặt (bấm nhanh các nút mệnh giá +50k, +100k, +200k, +500k... hoặc nhập số tự phân tách hàng nghìn) hoặc Chuyển khoản (xác nhận đã nhận tiền), bấm [Xác nhận thanh toán] để xuất hóa đơn bán hàng (nhiều Serial cùng loại được phân cách bởi dấu phẩy).
                 """;
             case "Hóa đơn" -> """
                 • Tra cứu hóa đơn: Nhập Mã HĐ, SĐT hoặc tên khách hàng/nhân viên vào ô tìm kiếm (Ctrl + F).
@@ -134,8 +141,8 @@ public final class HuongDanDialog {
                 """;
             case "Sản phẩm" -> """
                 • Tồn kho trực quan: SP hết hàng hiện chữ đỏ, sắp hết hàng hiện chữ cam. Khi tồn khả dụng về 0 tự chuyển 'Hết hàng'; nhập thêm hàng tự chuyển lại 'Đang bán'.
-                • Nhập Excel hàng loạt: Bấm [Tải mẫu Excel] để lưu file .xlsx mẫu về máy, sau đó dùng [Nhập Excel] (thêm mới) hoặc [Cộng tồn Excel] (nhập kho).
-                • Thao tác nhanh: Ctrl + N (Thêm SP), Delete (Xóa), F5 (Làm mới).
+                • Nhập Excel hàng loạt: Bấm [Nhập Excel] để nhập sản phẩm mới, cộng thêm tồn kho hoặc tải file Excel mẫu (.xlsx).
+                • Thao tác nhanh: Ctrl + N (Thêm SP), Delete (Xóa), Ctrl + Z (Hoàn tác sửa/xóa/đổi trạng thái), F5 (Làm mới).
                 """;
             case "Thương hiệu" -> """
                 • Quản lý riêng danh mục hãng sản xuất: Ctrl + N để thêm mới (mã dạng TH001), chọn dòng để Sửa hoặc Delete để xóa (chỉ xóa khi chưa có sản phẩm tham chiếu).
@@ -148,16 +155,15 @@ public final class HuongDanDialog {
                 """;
             case "Đổi / trả" -> """
                 • Bước 1 (NV bán hàng): Bấm [+ Tiếp nhận đổi / trả] (Ctrl + N), tìm hóa đơn gốc còn trong hạn 7 ngày bằng Mã HĐ hoặc SĐT.
-                • Bước 2: Kiểm tra Serial/IMEI gốc, số lượng còn được trả, tình trạng hàng, xem trước tiền hoàn (DT-05) & điểm thu hồi (TD-06) rồi gửi duyệt.
-                • Bước 3 (Quản lý): Mở phiếu Chờ duyệt để [Phê duyệt] / [Từ chối] và có thể bấm [In phiếu] để xem trước và in phiếu đổi/trả A4 bằng JasperReports.
+                • Bước 2: Kiểm tra Serial/IMEI gốc, số lượng còn được trả, tình trạng hàng, xem trước tiền hoàn (DT-05) & điểm hoàn lại (TD-06 — chỉ hoàn lại điểm đã dùng khi duyệt hoàn tiền) rồi gửi duyệt.
+                • Bước 3 (Quản lý): Bấm vào cột [Tình trạng SP] để sắp xếp hoặc lọc theo tình trạng; mở phiếu Chờ duyệt để [Phê duyệt] / [Từ chối] và bấm [In phiếu] để xem trước/in A4 bằng JasperReports.
                 """;
             case "Lịch làm việc" -> """
-                • Lưới lịch trực quan Thứ 2 → Chủ nhật × 3 ca cố định (Sáng 08-14h, Chiều 14-18h, Tối 18-22h), cột Hôm nay được tô nổi bật.
-                • Quản lý bấm [+ Phân ca] ngay trong từng ô ngày/ca (hoặc Ctrl + N) và bấm [×] trên thẻ nhân viên để hủy ca (tự chặn trùng ca / nhân viên nghỉ việc). Nhân viên chỉ xem lịch cá nhân.
+                • Lưới lịch trực quan Thứ 2 → Chủ nhật × 2 ca cố định (Ca sáng 06:00–14:00, Ca tối 14:00–22:00), cột Hôm nay được tô nổi bật.
+                • Quản lý bấm [+ Phân ca] ngay trong từng ô ngày/ca (hoặc Ctrl + N), bấm [×] trên thẻ nhân viên để hủy ca (tự chặn trùng ca / nhân viên nghỉ việc) và nhấn Ctrl + Z để hoàn tác ca vừa hủy. Nhân viên chỉ xem lịch cá nhân.
                 """;
             case "Thống kê" -> """
-                • Chọn khoảng Từ ngày – Đến ngày rồi bấm [Xem thống kê] hoặc [Tháng này]; chuyển qua lại các tab Doanh thu, Sản phẩm, Khách hàng, Đổi/trả.
-                • Bấm [Xuất CSV] (hoặc Ctrl + S) để lưu file CSV UTF-8 mở bằng Excel.
+                • Chọn khoảng Từ ngày – Đến ngày rồi bấm [Xem thống kê] hoặc [Tháng này]; chuyển qua lại các tab Doanh thu, Sản phẩm, Khách hàng, Đổi/trả để xem KPI, bảng chi tiết và biểu đồ cột trực quan.
                 """;
             case "Nhân viên" -> """
                 • Bấm [+ Thêm nhân viên] (Ctrl + N) để cấp hồ sơ và tài khoản đăng nhập (mật khẩu mặc định 123456).
