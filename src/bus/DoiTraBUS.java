@@ -333,44 +333,40 @@ public class DoiTraBUS {
                 tenLienHe.trim(), sdt.trim(), hienTrang.trim(), phuKien.trim(), danhSachChiTiet);
     }
 
-    /** Quản lý phê duyệt hoặc từ chối phiếu đổi/trả và hoàn lại điểm đã dùng nếu được duyệt hoàn tiền (TD-06). */
-    public void xetDuyet(String maPhieu, String maNVQuanLy, boolean duyet) {
-        if (maPhieu == null || !maPhieu.matches("DT[0-9]{8}")) {
-            throw new IllegalArgumentException("Mã phiếu đổi/trả phải có dạng DT00000001.");
-        }
+    /** Đọc lại chi tiết thiết bị cho màn hình xét duyệt, chỉ dành cho quản lý. */
+    public PhieuDoiTra layPhieuXetDuyet(String maPhieu, String maNVQuanLy) {
         kiemTraVaiTro(maNVQuanLy, true);
-
         PhieuDoiTra phieu = doiTraDAO.timThongTinPhieu(maPhieu);
-        if (phieu == null) {
-            throw new IllegalArgumentException("Không tìm thấy phiếu đổi/trả " + maPhieu + ".");
-        }
-        if (phieu.getTrangThaiDuyet() != TrangThaiDuyet.CHO_DUYET) {
-            throw new IllegalArgumentException("Phiếu " + maPhieu + " không còn ở trạng thái Chờ duyệt.");
-        }
+        if (phieu == null || phieu.getTrangThaiDuyet() != TrangThaiDuyet.CHO_DUYET)
+            throw new IllegalArgumentException("Phiếu không còn ở trạng thái Chờ duyệt.");
+        return phieu;
+    }
 
-        int diemHoanLai = 0;
-        HoaDon hdGoc = phieu.getHoaDon();
-        if (duyet && hdGoc != null && hdGoc.getKhachHang() != null
-                && !hdGoc.getKhachHang().laKhachVangLai()) {
-            int diemDaDung = hdGoc.getDiemSuDung() == null ? 0 : hdGoc.getDiemSuDung();
-            if (diemDaDung > 0) {
-                double tongHangHD = hdGoc.tinhTongTienHang();
-                double giaTriHoanGoc = 0;
-                for (ChiTietPhieuDoiTra ct : phieu.getDanhSachChiTiet()) {
-                    if (ct.getHinhThucXuLy() == HinhThucXuLy.HOAN_TIEN) {
-                        double donGiaGoc = ct.getChiTietHoaDon() != null
-                                ? ct.getChiTietHoaDon().getDonGia() : ct.getDonGia();
-                        giaTriHoanGoc += donGiaGoc * ct.getSoLuong();
-                    }
-                }
-                if (giaTriHoanGoc > 0) {
-                    diemHoanLai = tinhDiemHoanLaiDuKien(
-                            HinhThucXuLy.HOAN_TIEN, diemDaDung, giaTriHoanGoc, tongHangHD, false);
-                }
-            }
+    /** Xét duyệt riêng từng Serial; DAO đọc lại và kiểm tra dữ liệu trong transaction. */
+    public DoiTraDAO.KetQuaDuyet xetDuyetTungThietBi(String maPhieu, String maNVQuanLy,
+            Map<String, TrangThaiDuyet> luaChon) {
+        kiemTraMaPhieuVaVaiTro(maPhieu, maNVQuanLy);
+        if (luaChon == null || luaChon.isEmpty()) throw new IllegalArgumentException("Chưa chọn thiết bị.");
+        Map<String, TrangThaiDuyet> chuan = new HashMap<>();
+        for (Map.Entry<String, TrangThaiDuyet> e : luaChon.entrySet()) {
+            String sn = SerialUtils.chuanHoa(e.getKey());
+            if (sn.isEmpty() || e.getValue() == null || chuan.putIfAbsent(sn, e.getValue()) != null)
+                throw new IllegalArgumentException("Lựa chọn Serial không hợp lệ hoặc trùng.");
         }
+        return doiTraDAO.xetDuyetTheoSerial(maPhieu, maNVQuanLy, chuan, null);
+    }
 
-        doiTraDAO.capNhatDuyetVaKhoDiem(phieu, maNVQuanLy, duyet, diemHoanLai);
+    /** Giữ tương thích chức năng duyệt/từ chối toàn phiếu. */
+    public void xetDuyet(String maPhieu, String maNVQuanLy, boolean duyet) {
+        kiemTraMaPhieuVaVaiTro(maPhieu, maNVQuanLy);
+        doiTraDAO.xetDuyetTheoSerial(maPhieu, maNVQuanLy, Map.of(),
+                duyet ? TrangThaiDuyet.DA_DUYET : TrangThaiDuyet.TU_CHOI);
+    }
+
+    private void kiemTraMaPhieuVaVaiTro(String maPhieu, String maNVQuanLy) {
+        if (maPhieu == null || !maPhieu.matches("DT[0-9]{8}"))
+            throw new IllegalArgumentException("Mã phiếu đổi/trả phải có dạng DT00000001.");
+        kiemTraVaiTro(maNVQuanLy, true);
     }
 
     private void kiemTraVaiTro(String maNV, boolean canQuanLy) {
