@@ -47,7 +47,6 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
-import javax.swing.Timer;
 import javax.swing.border.CompoundBorder;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
@@ -89,7 +88,7 @@ public class ChonSanPhamPanel extends JPanel {
     private final Set<String> moRongDropdownSet = new HashSet<>();
 
     private static final String GOI_Y_O_QUET =
-            "Quét tem ghép MA_SP|SERIAL...";
+            "Nhập tem ghép rồi Enter...";
 
     // Thanh trạng thái quét, ô nhận mã & nút bật Camera quét QR trực tiếp
     private final JLabel lblTrangThaiQuet = UiTheme.taoNhan(
@@ -113,7 +112,7 @@ public class ChonSanPhamPanel extends JPanel {
         }
     };
     private final JLabel lblSanPhamVuaThem = UiTheme.taoNhan(
-            "Quét một lần tem MA_SP|SERIAL (F1 xem hướng dẫn)",
+            "Nhập tem rồi Enter hoặc quét Camera",
             13, Font.BOLD, UiTheme.TEXT_MUTED);
 
     // Khu vực danh mục sản phẩm bên trái
@@ -138,15 +137,10 @@ public class ChonSanPhamPanel extends JPanel {
     private final JLabel lblTongTamTinh = UiTheme.taoNhan("0 đ", 18, Font.BOLD, UiTheme.ACCENT_BLUE);
     private final JButton btnTiepTuc = UiTheme.taoNutChinh("Tiếp tục →");
 
-    // Bộ tự động nhận dạng mã quét trên thanh quét (hỗ trợ cả Camera, máy quét USB, dán Ctrl+V)
-    private final Timer boHenGioTuDongQuet;
+    // Chỉ xử lý khi người dùng xác nhận hoặc camera trả về mã hoàn chỉnh.
     private QuetCameraDialog dlgCamera;
-    private long mocKyTuCuoiMs = 0L;
-    private int demKyTuNhanh = 0;
-    private boolean vuaDanChuoiQuet = false;
     private boolean dangCapNhatOQuet = false;
     private boolean daXuLyOQuet = false;
-    private long mocXuLyCuoiMs = 0L;
 
     private final KeyEventDispatcher boBatMaToanManHinh = this::xuLyPhimToanManHinh;
     private boolean daDangKyBatPhim;
@@ -160,9 +154,6 @@ public class ChonSanPhamPanel extends JPanel {
         this.gioHang = gioHang;
         this.dsTatCaSanPham = dsTatCaSanPham;
         this.khiTiepTuc = khiTiepTuc;
-
-        boHenGioTuDongQuet = new Timer(220, e -> tuDongNhanDangTrenOQuet());
-        boHenGioTuDongQuet.setRepeats(false);
 
         setLayout(new BorderLayout(0, 10));
         setBackground(UiTheme.BG_APP);
@@ -190,7 +181,6 @@ public class ChonSanPhamPanel extends JPanel {
             KeyboardFocusManager.getCurrentKeyboardFocusManager().removeKeyEventDispatcher(boBatMaToanManHinh);
             daDangKyBatPhim = false;
         }
-        boHenGioTuDongQuet.stop();
         dongCamera();
         super.removeNotify();
     }
@@ -260,15 +250,15 @@ public class ChonSanPhamPanel extends JPanel {
                 new LineBorder(UiTheme.BRAND_EMERALD, 1, true),
                 new EmptyBorder(6, 12, 6, 12)));
         txtQuetMa.setFocusTraversalKeysEnabled(false);
-        txtQuetMa.setToolTipText("Một lần: SP0018|SN-A1505VA-2601");
+        txtQuetMa.setToolTipText("Nhập MA_SP|SERIAL rồi Enter (máy quét USB gửi Enter/Tab).");
 
-        txtQuetMa.addActionListener(e -> xuLyQuetTuONhap(false));
+        txtQuetMa.addActionListener(e -> xuLyQuetTuONhap());
         txtQuetMa.addKeyListener(new KeyAdapter() {
             @Override
             public void keyPressed(KeyEvent e) {
                 if (e.getKeyCode() == KeyEvent.VK_TAB) {
                     e.consume();
-                    xuLyQuetTuONhap(false);
+                    xuLyQuetTuONhap();
                 } else if (e.getKeyCode() == KeyEvent.VK_ESCAPE) {
                     xoaTrangOQuet();
                 } else if (e.isControlDown() && e.getKeyCode() == KeyEvent.VK_V
@@ -280,11 +270,6 @@ public class ChonSanPhamPanel extends JPanel {
             @Override
             public void keyTyped(KeyEvent e) {
                 char c = e.getKeyChar();
-                if (c == '\n' || c == '\r') {
-                    e.consume();
-                    xuLyQuetTuONhap(false);
-                    return;
-                }
                 // Nếu ô đang hiển thị mã của lần quét trước mà chưa bôi đen, tự xóa sạch để nhận mã mới
                 if (c >= 32 && c != 127 && daXuLyOQuet && txtQuetMa.getSelectedText() == null) {
                     dangCapNhatOQuet = true;
@@ -298,28 +283,16 @@ public class ChonSanPhamPanel extends JPanel {
             }
         });
 
-        // DocumentListener bắt được 100% mọi cách điện thoại gửi chữ: gõ phím, SendInput Unicode, hoặc dán Ctrl+V
+        // Chỉnh sửa hoặc dán mã chỉ cập nhật văn bản, không tự gửi mã chưa hoàn chỉnh.
         txtQuetMa.getDocument().addDocumentListener(new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent e) {
-                if (dangCapNhatOQuet) {
-                    return;
-                }
-                daXuLyOQuet = false;
-                ghiNhanThayDoiOQuet(e.getLength());
+                if (!dangCapNhatOQuet) daXuLyOQuet = false;
             }
 
             @Override
             public void removeUpdate(DocumentEvent e) {
-                if (dangCapNhatOQuet) {
-                    return;
-                }
-                daXuLyOQuet = false;
-                if (txtQuetMa.getText().trim().isEmpty()) {
-                    boHenGioTuDongQuet.stop();
-                    demKyTuNhanh = 0;
-                    vuaDanChuoiQuet = false;
-                }
+                if (!dangCapNhatOQuet) daXuLyOQuet = false;
             }
 
             @Override
@@ -339,52 +312,7 @@ public class ChonSanPhamPanel extends JPanel {
         return pnl;
     }
 
-    private void ghiNhanThayDoiOQuet(int soKyTuVuaThem) {
-        long bayGio = System.currentTimeMillis();
-        if (soKyTuVuaThem >= 4) {
-            // Điện thoại hoặc phần mềm gửi nguyên chuỗi 1 lúc (Clipboard Paste)
-            vuaDanChuoiQuet = true;
-            demKyTuNhanh = soKyTuVuaThem;
-            boHenGioTuDongQuet.setInitialDelay(120);
-            boHenGioTuDongQuet.restart();
-            mocKyTuCuoiMs = bayGio;
-            return;
-        }
-        if (bayGio - mocKyTuCuoiMs <= 350) {
-            demKyTuNhanh += soKyTuVuaThem;
-        } else {
-            demKyTuNhanh = soKyTuVuaThem;
-            vuaDanChuoiQuet = false;
-        }
-        mocKyTuCuoiMs = bayGio;
-        if (txtQuetMa.getText().trim().length() >= 4) {
-            boHenGioTuDongQuet.setInitialDelay(220);
-            boHenGioTuDongQuet.restart();
-        }
-    }
-
-    /**
-     * Tự động nhận dạng chuỗi vừa xuất hiện trên thanh quét mà không cần đợi Enter:
-     * Chỉ tự xử lý tem ghép khi máy quét gửi nhanh hoặc dán cả chuỗi.
-     */
-    private void tuDongNhanDangTrenOQuet() {
-        if (dangCapNhatOQuet || daXuLyOQuet) {
-            return;
-        }
-        String ma = txtQuetMa.getText().trim();
-        if (ma.length() < 4) {
-            return;
-        }
-        boolean laLuotQuet = vuaDanChuoiQuet || demKyTuNhanh >= 4;
-        if (ma.contains("|") && laLuotQuet) {
-            xuLyQuetTuONhap(true);
-        }
-    }
-
     private void xoaTrangOQuet() {
-        boHenGioTuDongQuet.stop();
-        demKyTuNhanh = 0;
-        vuaDanChuoiQuet = false;
         daXuLyOQuet = false;
         dangCapNhatOQuet = true;
         try {
@@ -761,7 +689,6 @@ public class ChonSanPhamPanel extends JPanel {
         }
 
         // Không nhận thêm mã từ camera hoặc bộ hẹn giờ trong khi hộp thoại đang mở.
-        boHenGioTuDongQuet.stop();
         dongCamera();
         List<String> slots = new ArrayList<>(gioHang.layDanhSachSerialTungMay(maSP));
         String[] nhan = new String[slots.size()];
@@ -873,7 +800,7 @@ public class ChonSanPhamPanel extends JPanel {
                 && (e.getKeyCode() == KeyEvent.VK_ENTER || e.getKeyCode() == KeyEvent.VK_TAB)) {
             if (!daXuLyOQuet && !txtQuetMa.getText().trim().isEmpty()) {
                 e.consume();
-                xuLyQuetTuONhap(false);
+                xuLyQuetTuONhap();
                 return true;
             }
             return false;
@@ -892,7 +819,6 @@ public class ChonSanPhamPanel extends JPanel {
                 } finally {
                     dangCapNhatOQuet = false;
                 }
-                ghiNhanThayDoiOQuet(1);
                 return true;
             }
         }
@@ -1012,45 +938,33 @@ public class ChonSanPhamPanel extends JPanel {
         return kq;
     }
 
-    private void xuLyQuetTuONhap(boolean tuDong) {
-        boHenGioTuDongQuet.stop();
-        demKyTuNhanh = 0;
-        vuaDanChuoiQuet = false;
-
-        if (tuDong && daXuLyOQuet) {
-            return;
-        }
-        // Chặn phím Enter đi kèm đến trễ ngay sau khi bộ tự động vừa xử lý cùng 1 lượt quét
-        if (!tuDong && daXuLyOQuet && (System.currentTimeMillis() - mocXuLyCuoiMs) < 500L) {
-            return;
-        }
-
+    private void xuLyQuetTuONhap() {
+        if (daXuLyOQuet) return; // Đã xử lý thành công, đợi mã mới.
         String maQuet = txtQuetMa.getText().trim();
-        if (maQuet.isEmpty()) {
-            return;
-        }
-        hienThiMaTrenOQuet(maQuet);
+        if (maQuet.isEmpty()) return;
+        // Không thay đổi nội dung hoặc vùng chọn trước khi biết kết quả.
         thucThiMaQuet(maQuet);
         duaConTroVeOQuetMa();
     }
 
-    /** Giữ hiển thị mã vừa quét ngay trên thanh quét ở trên (bôi đen sẵn để lần quét sau tự thay thế). */
+    /** Camera trả mã đầy đủ; chưa đánh dấu thành công cho đến khi BUS chấp nhận. */
     private void hienThiMaTrenOQuet(String maQuet) {
         dangCapNhatOQuet = true;
         try {
             txtQuetMa.setText(maQuet);
-            txtQuetMa.selectAll();
+            txtQuetMa.setCaretPosition(txtQuetMa.getText().length());
         } finally {
             dangCapNhatOQuet = false;
         }
-        daXuLyOQuet = true;
-        mocXuLyCuoiMs = System.currentTimeMillis();
+        daXuLyOQuet = false;
     }
 
     private String thucThiMaQuet(String maQuet) {
         try {
             KetQuaQuetDTO kq = banHangBUS.quetMotLanKiemTraLichSu(dsTatCaSanPham, gioHang, maQuet);
             if (kq.isThanhCong()) {
+                daXuLyOQuet = true;
+                txtQuetMa.selectAll(); // Chỉ thay thế mã cũ sau khi thêm thành công.
                 maSPDangChon = null;
                 viTriMayDangChon = null;
                 hienThiNoiBatSanPhamBenTrai(kq.getMaSP());

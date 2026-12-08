@@ -117,7 +117,7 @@ Hệ thống hỗ trợ 2 vai trò (`QUAN_LY` và `NHAN_VIEN_BAN_HANG`) với **
 
 1. Mở màn hình **Bán hàng** và chọn **Quét Camera**, hoặc dùng máy quét USB tương thích với loại tem.
 2. Quét một tem chứa `MA_SP|SERIAL`, ví dụ `SP0018|SN-A1505VA-2601`. Hệ thống tự tìm sản phẩm, kiểm tra tồn và ghi nhận Serial trong giỏ, không cần chọn dòng trước. Không quét riêng mã SP rồi Serial.
-3. Quét tem của thiết bị khác để tăng số lượng. Tem sai, Serial trùng trong giỏ, hết hàng hoặc vượt tồn bị từ chối. Nếu đã thêm thủ công và còn ô Serial trống, tem ghép điền ô trống trước.
+3. Nhập tay hoặc dán tem vào ô quét rồi nhấn Enter; máy quét USB gửi Enter/Tab, Camera trực tiếp vẫn tự nhận mã. Quét tem của thiết bị khác để tăng số lượng. Tem sai, Serial trùng trong giỏ, hết hàng hoặc vượt tồn bị từ chối. Nếu đã thêm thủ công và còn ô Serial trống, tem ghép điền ô trống trước.
 4. Serial chỉ lưu tạm trên giỏ; khi thanh toán thành công mới lưu vào đơn hàng và hóa đơn. Hủy giỏ không ghi Serial vào SQL Server. Không đăng ký Serial trước khi bán và không thay đổi cấu trúc CSDL.
 5. Tem mẫu: mở [Bảng 150 tem QR ghép cho 50 sản phẩm](database/Ma_vach/Bang_Ma_Quet_GreenHome.html) bằng trình duyệt (có thể tải file về và mở offline). QR hoặc Barcode Code 128 đều có thể mang chuỗi tem ghép nếu đầu đọc hỗ trợ; ưu tiên QR cho camera. Các tem mẫu chỉ dùng demo, không xác minh được tem dán nhầm lên thiết bị thật.
 

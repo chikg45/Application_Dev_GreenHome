@@ -1337,7 +1337,7 @@ public class GreenHomeTestRunner {
             try {
                 BanHangBUS.kiemTraDuSerial(gioKiemTraSerial.getSoLuongMap(), gioKiemTraSerial.getSerialMap());
             } catch (IllegalArgumentException ex) {
-                chanChuyenBuoc = ex.getMessage().contains("Vui lòng kiểm tra và quét đủ Serial/IMEI");
+                chanChuyenBuoc = ex.getMessage().contains("Kiểm tra Serial/IMEI");
             }
             xacNhanDung(chanChuyenBuoc, "Thông báo yêu cầu quét Serial khi còn thiếu");
             xacNhanDung(canhBao0.contains("\n") && !canhBao0.contains("\\n"),

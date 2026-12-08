@@ -123,7 +123,7 @@ public final class HuongDanDialog {
             case "Bán hàng" -> """
                 • Bước 1 — Quét tem ghép Mã SP & Serial/IMEI (một lần cho mỗi thiết bị):
                   - Quét tem dạng MA_SP|SERIAL, ví dụ SP0018|SN-A1505VA-2601. Hệ thống tự tìm sản phẩm, ghi nhận Serial và cập nhật số lượng; không cần chọn dòng.
-                  - Quét thiết bị khác cùng loại để tăng số lượng; Serial trùng, tem sai hoặc vượt tồn bị từ chối.
+                  - Nhập tay hoặc dán tem rồi nhấn Enter; máy quét USB cần gửi Enter/Tab. Camera nhận mã trực tiếp. Serial trùng, đã bán, tem sai hoặc vượt tồn bị từ chối.
                   - Nếu đã thêm thủ công hoặc xóa Serial, quét tem ghép để bổ sung ô trống trước. Nhấn [+] để xem từng máy.
                   - Serial chỉ giữ tạm trên giỏ; lưu vào hóa đơn và đơn hàng sau thanh toán thành công. Tem phải dán đúng thiết bị; không có danh sách Serial kho để xác minh tem.
                   - Quét bằng Camera trực tiếp (hỗ trợ cả iOS & Android cắm cáp USB và Webcam laptop): Cắm cáp USB điện thoại (dùng Iriun Webcam / DroidCam / Camo miễn phí) hoặc dùng Webcam laptop, bấm nút [Quét Camera] ngay trên thanh quét. Cửa sổ Camera nổi tự chọn camera điện thoại, giơ mã QR/mã vạch vào khung xanh là tự trả mã lên thanh trên cùng và nhận diện vào danh sách trong 0.1 giây (cũng hỗ trợ máy quét mã vạch USB vật lý).

@@ -28,8 +28,7 @@ public final class SerialUtils {
     }
 
     public static String thongBaoSerialDaBan(String serial, String maHD) {
-        return "Serial/IMEI [" + serial + "] đã được bán trong hóa đơn " + maHD
-                + ". Không thể bán lại. Vui lòng nhập hoặc quét Serial/IMEI mới.";
+        return "Serial/IMEI " + serial + " đã được bán (" + maHD + "). Nhập mã mới.";
     }
 
     /** Chuẩn hóa để so sánh Serial không phân biệt chữ hoa/chữ thường. */

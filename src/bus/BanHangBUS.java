@@ -357,9 +357,7 @@ public class BanHangBUS {
         if (dsCanQuet.isEmpty()) {
             return null;
         }
-        return "Vui lòng kiểm tra và quét đủ Serial/IMEI riêng cho từng thiết bị trước khi tiếp tục:\n"
-                + String.join("\n", dsCanQuet)
-                + "\n\nHãy chọn đúng dòng sản phẩm hoặc máy con trong giỏ hàng rồi quét lại.";
+        return "Kiểm tra Serial/IMEI:\n" + String.join("\n", dsCanQuet);
     }
 
     /** Chặn chuyển bước hoặc thanh toán nếu Serial thiếu, sai định dạng hoặc bị trùng. */
@@ -417,7 +415,7 @@ public class BanHangBUS {
         gioHang.datSerialTaiViTri(sp.getMaSP(), viTriMay, s);
         if (gioHang.laySerial(sp.getMaSP()).length() > 500) {
             gioHang.datSerialTaiViTri(sp.getMaSP(), viTriMay, cu);
-            throw new IllegalArgumentException("Danh sách Serial/IMEI vượt giới hạn 500 ký tự của CSDL.");
+            throw new IllegalArgumentException("Serial/IMEI vượt 500 ký tự/dòng.");
         }
         int daCo = demSoSerial(gioHang.laySerial(sp.getMaSP()));
         if (soLuong > 1) {
@@ -459,8 +457,7 @@ public class BanHangBUS {
                 }
                 if (dsMay.get(i).equalsIgnoreCase(serial)) {
                     throw new IllegalArgumentException(
-                            "Serial/IMEI [" + serial + "] đã được ghi nhận cho " + maKhac
-                            + (dsMay.size() > 1 ? " (Máy #" + (i + 1) + ")" : "") + " — không được trùng.");
+                            "Serial/IMEI " + serial + " trùng trong giỏ (" + maKhac + ").");
                 }
             }
         }
@@ -527,7 +524,7 @@ public class BanHangBUS {
         String[] phan = tem.split("\\|", -1);
         if (phan.length != 2 || phan[0].isBlank() || phan[1].isBlank()
                 || chuaKyTuDieuKhien(tem)) {
-            throw new IllegalArgumentException("Tem Serial không hợp lệ. Dùng dạng MA_SP|SERIAL.");
+            throw new IllegalArgumentException("Tem sai định dạng MA_SP|SERIAL.");
         }
         String maSPTrenTem = phan[0].trim();
         String serial = phan[1].trim();
@@ -537,7 +534,7 @@ public class BanHangBUS {
         }
         if (!laChuoiSerialHoacIMEI(serial) || serial.contains(",") || serial.contains(";")
                 || serial.contains("|")) {
-            throw new IllegalArgumentException("Serial/IMEI trên tem không hợp lệ.");
+            throw new IllegalArgumentException("Serial/IMEI không hợp lệ.");
         }
         return serial;
     }
@@ -582,11 +579,11 @@ public class BanHangBUS {
         String tem = maQuet == null ? "" : maQuet.trim();
         if (gioHang == null || tem.isEmpty() || tem.length() > 128 || chuaKyTuDieuKhien(tem)
                 || !tem.contains("|")) {
-            throw new IllegalArgumentException("Hãy quét tem ghép dạng MA_SP|SERIAL.");
+            throw new IllegalArgumentException("Nhập tem dạng MA_SP|SERIAL.");
         }
         SanPham sp = timTheoMaExact(dsSanPham, tem.substring(0, tem.indexOf('|')).trim());
         if (sp == null) {
-            throw new IllegalArgumentException("Mã sản phẩm trên tem không tồn tại.");
+            throw new IllegalArgumentException("Mã sản phẩm không tồn tại.");
         }
         String maSP = sp.getMaSP();
         String serial = tachSerialTemDungSanPham(tem, maSP);
@@ -602,7 +599,7 @@ public class BanHangBUS {
         kiemTraKhongTrungSerialKhacViTri(gioHang, maSP, -1, serial);
         String serialCu = gioHang.laySerial(maSP);
         if (serialCu.length() + (serialCu.isEmpty() ? 0 : 2) + serial.length() > 500) {
-            throw new IllegalArgumentException("Danh sách Serial/IMEI vượt giới hạn 500 ký tự của CSDL.");
+            throw new IllegalArgumentException("Serial/IMEI vượt 500 ký tự/dòng.");
         }
         kiemTraLichSu.accept(serial);
         // Mọi kiểm tra đã hoàn tất; không ghi SQL, chỉ cập nhật số lượng và Serial gốc.
