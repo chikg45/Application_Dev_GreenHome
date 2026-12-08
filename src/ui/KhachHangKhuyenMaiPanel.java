@@ -40,12 +40,18 @@ public class KhachHangKhuyenMaiPanel extends JPanel {
             "Mặc định: Khách vãng lai (VL00000000) — bỏ trống ô tìm kiếm nếu không có thông tin KH",
             13, Font.BOLD, UiTheme.BRAND_EMERALD_DARK);
     private final JTextField txtMaKhuyenMai = new JTextField();
+    private final JLabel lblTrangThaiKM = UiTheme.taoNhanTrai(
+            "Chưa có chương trình khuyến mãi nào áp dụng.", 12, Font.BOLD, UiTheme.TEXT_MUTED);
     private final JCheckBox chkDungDiem = new JCheckBox("Sử dụng toàn bộ điểm tích lũy");
+    private final JLabel lblThongTinDiem = UiTheme.taoNhanTrai(
+            "Khách vãng lai không sử dụng và không được tích điểm (TD-01).", 12, Font.PLAIN, UiTheme.TEXT_MUTED);
 
     private final JLabel lblTongHang = UiTheme.taoNhan("0 đ", 14, Font.PLAIN, UiTheme.TEXT_PRIMARY);
+    private final JLabel lblMaKMApDung = UiTheme.taoNhan("Không áp dụng", 13, Font.BOLD, UiTheme.TEXT_MUTED);
     private final JLabel lblGiamKM = UiTheme.taoNhan("0 đ", 14, Font.BOLD, UiTheme.BRAND_EMERALD_DARK);
-    private final JLabel lblGiamDiem = UiTheme.taoNhan("0 đ", 14, Font.BOLD, UiTheme.BRAND_EMERALD_DARK);
+    private final JLabel lblGiamDiem = UiTheme.taoNhan("0 đ (0 điểm)", 14, Font.BOLD, UiTheme.BRAND_EMERALD_DARK);
     private final JLabel lblCanTra = UiTheme.taoNhan("0 đ", 24, Font.BOLD, UiTheme.ACCENT_BLUE);
+    private final JLabel lblDiemCong = UiTheme.taoNhan("0 điểm (Khách vãng lai)", 13, Font.BOLD, UiTheme.TEXT_MUTED);
 
     private boolean dangCapNhatO;
 
@@ -156,6 +162,15 @@ public class KhachHangKhuyenMaiPanel extends JPanel {
         btnXemKM.addActionListener(e -> MainFrame.chuyenTrang(this, "Khuyến mãi"));
         pnl.add(Box.createVerticalStrut(8));
         pnl.add(btnXemKM);
+        pnl.add(Box.createVerticalStrut(10));
+
+        UiTheme.RoundedPanel pnlTrangThaiKM = new UiTheme.RoundedPanel(UiTheme.BG_ROW_ALT, UiTheme.BORDER, 8);
+        pnlTrangThaiKM.setLayout(new BorderLayout());
+        pnlTrangThaiKM.setBorder(new EmptyBorder(10, 12, 10, 12));
+        pnlTrangThaiKM.setAlignmentX(Component.LEFT_ALIGNMENT);
+        pnlTrangThaiKM.setMaximumSize(new Dimension(Integer.MAX_VALUE, 76));
+        pnlTrangThaiKM.add(lblTrangThaiKM, BorderLayout.CENTER);
+        pnl.add(pnlTrangThaiKM);
         pnl.add(Box.createVerticalStrut(14));
 
         UiTheme.dinhDangCheckBox(chkDungDiem);
@@ -165,6 +180,8 @@ public class KhachHangKhuyenMaiPanel extends JPanel {
             tinhLaiTomTat();
         });
         pnl.add(chkDungDiem);
+        pnl.add(Box.createVerticalStrut(6));
+        pnl.add(lblThongTinDiem);
     }
 
     private JPanel taoTheTomTatDon() {
@@ -181,6 +198,8 @@ public class KhachHangKhuyenMaiPanel extends JPanel {
         pnlTien.setAlignmentX(Component.LEFT_ALIGNMENT);
         pnlTien.add(taoDongTien("Tổng tiền hàng (đã gồm VAT 10%):", lblTongHang));
         pnlTien.add(Box.createVerticalStrut(12));
+        pnlTien.add(taoDongTien("Mã khuyến mãi áp dụng:", lblMaKMApDung));
+        pnlTien.add(Box.createVerticalStrut(12));
         pnlTien.add(taoDongTien("Khuyến mãi sản phẩm:", lblGiamKM));
         pnlTien.add(Box.createVerticalStrut(12));
         pnlTien.add(taoDongTien("Giảm bằng điểm tích lũy:", lblGiamDiem));
@@ -188,6 +207,8 @@ public class KhachHangKhuyenMaiPanel extends JPanel {
         pnlTien.add(UiTheme.taoDuongKe());
         pnlTien.add(Box.createVerticalStrut(14));
         pnlTien.add(taoDongTien("Khách cần thanh toán:", lblCanTra));
+        pnlTien.add(Box.createVerticalStrut(12));
+        pnlTien.add(taoDongTien("Điểm tích lũy cộng thêm:", lblDiemCong));
         pnl.add(pnlTien);
         pnl.add(Box.createVerticalGlue());
         return pnl;
@@ -248,13 +269,18 @@ public class KhachHangKhuyenMaiPanel extends JPanel {
         if (kh == null || kh.laKhachVangLai()) {
             lblKhachDangChon.setText("Mặc định: Khách vãng lai (" + KhachHang.MA_KHACH_VANG_LAI
                     + ") — bỏ trống ô tìm kiếm nếu không có thông tin KH");
+            chkDungDiem.setText("Sử dụng toàn bộ điểm tích lũy (chỉ áp dụng khách thành viên)");
             chkDungDiem.setEnabled(false);
             chkDungDiem.setSelected(false);
             gioHang.setDungDiem(false);
         } else {
+            int diem = kh.getDiemTichLuy();
+            long giaTriDiem = (long) diem * KhachHang.GIA_TRI_MOT_DIEM;
             lblKhachDangChon.setText(kh.getTenKH() + " — " + kh.getSdtKH()
-                    + " (" + kh.getDiemTichLuy() + " điểm)");
-            boolean coDiem = kh.getDiemTichLuy() > 0;
+                    + " (" + diem + " điểm = " + UiTheme.dinhDangTien(giaTriDiem) + ")");
+            chkDungDiem.setText("Sử dụng điểm tích lũy (hiện có " + diem + " điểm = "
+                    + UiTheme.dinhDangTien(giaTriDiem) + ")");
+            boolean coDiem = diem > 0;
             chkDungDiem.setEnabled(coDiem);
             chkDungDiem.setSelected(coDiem && gioHang.isDungDiem());
         }
@@ -351,9 +377,34 @@ public class KhachHangKhuyenMaiPanel extends JPanel {
             BaoGiaDTO bg = BanHangBUS.tinhGia(dsTatCaSanPham, gioHang.getSoLuongMap(),
                     gioHang.getKhachHang(), maKM, gioHang.isDungDiem(), LocalDateTime.now());
             lblTongHang.setText(UiTheme.dinhDangTien(bg.getTongTienHang()));
-            lblGiamKM.setText("-" + UiTheme.dinhDangTien(bg.getTongGiamKhuyenMai()));
-            lblGiamDiem.setText("-" + UiTheme.dinhDangTien((long) bg.getDiemSuDung() * KhachHang.GIA_TRI_MOT_DIEM));
+
+            String tomTatKM = BanHangBUS.tomTatKhuyenMaiApDung(bg);
+            String moTaKM = BanHangBUS.moTaTrangThaiKhuyenMai(bg);
+            boolean coKM = !"Không áp dụng".equals(tomTatKM);
+            lblMaKMApDung.setText(tomTatKM);
+            lblMaKMApDung.setToolTipText(moTaKM);
+            lblMaKMApDung.setForeground(coKM ? UiTheme.ACCENT_BLUE : UiTheme.TEXT_MUTED);
+            lblTrangThaiKM.setText("<html>" + thoatHtml(moTaKM) + "</html>");
+            lblTrangThaiKM.setForeground(coKM ? UiTheme.BRAND_EMERALD_DARK : UiTheme.TEXT_MUTED);
+
+            lblGiamKM.setText(bg.getTongGiamKhuyenMai().signum() > 0
+                    ? "-" + UiTheme.dinhDangTien(bg.getTongGiamKhuyenMai()) : "0 đ");
+
+            int diemDung = bg.getDiemSuDung();
+            long tienGiamDiem = (long) diemDung * KhachHang.GIA_TRI_MOT_DIEM;
+            lblGiamDiem.setText(diemDung > 0
+                    ? "-" + UiTheme.dinhDangTien(tienGiamDiem) + " (" + diemDung + " điểm)"
+                    : "0 đ (0 điểm)");
             lblCanTra.setText(UiTheme.dinhDangTien(bg.getTienCanThanhToan()));
+
+            String tomTatDiem = BanHangBUS.tomTatDiemTichLuy(bg);
+            boolean laVangLai = gioHang.getKhachHang() == null || gioHang.getKhachHang().laKhachVangLai();
+            lblDiemCong.setText(tomTatDiem);
+            lblDiemCong.setForeground(laVangLai ? UiTheme.TEXT_MUTED : UiTheme.BRAND_EMERALD_DARK);
+            lblThongTinDiem.setText(laVangLai
+                    ? "Khách vãng lai không sử dụng và không được tích điểm (TD-01)."
+                    : "Tích điểm đơn này (1 điểm / 100.000 đ thực trả): " + tomTatDiem);
+            lblThongTinDiem.setForeground(laVangLai ? UiTheme.TEXT_MUTED : UiTheme.BRAND_EMERALD_DARK);
             return true;
         } catch (Exception ex) {
             UiTheme.hienThiCanhBao(this, ex.getMessage());
@@ -364,5 +415,12 @@ public class KhachHangKhuyenMaiPanel extends JPanel {
             }
             return false;
         }
+    }
+
+    private static String thoatHtml(String text) {
+        if (text == null) {
+            return "";
+        }
+        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 }

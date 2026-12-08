@@ -3,8 +3,12 @@ package bus;
 import dao.HoaDonDAO;
 import entity.ChiTietHoaDon;
 import entity.HoaDon;
+import entity.KhachHang;
+import entity.KhuyenMai;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Lớp nghiệp vụ tra cứu danh sách hóa đơn bán hàng và phiếu đổi/trả liên quan.
@@ -59,7 +63,78 @@ public class HoaDonBUS {
             if (ct.getSerialIMEI() != null && ct.getSerialIMEI().toLowerCase().contains(key)) {
                 return true;
             }
+            KhuyenMai km = ct.getKhuyenMai();
+            if (km != null) {
+                if (km.getMaKM() != null && km.getMaKM().toLowerCase().contains(key)) {
+                    return true;
+                }
+                if (km.getMaCode() != null && km.getMaCode().toLowerCase().contains(key)) {
+                    return true;
+                }
+            }
         }
         return false;
+    }
+
+    /** Định dạng nhãn mã khuyến mãi đã áp dụng (phân biệt tự động hay nhập mã riêng). */
+    public static String dinhDangNhanKhuyenMai(KhuyenMai km) {
+        if (km == null || km.getMaKM() == null || km.getMaKM().isBlank()) {
+            return "";
+        }
+        if (km.isCanNhapMa() && km.getMaCode() != null && !km.getMaCode().isBlank()) {
+            return km.getMaKM() + " [Mã: " + km.getMaCode() + "]";
+        }
+        return km.getMaKM() + " (Tự động)";
+    }
+
+    /** Tóm tắt tất cả mã khuyến mãi đã áp dụng trên một hóa đơn (đã khử trùng). */
+    public static String tomTatKhuyenMaiHoaDon(HoaDon hd) {
+        if (hd == null) {
+            return "Không áp dụng";
+        }
+        Set<String> ds = new LinkedHashSet<>();
+        for (ChiTietHoaDon ct : hd.getDanhSachChiTietHoaDon()) {
+            String nhan = dinhDangNhanKhuyenMai(ct.getKhuyenMai());
+            if (!nhan.isEmpty()) {
+                ds.add(nhan);
+            }
+        }
+        return ds.isEmpty() ? "Không áp dụng" : String.join(", ", ds);
+    }
+
+    /** Tính số điểm tích lũy được cộng thêm từ hóa đơn (TD-01, TD-03). */
+    public static int tinhDiemTichLuyHoaDon(HoaDon hd) {
+        if (hd == null || hd.getKhachHang() == null || hd.getKhachHang().laKhachVangLai()) {
+            return 0;
+        }
+        return hd.getKhachHang().tinhDiemCongThem(hd.tinhTongTienThanhToan());
+    }
+
+    /** Tóm tắt gọn thông tin điểm tích lũy (đã dùng / cộng thêm) cho bảng tra cứu hóa đơn. */
+    public static String tomTatTichDiemHoaDon(HoaDon hd) {
+        if (hd == null || hd.getKhachHang() == null || hd.getKhachHang().laKhachVangLai()) {
+            return "—";
+        }
+        int diemCong = tinhDiemTichLuyHoaDon(hd);
+        Integer diemDung = hd.getDiemSuDung();
+        if (diemDung != null && diemDung > 0) {
+            return "Dùng " + diemDung + " / +" + diemCong + " điểm";
+        }
+        return "+" + diemCong + " điểm";
+    }
+
+    /** Chuỗi chi tiết điểm tích lũy hiển thị trên chứng từ hóa đơn in JasperReports. */
+    public static String tomTatTichDiemChoIn(HoaDon hd) {
+        if (hd == null || hd.getKhachHang() == null || hd.getKhachHang().laKhachVangLai()) {
+            return "Khách vãng lai (không áp dụng tích/dùng điểm)";
+        }
+        int diemCong = tinhDiemTichLuyHoaDon(hd);
+        Integer diemDung = hd.getDiemSuDung();
+        if (diemDung != null && diemDung > 0) {
+            return "Đã dùng: -" + diemDung + " điểm  |  Tích thêm: +" + diemCong + " điểm";
+        }
+        return "Tích thêm: +" + diemCong + " điểm (1 điểm / "
+                + String.format(java.util.Locale.forLanguageTag("vi-VN"), "%,d đ", KhachHang.MUC_TICH_MOT_DIEM)
+                + " thực trả)";
     }
 }

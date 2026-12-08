@@ -2,8 +2,12 @@ package dto;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Kết quả báo giá tạm tính đơn hàng bán tại quầy (tổng tiền, khuyến mãi, điểm, tiền cần trả và chi tiết từng dòng).
@@ -47,6 +51,53 @@ public class BaoGiaDTO {
     public int getDiemDuocCong() { return diemDuocCong; }
     public BigDecimal getTienCanThanhToan() { return tienCanThanhToan; }
 
+    /** Danh sách nhãn các khuyến mãi thực tế được áp dụng trong đơn (đã khử trùng, giữ thứ tự). */
+    public List<String> layDanhSachNhanKhuyenMai() {
+        Set<String> ketQua = new LinkedHashSet<>();
+        for (DongBaoGia d : danhSachDong) {
+            if (d.coKhuyenMaiApDung()) {
+                ketQua.add(d.layNhanKhuyenMai());
+            }
+        }
+        return new ArrayList<>(ketQua);
+    }
+
+    /** Chuỗi tóm tắt ngắn gọn các mã khuyến mãi đã áp dụng (tự động và/hoặc nhập mã). */
+    public String layTomTatKhuyenMaiApDung() {
+        List<String> ds = layDanhSachNhanKhuyenMai();
+        return ds.isEmpty() ? "Không áp dụng" : String.join(", ", ds);
+    }
+
+    /** Danh sách mô tả chi tiết từng khuyến mãi đang áp dụng kèm tên chương trình (nếu có). */
+    public List<String> layChiTietKhuyenMaiApDung() {
+        Map<String, String> map = new LinkedHashMap<>();
+        for (DongBaoGia d : danhSachDong) {
+            if (d.coKhuyenMaiApDung() && !map.containsKey(d.getMaKM())) {
+                String nhan = d.layNhanKhuyenMai();
+                String ten = (d.getTenKM() == null || d.getTenKM().isBlank()) ? "" : " — " + d.getTenKM();
+                map.put(d.getMaKM(), nhan + ten);
+            }
+        }
+        return new ArrayList<>(map.values());
+    }
+
+    /** Kiểm tra mã nhập tay (nếu có) có đang trực tiếp được chọn ở ít nhất 1 dòng hay không. */
+    public boolean coApDungMaNhapTay() {
+        if (maKM == null || maKM.isBlank()) {
+            return false;
+        }
+        for (DongBaoGia d : danhSachDong) {
+            if (!d.coKhuyenMaiApDung()) {
+                continue;
+            }
+            if (maKM.equalsIgnoreCase(d.getMaKM())
+                    || (d.getMaCode() != null && maKM.equalsIgnoreCase(d.getMaCode()))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -78,9 +129,18 @@ public class BaoGiaDTO {
         private final BigDecimal giamKhuyenMai;
         private final BigDecimal giamDiem;
         private final String maKM;
+        private final String tenKM;
+        private final String maCode;
+        private final boolean canNhapMa;
 
         public DongBaoGia(String maSP, String tenSP, int soLuong, BigDecimal donGia,
                           BigDecimal giamKhuyenMai, BigDecimal giamDiem, String maKM) {
+            this(maSP, tenSP, soLuong, donGia, giamKhuyenMai, giamDiem, maKM, null, null, false);
+        }
+
+        public DongBaoGia(String maSP, String tenSP, int soLuong, BigDecimal donGia,
+                          BigDecimal giamKhuyenMai, BigDecimal giamDiem, String maKM,
+                          String tenKM, String maCode, boolean canNhapMa) {
             this.maSP = maSP;
             this.tenSP = tenSP;
             this.soLuong = soLuong;
@@ -88,6 +148,9 @@ public class BaoGiaDTO {
             this.giamKhuyenMai = giamKhuyenMai;
             this.giamDiem = giamDiem;
             this.maKM = maKM;
+            this.tenKM = tenKM;
+            this.maCode = maCode;
+            this.canNhapMa = canNhapMa;
         }
 
         public String getMaSP() { return maSP; }
@@ -97,6 +160,25 @@ public class BaoGiaDTO {
         public BigDecimal getGiamKhuyenMai() { return giamKhuyenMai; }
         public BigDecimal getGiamDiem() { return giamDiem; }
         public String getMaKM() { return maKM; }
+        public String getTenKM() { return tenKM; }
+        public String getMaCode() { return maCode; }
+        public boolean isCanNhapMa() { return canNhapMa; }
+
+        /** Có khuyến mãi thực tế được áp dụng trên dòng này hay không. */
+        public boolean coKhuyenMaiApDung() {
+            return maKM != null && !maKM.isBlank() && giamKhuyenMai != null && giamKhuyenMai.signum() > 0;
+        }
+
+        /** Nhãn thể hiện mã khuyến mãi (phân biệt tự động hay nhập mã). */
+        public String layNhanKhuyenMai() {
+            if (maKM == null || maKM.isBlank()) {
+                return "";
+            }
+            if (canNhapMa && maCode != null && !maCode.isBlank()) {
+                return maKM + " [Mã: " + maCode + "]";
+            }
+            return maKM + " (Tự động)";
+        }
 
         /** Tổng tiền hàng của dòng trước khi trừ giảm giá. */
         public BigDecimal getTongTienHang() {

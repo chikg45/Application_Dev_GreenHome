@@ -49,7 +49,7 @@ public class HoaDonPanel extends JPanel implements HoTroPhimTat {
 
     private final DefaultTableModel mdlHoaDon = UiTheme.taoModelBang(
             "Mã hóa đơn", "Khách hàng", "Số điện thoại", "Nhân viên",
-            "Phương thức", "Thực thanh toán", "Thời gian");
+            "Mã khuyến mãi", "Tích điểm", "Phương thức", "Thực thanh toán", "Thời gian");
     private final JTable tblHoaDon = new JTable(mdlHoaDon);
 
     public HoaDonPanel() {
@@ -113,7 +113,7 @@ public class HoaDonPanel extends JPanel implements HoTroPhimTat {
         JPanel pnlTim = new JPanel(new BorderLayout(10, 0));
         pnlTim.setOpaque(false);
         UiTheme.dinhDangInput(txtTimKiem);
-        txtTimKiem.setToolTipText("Quét Serial/IMEI hoặc tìm theo mã HĐ, tên KH, SĐT, mã SP, nhân viên (Ctrl + F)");
+        txtTimKiem.setToolTipText("Quét Serial/IMEI hoặc tìm theo mã HĐ, mã KM, tên KH, SĐT, mã SP, nhân viên (Ctrl + F)");
         UiTheme.khiThayDoiText(txtTimKiem, this::locBang);
         cmbSapXep.addActionListener(e -> locBang());
         boLocNgay.khiThayDoi(this::locBang);
@@ -171,11 +171,14 @@ public class HoaDonPanel extends JPanel implements HoTroPhimTat {
         }
         sapXepHoaDon(dsDangHienThi, String.valueOf(cmbSapXep.getSelectedItem()));
         for (HoaDon hd : dsDangHienThi) {
+            String maKM = HoaDonBUS.tomTatKhuyenMaiHoaDon(hd);
             mdlHoaDon.addRow(new Object[]{
                 hd.getMaHD(),
                 hd.getKhachHang().getTenKH(),
                 hd.getKhachHang().getSdtKH(),
                 hd.getNhanVien().getHoTen(),
+                "Không áp dụng".equals(maKM) ? "—" : maKM,
+                HoaDonBUS.tomTatTichDiemHoaDon(hd),
                 hd.getPhuongThucThanhToan().getTenHienThi(),
                 UiTheme.dinhDangTien(hd.tinhTongTienThanhToan()),
                 hd.getNgayLap().format(DINH_DANG_GIO)

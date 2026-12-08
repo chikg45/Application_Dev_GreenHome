@@ -4,8 +4,10 @@ import connectDB.ConnectDB;
 import entity.ChiTietHoaDon;
 import entity.HoaDon;
 import entity.KhachHang;
+import entity.KhuyenMai;
 import entity.NhanVien;
 import entity.SanPham;
+import enums.LoaiGiam;
 import enums.PhuongThucThanhToan;
 import enums.TrangThaiDuyet;
 import exception.LoiDuLieu;
@@ -74,10 +76,14 @@ public class HoaDonDAO {
     }
 
     private void napChiTietHoaDon(Connection conn, String maHD, Map<String, HoaDon> hdMap) throws SQLException {
-        String sqlCT = "SELECT ct.maHD, ct.idChiTietHD, ct.maSP, ct.soLuong, ct.donGia, "
-                + "ct.serialIMEI, ct.soTienGiam, s.tenSP "
+        String sqlCT = "SELECT ct.maHD, ct.idChiTietHD, ct.maSP, ct.maKM, ct.soLuong, ct.donGia, "
+                + "ct.serialIMEI, ct.soTienGiam, s.tenSP, "
+                + "k.tenKM, k.moTaKM, k.loaiGiam, k.phanTramGiam, k.soTienGiam AS kmSoTienGiam, "
+                + "k.ngayBatDau, k.ngayKetThuc, k.canNhapMa, k.maCode, "
+                + "k.giaTriDonToiThieu, k.chiKhachThanhVien "
                 + "FROM dbo.ChiTietHoaDon ct "
                 + "JOIN dbo.SanPham s ON s.maSP = ct.maSP "
+                + "LEFT JOIN dbo.KhuyenMai k ON k.maKM = ct.maKM "
                 + (maHD == null ? "" : "WHERE ct.maHD = ? ")
                 + "ORDER BY ct.maHD, ct.idChiTietHD";
         try (PreparedStatement ps = conn.prepareStatement(sqlCT)) {
@@ -93,12 +99,35 @@ public class HoaDonDAO {
                     SanPham sp = new SanPham();
                     sp.setMaSP(rs.getString("maSP"));
                     sp.setTenSP(rs.getString("tenSP"));
+                    KhuyenMai km = docKhuyenMaiDong(rs);
                     ChiTietHoaDon ct = new ChiTietHoaDon(rs.getInt("soLuong"), rs.getDouble("donGia"),
-                            rs.getString("serialIMEI"), rs.getDouble("soTienGiam"), sp, hd, null);
+                            rs.getString("serialIMEI"), rs.getDouble("soTienGiam"), sp, hd, km);
                     ct.setIdChiTietHD(rs.getInt("idChiTietHD"));
                 }
             }
         }
+    }
+
+    private KhuyenMai docKhuyenMaiDong(ResultSet rs) throws SQLException {
+        String maKM = rs.getString("maKM");
+        if (maKM == null || maKM.isBlank() || rs.getString("tenKM") == null) {
+            return null;
+        }
+        KhuyenMai km = new KhuyenMai(
+                maKM,
+                rs.getString("tenKM"),
+                rs.getDouble("phanTramGiam"),
+                rs.getTimestamp("ngayBatDau").toLocalDateTime(),
+                rs.getTimestamp("ngayKetThuc").toLocalDateTime(),
+                rs.getString("moTaKM"),
+                LoaiGiam.tuCSDL(rs.getString("loaiGiam")),
+                rs.getDouble("kmSoTienGiam"));
+        km.setDieuKienApDung(
+                rs.getBoolean("canNhapMa"),
+                rs.getString("maCode"),
+                rs.getDouble("giaTriDonToiThieu"),
+                rs.getBoolean("chiKhachThanhVien"));
+        return km;
     }
 
     /** Lấy danh sách mã phiếu đổi/trả và trạng thái liên quan đến một hóa đơn. */
