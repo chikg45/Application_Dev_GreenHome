@@ -72,6 +72,38 @@ public class QuetMotLanTest {
         check(g.laySoLuong("SP0019") == 0 && g.laySerial("SP0019").isEmpty(), "Xoa mon giai phong Serial tam");
         for (int i = 0; i < 4; i++) BanHangBUS.xuLyMaQuetMotLan(ds, g, "SP0019|SN-" + "A".repeat(96) + i);
         check(reject(ds, g, "SP0019|SN-" + "A".repeat(96) + 4), "Gioi han 500 ky tu CSDL");
+        var lichSu = java.util.Map.of("SN-OLD-001", "HD00000001", "SN-OLD-002", "HD00000002");
+        java.util.function.Consumer<String> kiemTraLichSu = serial -> {
+            String maHD = lichSu.get(util.SerialUtils.chuanHoa(serial));
+            if (maHD != null) throw new IllegalArgumentException(util.SerialUtils.thongBaoSerialDaBan(serial, maHD));
+        };
+        var gioMoi = new GioHangDTO();
+        for (String tem : List.of("SP0018|sn-old-001", "SP0019|SN-OLD-002")) {
+            try {
+                BanHangBUS.xuLyMaQuetMotLan(ds, gioMoi, tem, kiemTraLichSu);
+                throw new AssertionError("Phai chan Serial da ban: " + tem);
+            } catch (IllegalArgumentException ex) {
+                check(ex.getMessage().contains("đã được bán") && ex.getMessage().contains("HD000000")
+                        && gioMoi.isRong(), "Chan Serial da ban va giu nguyen gio: " + tem);
+            }
+        }
+        check(BanHangBUS.xuLyMaQuetMotLan(ds, gioMoi, "SP0018|SN-OLD-0010", kiemTraLichSu).isThanhCong(),
+                "Serial moi co tien to giong Serial cu van hop le");
+        gioMoi.datSoLuong("SP0019", 1);
+        var slTruoc = new LinkedHashMap<>(gioMoi.getSoLuongMap());
+        var snTruoc = new LinkedHashMap<>(gioMoi.getSerialMap());
+        try {
+            BanHangBUS.xuLyMaQuetMotLan(ds, gioMoi, "SP0019|SN-OLD-002", kiemTraLichSu);
+            throw new AssertionError("Phai chan Serial da ban o vi tri trong");
+        } catch (IllegalArgumentException ex) {
+            check(slTruoc.equals(gioMoi.getSoLuongMap()) && snTruoc.equals(gioMoi.getSerialMap()),
+                    "Serial da ban khong lam thay doi o trong hay so luong");
+        }
+        check(BanHangBUS.xuLyMaQuetMotLan(ds, gioMoi, "SP0019|SN-NEW-001", kiemTraLichSu).isThanhCong()
+                && gioMoi.laySoLuong("SP0019") == 1, "Serial moi dien vao o trong");
+        check(util.SerialUtils.tachDanhSach("SN-OLD-001, sn-old-002").stream()
+                .map(util.SerialUtils::chuanHoa).toList().equals(List.of("SN-OLD-001", "SN-OLD-002")),
+                "Tach va chuan hoa tung Serial trong CTHD");
         System.out.println("PASS " + n + " checks");
     }
 }

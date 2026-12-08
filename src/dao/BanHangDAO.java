@@ -16,6 +16,7 @@ import enums.PhuongThucThanhToan;
 import enums.TinhTrangSP;
 import enums.VaiTro;
 import exception.LoiDuLieu;
+import util.SerialUtils;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -34,6 +35,57 @@ import java.util.TreeSet;
  * Không chứa nghiệp vụ tính giá hay tham chiếu tầng BUS.
  */
 public class BanHangDAO {
+
+    /** Tra cứu Serial từ hóa đơn đã lưu, không tính Serial tạm trong giỏ hàng. */
+    public Map<String, String> timHoaDonTheoSerialDaBan(Set<String> serialCanTim) {
+        if (serialCanTim.isEmpty()) return Map.of();
+        try {
+            return timHoaDonTheoSerialDaBan(ConnectDB.getInstance().getConnection(), serialCanTim, false);
+        } catch (SQLException ex) {
+            throw new LoiDuLieu("Không thể kiểm tra lịch sử Serial/IMEI. Vui lòng kiểm tra kết nối CSDL và thử lại.", ex);
+        }
+    }
+
+    private Map<String, String> timHoaDonTheoSerialDaBan(Connection conn, Set<String> serialCanTim,
+                                                         boolean khoaKhiLuu) throws SQLException {
+        Map<String, String> ketQua = new HashMap<>();
+        if (serialCanTim.isEmpty()) return ketQua;
+        // Cột hiện tại chứa danh sách Serial; so khớp từng mã, không dùng LIKE.
+        // Khóa bảng trong transaction để tuần tự hóa kiểm tra + INSERT giữa các quầy.
+        String sql = "SELECT maHD, serialIMEI FROM dbo.ChiTietHoaDon"
+                + (khoaKhiLuu ? " WITH (TABLOCKX, HOLDLOCK)" : "")
+                + " WHERE serialIMEI IS NOT NULL";
+        try (PreparedStatement ps = conn.prepareStatement(sql); ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                for (String serial : SerialUtils.tachDanhSach(rs.getString("serialIMEI"))) {
+                    String maChuan = SerialUtils.chuanHoa(serial);
+                    if (serialCanTim.contains(maChuan)) {
+                        ketQua.putIfAbsent(maChuan, rs.getString("maHD"));
+                    }
+                }
+            }
+        }
+        return ketQua;
+    }
+
+    private void khoaVaKiemTraSerialDaBan(Connection conn, HoaDon hd) throws SQLException {
+        Set<String> serialCanTim = new TreeSet<>();
+        for (ChiTietHoaDon ct : hd.getDanhSachChiTietHoaDon()) {
+            for (String serial : SerialUtils.tachDanhSach(ct.getSerialIMEI())) {
+                String maChuan = SerialUtils.chuanHoa(serial);
+                if (!serialCanTim.add(maChuan)) {
+                    throw new IllegalArgumentException("Serial/IMEI [" + serial
+                            + "] bị trùng trong hóa đơn. Vui lòng nhập hoặc quét Serial/IMEI mới.");
+                }
+            }
+        }
+        Map<String, String> daBan = timHoaDonTheoSerialDaBan(conn, serialCanTim, true);
+        for (String serial : serialCanTim) {
+            if (daBan.containsKey(serial)) {
+                throw new IllegalArgumentException(SerialUtils.thongBaoSerialDaBan(serial, daBan.get(serial)));
+            }
+        }
+    }
 
     /** Phát sinh mã tự động theo tiền tố (KH, DH, HD) từ Sequence SQL Server. */
     public String phatSinhMa(String tienTo) {
@@ -198,12 +250,13 @@ public class BanHangDAO {
      * trong một Transaction SERIALIZABLE có khóa dòng SanPham và KhachHang.
      */
     public void luuGiaoDichThanhToan(HoaDon hd, int diemDung, int diemCong) {
-        try {
-            Connection conn = ConnectDB.getInstance().getConnection();
+        // Kết nối riêng để thao tác đọc khác không khôi phục autoCommit của transaction.
+        try (Connection conn = ConnectDB.getInstance().moKetNoiRieng()) {
             conn.setTransactionIsolation(Connection.TRANSACTION_SERIALIZABLE);
             conn.setAutoCommit(false);
             try {
                 String maKH = hd.getKhachHang().getMaKH();
+                khoaVaKiemTraSerialDaBan(conn, hd);
                 khoaVaKiemTraTrungHoaDon(conn, hd.getMaHD());
                 khoaVaKiemTraSanPham(conn, hd);
                 damBaoKhachHangTonTai(conn, maKH);

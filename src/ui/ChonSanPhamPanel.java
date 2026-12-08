@@ -80,6 +80,7 @@ public class ChonSanPhamPanel extends JPanel {
         }
     }
 
+    private final BanHangBUS banHangBUS = new BanHangBUS();
     private final GioHangDTO gioHang;
     private final List<SanPham> dsTatCaSanPham;
     private final Runnable khiTiepTuc;
@@ -1048,7 +1049,7 @@ public class ChonSanPhamPanel extends JPanel {
 
     private String thucThiMaQuet(String maQuet) {
         try {
-            KetQuaQuetDTO kq = BanHangBUS.xuLyMaQuetMotLan(dsTatCaSanPham, gioHang, maQuet);
+            KetQuaQuetDTO kq = banHangBUS.quetMotLanKiemTraLichSu(dsTatCaSanPham, gioHang, maQuet);
             if (kq.isThanhCong()) {
                 maSPDangChon = null;
                 viTriMayDangChon = null;
@@ -1062,7 +1063,7 @@ public class ChonSanPhamPanel extends JPanel {
                 Toolkit.getDefaultToolkit().beep();
             }
             return kq.getThongDiep();
-        } catch (IllegalArgumentException ex) {
+        } catch (IllegalArgumentException | exception.LoiDuLieu ex) {
             hienThiThongDiep(ex.getMessage(), false);
             Toolkit.getDefaultToolkit().beep();
             return ex.getMessage();

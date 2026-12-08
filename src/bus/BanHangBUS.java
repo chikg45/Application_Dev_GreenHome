@@ -2,6 +2,8 @@ package bus;
 
 import dao.BanHangDAO;
 import dao.KhachHangDAO;
+import util.SerialUtils;
+import java.util.function.Consumer;
 import dto.BaoGiaDTO;
 import dto.GioHangDTO;
 import dto.KetQuaQuetDTO;
@@ -540,9 +542,43 @@ public class BanHangBUS {
         return serial;
     }
 
-    /** Quét tem MA_SP|SERIAL một lần; chỉ thay đổi giỏ hàng trong bộ nhớ. */
-    public static KetQuaQuetDTO xuLyMaQuetMotLan(List<SanPham> dsSanPham,
-                                                 GioHangDTO gioHang, String maQuet) {
+    public void kiemTraSerialChuaBan(String serial) {
+        String maChuan = SerialUtils.chuanHoa(serial);
+        String maHD = banHangDAO.timHoaDonTheoSerialDaBan(Set.of(maChuan)).get(maChuan);
+        if (maHD != null) {
+            throw new IllegalArgumentException(SerialUtils.thongBaoSerialDaBan(serial, maHD));
+        }
+    }
+
+    /** Kiểm tra toàn giỏ trước mỗi bước; giữ kiểm tra số lượng, định dạng và trùng giỏ. */
+    public void kiemTraSerialTruocThanhToan(Map<String, Integer> gioHang, Map<String, String> serials) {
+        kiemTraDuSerial(gioHang, serials);
+        Map<String, String> serialGoc = new HashMap<>();
+        for (String maSP : gioHang.keySet()) {
+            for (String serial : tachDanhSachSerial(serials.get(maSP))) {
+                serialGoc.put(SerialUtils.chuanHoa(serial), serial);
+            }
+        }
+        Map<String, String> daBan = banHangDAO.timHoaDonTheoSerialDaBan(serialGoc.keySet());
+        for (Map.Entry<String, String> entry : daBan.entrySet()) {
+            throw new IllegalArgumentException(SerialUtils.thongBaoSerialDaBan(
+                    serialGoc.get(entry.getKey()), entry.getValue()));
+        }
+    }
+
+    /** Điểm vào thực tế cho cả nhập tay và máy quét/camera. */
+    public KetQuaQuetDTO quetMotLanKiemTraLichSu(List<SanPham> dsSanPham, GioHangDTO gioHang, String maQuet) {
+        return xuLyMaQuetMotLan(dsSanPham, gioHang, maQuet, this::kiemTraSerialChuaBan);
+    }
+
+    /** Hàm giỏ hàng thuần túy dùng cho kiểm thử; ứng dụng dùng quetMotLanKiemTraLichSu. */
+    public static KetQuaQuetDTO xuLyMaQuetMotLan(List<SanPham> dsSanPham, GioHangDTO gioHang, String maQuet) {
+        return xuLyMaQuetMotLan(dsSanPham, gioHang, maQuet, serial -> {});
+    }
+
+    /** Kiểm thử lịch sử giả lập mà không phụ thuộc SQL Server. */
+    public static KetQuaQuetDTO xuLyMaQuetMotLan(List<SanPham> dsSanPham, GioHangDTO gioHang,
+                                               String maQuet, Consumer<String> kiemTraLichSu) {
         String tem = maQuet == null ? "" : maQuet.trim();
         if (gioHang == null || tem.isEmpty() || tem.length() > 128 || chuaKyTuDieuKhien(tem)
                 || !tem.contains("|")) {
@@ -568,6 +604,7 @@ public class BanHangBUS {
         if (serialCu.length() + (serialCu.isEmpty() ? 0 : 2) + serial.length() > 500) {
             throw new IllegalArgumentException("Danh sách Serial/IMEI vượt giới hạn 500 ký tự của CSDL.");
         }
+        kiemTraLichSu.accept(serial);
         // Mọi kiểm tra đã hoàn tất; không ghi SQL, chỉ cập nhật số lượng và Serial gốc.
         if (themMoi) {
             gioHang.datSoLuong(maSP, slMoi);
@@ -1072,8 +1109,8 @@ public class BanHangBUS {
             return maHD;
         }
 
-        // Kiểm tra ở tầng nghiệp vụ để không thể lưu hóa đơn thiếu Serial dù bỏ qua giao diện.
-        kiemTraDuSerial(gioHang, serials);
+        // Kiểm tra cả khi bỏ qua giao diện; DAO kiểm tra lại trong transaction.
+        kiemTraSerialTruocThanhToan(gioHang, serials);
 
         KhachHang kh = layKhachDeTinhTien(baoGiaXacNhan.getMaKH());
         List<SanPham> dsSP = banHangDAO.laySanPhamTheoDanhSachMa(gioHang.keySet());

@@ -460,6 +460,7 @@ public class ThanhToanPanel extends JPanel {
     /** Chốt báo giá mới nhất từ CSDL mỗi khi bước sang Màn hình 3. */
     public boolean taiBaoGiaChot() {
         try {
+            banHangBUS.kiemTraSerialTruocThanhToan(gioHang.getSoLuongMap(), gioHang.getSerialMap());
             KhachHang kh = gioHang.getKhachHang();
             if (kh == null) {
                 kh = banHangBUS.layKhachVangLai();
