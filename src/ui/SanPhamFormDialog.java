@@ -54,7 +54,15 @@ public final class SanPhamFormDialog {
         dlg.setSize(720, 720);
         dlg.setLocationRelativeTo(parent);
 
-        FormSanPham f = new FormSanPham(spCu, dsThuongHieu);
+        String maGoiY = "";
+        if (spCu == null) {
+            try {
+                maGoiY = sanPhamBUS.phatSinhMaMoi();
+            } catch (RuntimeException ignored) {
+                maGoiY = "";
+            }
+        }
+        FormSanPham f = new FormSanPham(spCu, maGoiY, dsThuongHieu);
         JPanel pnlGoc = new JPanel(new BorderLayout());
         pnlGoc.setBackground(UiTheme.BG_SURFACE);
         pnlGoc.add(taoPhanDauForm(spCu), BorderLayout.NORTH);
@@ -191,9 +199,9 @@ public final class SanPhamFormDialog {
         final JTextArea txaMoTa;
         final boolean laThemMoi;
 
-        FormSanPham(SanPham spCu, List<ThuongHieu> dsThuongHieu) {
+        FormSanPham(SanPham spCu, String maGoiY, List<ThuongHieu> dsThuongHieu) {
             this.laThemMoi = (spCu == null);
-            txtMa = taoO(spCu == null ? "" : spCu.getMaSP());
+            txtMa = taoO(spCu == null ? (maGoiY == null ? "" : maGoiY) : spCu.getMaSP());
             if (spCu != null) {
                 txtMa.setEditable(false);
                 txtMa.setFocusable(false);

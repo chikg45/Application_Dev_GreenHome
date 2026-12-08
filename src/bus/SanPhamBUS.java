@@ -85,6 +85,25 @@ public class SanPhamBUS {
     }
 
     /**
+     * Phát sinh mã sản phẩm tiếp theo theo định dạng {@code SP0001} dựa trên mã lớn nhất hiện có.
+     *
+     * @return Mã sản phẩm gợi ý kế tiếp (VD: {@code SP0060})
+     */
+    public String phatSinhMaMoi() {
+        int max = 0;
+        for (SanPham sp : sanPhamDAO.layTatCa()) {
+            String ma = (sp.getMaSP() == null) ? "" : sp.getMaSP().trim().toUpperCase(Locale.ROOT);
+            if (ma.matches("SP\\d{4}")) {
+                int so = Integer.parseInt(ma.substring(2));
+                if (so > max) {
+                    max = so;
+                }
+            }
+        }
+        return String.format(Locale.ROOT, "SP%04d", max + 1);
+    }
+
+    /**
      * Thêm mới một sản phẩm vào hệ thống (chỉ Quản lý đang hoạt động).
      *
      * @param sanPham Đối tượng sản phẩm cần thêm

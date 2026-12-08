@@ -334,8 +334,12 @@ public class LichLamViecPanel extends JPanel implements HoTroPhimTat {
         cell.add(pnlThe, BorderLayout.CENTER);
 
         if (laQuanLy) {
-            JButton btnThemO = UiTheme.taoNutNho("+", null);
-            btnThemO.setToolTipText("Phân nhanh vào " + ca.getTenCa() + " ngày " + ngay.format(NGAY_FULL));
+            boolean daDuNguoi = dsTrongO.size() >= PhanCongCaBUS.SO_NGUOI_TOI_DA_MOT_CA;
+            JButton btnThemO = UiTheme.taoNutNho(daDuNguoi ? "Đủ 4/4" : "+", null);
+            btnThemO.setEnabled(!daDuNguoi);
+            btnThemO.setToolTipText(daDuNguoi
+                    ? "Ca đã đủ tối đa " + PhanCongCaBUS.SO_NGUOI_TOI_DA_MOT_CA + " nhân viên"
+                    : "Phân nhanh vào " + ca.getTenCa() + " ngày " + ngay.format(NGAY_FULL));
             btnThemO.addActionListener(e -> moHopThoaiPhanCongMotNgay(ngay, ca));
             cell.add(btnThemO, BorderLayout.SOUTH);
         }

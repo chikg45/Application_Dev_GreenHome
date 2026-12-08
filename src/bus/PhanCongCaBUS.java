@@ -14,6 +14,8 @@ import java.util.Objects;
  * Lớp nghiệp vụ phân công ca làm việc (UC010, CL-01..CL-07).
  */
 public class PhanCongCaBUS {
+    public static final int SO_NGUOI_TOI_DA_MOT_CA = 4;
+
     private final String maDangNhap;
     private final PhanCongCaDAO dao = new PhanCongCaDAO();
     private final NhanVienDAO nhanVienDAO = new NhanVienDAO();
@@ -100,12 +102,21 @@ public class PhanCongCaBUS {
         if (caMoi == null) {
             throw new IllegalArgumentException("Ca làm việc không tồn tại.");
         }
-        List<PhanCongCa> lichTrongNgay = dao.layLich(ngay, ngay, maNV);
-        for (PhanCongCa pc : lichTrongNgay) {
-            if (caMoi.kiemTraGiaoNhau(pc.getCaLamViec())) {
+        List<PhanCongCa> lichTrongNgayToanShop = dao.layLich(ngay, ngay, null);
+        int soNguoiTrongCa = 0;
+        for (PhanCongCa pc : lichTrongNgayToanShop) {
+            if (pc.getNhanVien() != null && maNV.equals(pc.getNhanVien().getMaNV())
+                    && caMoi.kiemTraGiaoNhau(pc.getCaLamViec())) {
                 throw new IllegalArgumentException(
                         "Nhân viên đã được phân công ca trùng thời gian trong ngày này.");
             }
+            if (pc.getCaLamViec() != null && maCa.equals(pc.getCaLamViec().getMaCa())) {
+                soNguoiTrongCa++;
+            }
+        }
+        if (soNguoiTrongCa >= SO_NGUOI_TOI_DA_MOT_CA) {
+            throw new IllegalArgumentException(
+                    "Mỗi ca làm việc chỉ được phân công tối đa " + SO_NGUOI_TOI_DA_MOT_CA + " nhân viên.");
         }
     }
 }
