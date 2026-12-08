@@ -135,6 +135,7 @@ public class ChonSanPhamPanel extends JPanel {
     };
     private final JTable tblGioHang = new JTable(mdlGioHang);
     private final JLabel lblTongTamTinh = UiTheme.taoNhan("0 đ", 18, Font.BOLD, UiTheme.ACCENT_BLUE);
+    private final JLabel lblKhuyenMaiTamTinh = UiTheme.taoNhan("KM tự động: Không áp dụng", 12, Font.PLAIN, UiTheme.TEXT_MUTED);
     private final JButton btnTiepTuc = UiTheme.taoNutChinh("Tiếp tục →");
 
     // Bộ tự động nhận dạng mã quét trên thanh quét (hỗ trợ cả Camera, máy quét USB, dán Ctrl+V)
@@ -538,11 +539,16 @@ public class ChonSanPhamPanel extends JPanel {
         UiTheme.RoundedPanel pnlChan = new UiTheme.RoundedPanel(UiTheme.BG_ROW_ALT, UiTheme.BORDER, 10);
         pnlChan.setLayout(new BorderLayout(12, 0));
         pnlChan.setBorder(new EmptyBorder(10, 14, 10, 14));
-        JPanel pnlTong = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
+        JPanel pnlTongTrai = UiTheme.taoBoxDoc();
+        JPanel pnlTong = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
         pnlTong.setOpaque(false);
+        pnlTong.setAlignmentX(Component.LEFT_ALIGNMENT);
         pnlTong.add(UiTheme.taoNhan("Tạm tính:", 14, Font.BOLD, UiTheme.TEXT_MUTED));
         pnlTong.add(lblTongTamTinh);
-        pnlChan.add(pnlTong, BorderLayout.WEST);
+        lblKhuyenMaiTamTinh.setAlignmentX(Component.LEFT_ALIGNMENT);
+        pnlTongTrai.add(pnlTong);
+        pnlTongTrai.add(lblKhuyenMaiTamTinh);
+        pnlChan.add(pnlTongTrai, BorderLayout.CENTER);
 
         btnTiepTuc.setPreferredSize(new Dimension(140, 38));
         btnTiepTuc.setEnabled(false);
@@ -565,7 +571,7 @@ public class ChonSanPhamPanel extends JPanel {
         tblGioHang.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         tblGioHang.putClientProperty("terminateEditOnFocusLost", Boolean.TRUE);
         tblGioHang.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
-        int[] doRong = {88, 160, 42, 190, 98, 86, 104};
+        int[] doRong = {88, 160, 42, 190, 98, 150, 104};
 
         DefaultTableCellRenderer boVeGio = new DefaultTableCellRenderer() {
             @Override
@@ -1137,6 +1143,8 @@ public class ChonSanPhamPanel extends JPanel {
             dsDongGio.clear();
             if (gioHang.isRong()) {
                 lblTongTamTinh.setText("0 đ");
+                lblKhuyenMaiTamTinh.setText("KM tự động: Không áp dụng");
+                lblKhuyenMaiTamTinh.setForeground(UiTheme.TEXT_MUTED);
                 btnTiepTuc.setEnabled(false);
                 return;
             }
@@ -1149,10 +1157,13 @@ public class ChonSanPhamPanel extends JPanel {
                 String hienThiMa = sl > 1 ? ((dangMo ? "[-] " : "[+] ") + maSP) : maSP;
 
                 BigDecimal tongGiam = d.getGiamKhuyenMai().add(d.getGiamDiem());
+                String hienThiGiam = d.coKhuyenMaiApDung()
+                        ? UiTheme.dinhDangTien(tongGiam) + " (" + d.getMaKM() + ")"
+                        : UiTheme.dinhDangTien(tongGiam);
                 dsDongGio.add(new DongGioHienThi(maSP, false, -1));
                 mdlGioHang.addRow(new Object[]{
                     hienThiMa, d.getTenSP(), sl, gioHang.laySerial(maSP),
-                    UiTheme.dinhDangTien(d.getDonGia()), UiTheme.dinhDangTien(tongGiam),
+                    UiTheme.dinhDangTien(d.getDonGia()), hienThiGiam,
                     UiTheme.dinhDangTien(d.getTienThucTra())
                 });
 
@@ -1168,6 +1179,10 @@ public class ChonSanPhamPanel extends JPanel {
                 }
             }
             lblTongTamTinh.setText(UiTheme.dinhDangTien(bg.getTienCanThanhToan()));
+            String kmTomTat = BanHangBUS.tomTatKhuyenMaiApDung(bg);
+            lblKhuyenMaiTamTinh.setText("KM tự động: " + kmTomTat);
+            lblKhuyenMaiTamTinh.setForeground(
+                    "Không áp dụng".equals(kmTomTat) ? UiTheme.TEXT_MUTED : UiTheme.BRAND_EMERALD_DARK);
             btnTiepTuc.setEnabled(true);
         } catch (Exception ex) {
             UiTheme.hienThiCanhBao(this, ex.getMessage());

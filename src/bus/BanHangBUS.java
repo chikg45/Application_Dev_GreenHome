@@ -893,8 +893,13 @@ public class BanHangBUS {
                     tongTienHangTruocGiam, thoiDiem, trangThaiMa);
 
             BigDecimal giamDong = kmTotNhat.giamMoiSP.multiply(BigDecimal.valueOf(soLuong));
+            KhuyenMai kmChon = kmTotNhat.km;
             BaoGiaDTO.DongBaoGia dong = new BaoGiaDTO.DongBaoGia(maSP, sp.getTenSP(), soLuong, gia,
-                    giamDong, tien(0), kmTotNhat.maKM);
+                    giamDong, tien(0),
+                    kmChon == null ? null : kmChon.getMaKM(),
+                    kmChon == null ? null : kmChon.getTenKM(),
+                    kmChon == null ? null : kmChon.getMaCode(),
+                    kmChon != null && kmChon.isCanNhapMa());
             danhSachDong.add(dong);
             tongTienHang = tongTienHang.add(dong.getTongTienHang());
             tongGiamKM = tongGiamKM.add(giamDong);
@@ -953,7 +958,7 @@ public class BanHangBUS {
                                                 boolean laKhachVangLai, BigDecimal tongDonGoc,
                                                 LocalDateTime thoiDiem, TrangThaiMaKM trangThaiMa) {
         BigDecimal giamCaoNhat = tien(0);
-        String maKMTotNhat = null;
+        KhuyenMai kmTotNhat = null;
         for (KhuyenMai km : sp.getKhuyenMais()) {
             boolean khopMa = !code.isEmpty() && km.khopMaNhap(code);
             if (km.isCanNhapMa() && !khopMa) {
@@ -972,13 +977,13 @@ public class BanHangBUS {
             BigDecimal giam = tinhGiamMotSanPham(km, gia, thoiDiem);
             if (giam.signum() > 0) {
                 int soSanh = giam.compareTo(giamCaoNhat);
-                if (soSanh > 0 || (soSanh == 0 && (maKMTotNhat == null || km.getMaKM().compareTo(maKMTotNhat) < 0))) {
+                if (soSanh > 0 || (soSanh == 0 && (kmTotNhat == null || km.getMaKM().compareTo(kmTotNhat.getMaKM()) < 0))) {
                     giamCaoNhat = giam;
-                    maKMTotNhat = km.getMaKM();
+                    kmTotNhat = km;
                 }
             }
         }
-        return new KetQuaKM(giamCaoNhat, maKMTotNhat);
+        return new KetQuaKM(giamCaoNhat, kmTotNhat);
     }
 
     private static String kiemTraDieuKienKhuyenMai(KhuyenMai km, String code, boolean laKhachVangLai,
@@ -1020,9 +1025,44 @@ public class BanHangBUS {
             }
             ketQua.add(new BaoGiaDTO.DongBaoGia(
                     d.getMaSP(), d.getTenSP(), d.getSoLuong(), d.getDonGia(),
-                    d.getGiamKhuyenMai(), tien(giamDong), d.getMaKM()));
+                    d.getGiamKhuyenMai(), tien(giamDong), d.getMaKM(),
+                    d.getTenKM(), d.getMaCode(), d.isCanNhapMa()));
         }
         return ketQua;
+    }
+
+    /** Chuỗi hiển thị ngắn gọn mã khuyến mãi áp dụng trên báo giá (phân biệt tự động / nhập mã). */
+    public static String tomTatKhuyenMaiApDung(BaoGiaDTO bg) {
+        if (bg == null) {
+            return "Không áp dụng";
+        }
+        return bg.layTomTatKhuyenMaiApDung();
+    }
+
+    /** Thông điệp mô tả trạng thái khuyến mãi áp dụng cho màn hình bán hàng. */
+    public static String moTaTrangThaiKhuyenMai(BaoGiaDTO bg) {
+        if (bg == null) {
+            return "Chưa có khuyến mãi áp dụng.";
+        }
+        List<String> chiTiet = bg.layChiTietKhuyenMaiApDung();
+        if (chiTiet.isEmpty()) {
+            return "Chưa có chương trình khuyến mãi nào áp dụng cho giỏ hàng hiện tại.";
+        }
+        String noiDung = "Đang áp dụng: " + String.join(" | ", chiTiet);
+        if (bg.getMaKM() != null && !bg.getMaKM().isBlank() && !bg.coApDungMaNhapTay()) {
+            noiDung += " (Mã " + bg.getMaKM() + " hợp lệ nhưng hệ thống chọn KM giảm cao hơn theo KM-05)";
+        }
+        return noiDung;
+    }
+
+    /** Chuỗi hiển thị điểm tích lũy nhận thêm và số dư sau giao dịch (TD-01..TD-05). */
+    public static String tomTatDiemTichLuy(BaoGiaDTO bg) {
+        if (bg == null || bg.getMaKH() == null || bg.getMaKH().isBlank()
+                || KhachHang.MA_KHACH_VANG_LAI.equals(bg.getMaKH())) {
+            return "0 điểm (Khách vãng lai)";
+        }
+        int soDuSau = bg.getDiemHienTai() - bg.getDiemSuDung() + bg.getDiemDuocCong();
+        return "+" + bg.getDiemDuocCong() + " điểm (sau đơn: " + soDuSau + " điểm)";
     }
 
     private static final class TrangThaiMaKM {
@@ -1036,11 +1076,11 @@ public class BanHangBUS {
 
     private static final class KetQuaKM {
         final BigDecimal giamMoiSP;
-        final String maKM;
+        final KhuyenMai km;
 
-        KetQuaKM(BigDecimal giamMoiSP, String maKM) {
+        KetQuaKM(BigDecimal giamMoiSP, KhuyenMai km) {
             this.giamMoiSP = giamMoiSP;
-            this.maKM = maKM;
+            this.km = km;
         }
     }
 

@@ -1,9 +1,11 @@
 package report;
 
+import bus.HoaDonBUS;
 import dto.DoiTraDTO;
 import entity.ChiTietHoaDon;
 import entity.HoaDon;
 import entity.KhachHang;
+import entity.KhuyenMai;
 import enums.HinhThucXuLy;
 import enums.PhuongThucThanhToan;
 import enums.TinhTrangKhiDoiTra;
@@ -213,6 +215,8 @@ public final class InBaoCaoJasper {
         String dsPhieu = (phieuLienQuan == null || phieuLienQuan.isEmpty())
                 ? "Không có" : String.join(", ", phieuLienQuan);
         p.put("phieuDoiTraLienQuan", dsPhieu);
+        p.put("maKhuyenMaiApDung", HoaDonBUS.tomTatKhuyenMaiHoaDon(hd));
+        p.put("thongTinTichDiem", HoaDonBUS.tomTatTichDiemChoIn(hd));
         return p;
     }
 
@@ -224,6 +228,13 @@ public final class InBaoCaoJasper {
             String serialSach = dinhDangSerialPhanCachPhay(ct.getSerialIMEI());
             if (!serialSach.isEmpty()) {
                 ten = ten + " [SN: " + serialSach + "]";
+            }
+            KhuyenMai km = ct.getKhuyenMai();
+            if (km != null) {
+                String nhanKM = HoaDonBUS.dinhDangNhanKhuyenMai(km);
+                if (!nhanKM.isEmpty()) {
+                    ten = ten + " [KM: " + nhanKM + "]";
+                }
             }
             ketQua.add(new DongHoaDonIn(
                     stt++,

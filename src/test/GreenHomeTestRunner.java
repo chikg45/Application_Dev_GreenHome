@@ -140,6 +140,62 @@ public class GreenHomeTestRunner {
                 xacNhanBang("SN-A, SN-B, SN-C", gio.laySerial("SP0001"), "Giữ nguyên toàn bộ Serial");
             }
         });
+        kiemTra("PROMO-DISP-01 Normal - Hiển thị mã khuyến mãi tự động, mã nhập riêng và điểm tích lũy trên báo giá", () -> {
+            LocalDateTime now = LocalDateTime.now();
+            ThuongHieu th = new ThuongHieu("TH001", "Samsung");
+            SanPham sp = new SanPham("SP0099", "Tivi Test", DanhMucSP.TIVI, th, "",
+                    10_000_000, "TV99", "Cái", "", TinhTrangSP.DangBan, 5, 0, 1);
+            KhuyenMai kmTuDong = new KhuyenMai("KM00000001", "Ưu đãi tự động 5%", 5,
+                    now.minusDays(1), now.plusDays(5), "", LoaiGiam.PHAN_TRAM, 0);
+            KhuyenMai kmRieng = new KhuyenMai("KM00000005", "Mã VIP 15%", 15,
+                    now.minusDays(1), now.plusDays(5), "", LoaiGiam.PHAN_TRAM, 0);
+            kmRieng.setDieuKienApDung(true, "VIP2026", 0, true);
+            sp.themKhuyenMai(kmTuDong);
+            sp.themKhuyenMai(kmRieng);
+
+            KhachHang khTV = new KhachHang("KH00000099", "Nguyễn Văn A", "0909123456", "", 50);
+            BaoGiaDTO bgAuto = BanHangBUS.tinhGia(List.of(sp), Map.of("SP0099", 1), khTV, "", false, now);
+            xacNhanBang("KM00000001 (Tự động)", BanHangBUS.tomTatKhuyenMaiApDung(bgAuto), "Hiển thị mã KM tự động");
+            xacNhanDung(BanHangBUS.tomTatDiemTichLuy(bgAuto).contains("+95 điểm"), "Hiển thị điểm cộng (+95 điểm)");
+
+            BaoGiaDTO bgCode = BanHangBUS.tinhGia(List.of(sp), Map.of("SP0099", 1), khTV, "vip2026", true, now);
+            xacNhanBang("KM00000005 [Mã: VIP2026]", BanHangBUS.tomTatKhuyenMaiApDung(bgCode), "Hiển thị mã KM nhập tay");
+            xacNhanBang(50, bgCode.getDiemSuDung(), "Dùng 50 điểm");
+            xacNhanBang(84, bgCode.getDiemDuocCong(), "Tích 84 điểm từ 8.450.000đ");
+            xacNhanDung(BanHangBUS.tomTatDiemTichLuy(bgCode).contains("+84 điểm (sau đơn: 84 điểm)"),
+                    "Hiển thị điểm cộng và số dư sau đơn");
+        });
+        kiemTra("PROMO-DISP-02 Normal - Hóa đơn & bản in Jasper thể hiện mã KM tự động/nhập tay và tích điểm", () -> {
+            LocalDateTime now = LocalDateTime.now();
+            ThuongHieu th = new ThuongHieu("TH001", "Samsung");
+            SanPham sp1 = new SanPham("SP0091", "Tivi 55", DanhMucSP.TIVI, th, "",
+                    10_000_000, "T55", "Cái", "", TinhTrangSP.DangBan, 5, 0, 1);
+            SanPham sp2 = new SanPham("SP0092", "Loa Soundbar", DanhMucSP.PHU_KIEN_DIEN_TU, th, "",
+                    2_000_000, "SB1", "Bộ", "", TinhTrangSP.DangBan, 5, 0, 1);
+            KhuyenMai kmAuto = new KhuyenMai("KM00000001", "KM chung", 10,
+                    now.minusDays(1), now.plusDays(5), "", LoaiGiam.PHAN_TRAM, 0);
+            KhuyenMai kmCode = new KhuyenMai("KM00000008", "KM VIP", 0,
+                    now.minusDays(1), now.plusDays(5), "", LoaiGiam.SO_TIEN, 300_000);
+            kmCode.setDieuKienApDung(true, "VIP300", 0, true);
+
+            KhachHang kh = new KhachHang("KH00000091", "Trần Thị B", "0908111222", "", 100);
+            NhanVien nv = new NhanVien(); nv.setMaNV("NV0001"); nv.setHoTen("Thu ngân Test");
+            HoaDon hd = new HoaDon("HD00000991", now, PhuongThucThanhToan.TIEN_MAT, kh, nv, null);
+            hd.setDiemSuDung(50);
+            hd.setTienKhachDua(new BigDecimal("11000000"));
+            hd.setTienThoi(new BigDecimal("350000"));
+            hd.themChiTietHoaDon(new ChiTietHoaDon(1, 10_000_000, "SN-TV-01", 1_050_000, sp1, hd, kmAuto));
+            hd.themChiTietHoaDon(new ChiTietHoaDon(1, 2_000_000, "SN-SB-01", 300_000, sp2, hd, kmCode));
+
+            String tomTatKM = HoaDonBUS.tomTatKhuyenMaiHoaDon(hd);
+            xacNhanDung(tomTatKM.contains("KM00000001 (Tự động)"), "Hóa đơn thể hiện KM tự động");
+            xacNhanDung(tomTatKM.contains("KM00000008 [Mã: VIP300]"), "Hóa đơn thể hiện KM nhập mã");
+            xacNhanBang(106, HoaDonBUS.tinhDiemTichLuyHoaDon(hd), "Tính điểm cộng từ 10.650.000đ = 106 điểm");
+            xacNhanDung(HoaDonBUS.tomTatTichDiemChoIn(hd).contains("-50 điểm")
+                    && HoaDonBUS.tomTatTichDiemChoIn(hd).contains("+106 điểm"), "Chuỗi in thể hiện cả điểm dùng và điểm cộng");
+            JasperPrint jp = InBaoCaoJasper.taoBanInHoaDon(hd, List.of());
+            xacNhanDung(jp.getPages().size() >= 1, "Bản in hóa đơn có KM + điểm sinh thành công");
+        });
 
         System.out.println("------------------------------------------------------------");
         System.out.printf("TONG KET: %d/%d PASS | %d FAIL%n", soPass, tongSoTest, soFail);

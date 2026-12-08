@@ -31,6 +31,8 @@
     <parameter name="coThongTinChuyenKhoan" class="java.lang.Boolean"/>
     <parameter name="soTienChuyenKhoan" class="java.math.BigDecimal"/>
     <parameter name="phieuDoiTraLienQuan" class="java.lang.String"/>
+    <parameter name="maKhuyenMaiApDung" class="java.lang.String"/>
+    <parameter name="thongTinTichDiem" class="java.lang.String"/>
 
     <!-- Các trường của Bean report.DongHoaDonIn -->
     <field name="stt" class="java.lang.Integer"/>
@@ -216,7 +218,7 @@
     </detail>
 
     <summary>
-        <band height="305" splitType="Stretch">
+        <band height="340" splitType="Stretch">
             <!-- Khối tổng hợp tiền -->
             <staticText>
                 <reportElement x="180" y="10" width="215" height="16" forecolor="#475569"/>
@@ -393,16 +395,32 @@
                 <textFieldExpression><![CDATA[$P{soTienChuyenKhoan}]]></textFieldExpression>
             </textField>
 
+            <!-- Mã khuyến mãi áp dụng và thông tin điểm tích lũy -->
+            <textField textAdjust="StretchHeight">
+                <reportElement positionType="Float" x="0" y="222" width="515" height="16" forecolor="#047857"/>
+                <textElement verticalAlignment="Middle">
+                    <font fontName="Tahoma" size="9" isBold="true"/>
+                </textElement>
+                <textFieldExpression><![CDATA["Mã khuyến mãi áp dụng: " + ($P{maKhuyenMaiApDung} == null ? "Không áp dụng" : $P{maKhuyenMaiApDung})]]></textFieldExpression>
+            </textField>
+            <textField textAdjust="StretchHeight">
+                <reportElement positionType="Float" x="0" y="240" width="515" height="16" forecolor="#047857"/>
+                <textElement verticalAlignment="Middle">
+                    <font fontName="Tahoma" size="9" isBold="true"/>
+                </textElement>
+                <textFieldExpression><![CDATA["Điểm tích lũy: " + ($P{thongTinTichDiem} == null ? "—" : $P{thongTinTichDiem})]]></textFieldExpression>
+            </textField>
+
             <!-- Phiếu đổi/trả liên quan và ghi chú chính sách -->
             <textField textAdjust="StretchHeight">
-                <reportElement positionType="Float" x="0" y="224" width="515" height="15" forecolor="#475569"/>
+                <reportElement positionType="Float" x="0" y="260" width="515" height="15" forecolor="#475569"/>
                 <textElement verticalAlignment="Middle">
                     <font fontName="Tahoma" size="8" isItalic="true"/>
                 </textElement>
                 <textFieldExpression><![CDATA["Phiếu đổi/trả liên quan: " + $P{phieuDoiTraLienQuan}]]></textFieldExpression>
             </textField>
             <staticText>
-                <reportElement positionType="Float" x="0" y="240" width="515" height="15" forecolor="#475569"/>
+                <reportElement positionType="Float" x="0" y="276" width="515" height="15" forecolor="#475569"/>
                 <textElement verticalAlignment="Middle">
                     <font fontName="Tahoma" size="8" isItalic="true"/>
                 </textElement>
@@ -411,7 +429,7 @@
 
             <!-- Chữ ký -->
             <staticText>
-                <reportElement positionType="Float" x="25" y="264" width="200" height="32" forecolor="#0F172A"/>
+                <reportElement positionType="Float" x="25" y="300" width="200" height="32" forecolor="#0F172A"/>
                 <textElement textAlignment="Center" verticalAlignment="Top">
                     <font fontName="Tahoma" size="9" isBold="true"/>
                 </textElement>
@@ -419,7 +437,7 @@
 (Ký, ghi rõ họ tên)]]></text>
             </staticText>
             <staticText>
-                <reportElement positionType="Float" x="290" y="264" width="200" height="32" forecolor="#0F172A"/>
+                <reportElement positionType="Float" x="290" y="300" width="200" height="32" forecolor="#0F172A"/>
                 <textElement textAlignment="Center" verticalAlignment="Top">
                     <font fontName="Tahoma" size="9" isBold="true"/>
                 </textElement>

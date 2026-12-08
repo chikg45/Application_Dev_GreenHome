@@ -61,9 +61,11 @@ public class ThanhToanPanel extends JPanel {
     private final JLabel lblKhachHang = UiTheme.taoNhan("—", 14, Font.BOLD, UiTheme.TEXT_PRIMARY);
     private final JLabel lblSoMon = UiTheme.taoNhan("0", 14, Font.PLAIN, UiTheme.TEXT_PRIMARY);
     private final JLabel lblTongHang = UiTheme.taoNhan("0 đ", 14, Font.PLAIN, UiTheme.TEXT_PRIMARY);
+    private final JLabel lblMaKM = UiTheme.taoNhan("Không áp dụng", 13, Font.BOLD, UiTheme.TEXT_MUTED);
     private final JLabel lblGiamKM = UiTheme.taoNhan("0 đ", 14, Font.BOLD, UiTheme.BRAND_EMERALD_DARK);
-    private final JLabel lblTruDiem = UiTheme.taoNhan("0 đ", 14, Font.BOLD, UiTheme.BRAND_EMERALD_DARK);
+    private final JLabel lblTruDiem = UiTheme.taoNhan("0 đ (0 điểm)", 14, Font.BOLD, UiTheme.BRAND_EMERALD_DARK);
     private final JLabel lblPhaiTra = UiTheme.taoNhan("0 đ", 24, Font.BOLD, UiTheme.BRAND_EMERALD_DARK);
+    private final JLabel lblDiemCong = UiTheme.taoNhan("0 điểm (Khách vãng lai)", 13, Font.BOLD, UiTheme.TEXT_MUTED);
 
     private final JRadioButton radTienMat = new JRadioButton("Tiền mặt", true);
     private final JRadioButton radChuyenKhoan = new JRadioButton("Chuyển khoản");
@@ -122,6 +124,8 @@ public class ThanhToanPanel extends JPanel {
         pnlBox.add(Box.createVerticalStrut(10));
         pnlBox.add(taoDong("Tổng tiền hàng:", lblTongHang));
         pnlBox.add(Box.createVerticalStrut(10));
+        pnlBox.add(taoDong("Mã khuyến mãi áp dụng:", lblMaKM));
+        pnlBox.add(Box.createVerticalStrut(10));
         pnlBox.add(taoDong("Giảm giá khuyến mãi:", lblGiamKM));
         pnlBox.add(Box.createVerticalStrut(10));
         pnlBox.add(taoDong("Trừ điểm tích lũy:", lblTruDiem));
@@ -129,6 +133,8 @@ public class ThanhToanPanel extends JPanel {
         pnlBox.add(UiTheme.taoDuongKe());
         pnlBox.add(Box.createVerticalStrut(14));
         pnlBox.add(taoDong("Tổng phải trả:", lblPhaiTra));
+        pnlBox.add(Box.createVerticalStrut(10));
+        pnlBox.add(taoDong("Điểm tích lũy cộng thêm:", lblDiemCong));
         pnl.add(pnlBox);
         pnl.add(Box.createVerticalGlue());
         return pnl;
@@ -515,6 +521,12 @@ public class ThanhToanPanel extends JPanel {
         lblSoMon.setText(gioHang.tongSoLuongSanPham() + " sản phẩm (" + gioHang.getSoLuongMap().size() + " dòng)");
         lblTongHang.setText(UiTheme.dinhDangTien(baoGiaChot.getTongTienHang()));
 
+        String tomTatKM = BanHangBUS.tomTatKhuyenMaiApDung(baoGiaChot);
+        boolean coKM = !"Không áp dụng".equals(tomTatKM);
+        lblMaKM.setText(tomTatKM);
+        lblMaKM.setToolTipText(BanHangBUS.moTaTrangThaiKhuyenMai(baoGiaChot));
+        lblMaKM.setForeground(coKM ? UiTheme.ACCENT_BLUE : UiTheme.TEXT_MUTED);
+
         BigDecimal giamKM = baoGiaChot.getTongGiamKhuyenMai();
         lblGiamKM.setText(giamKM.signum() > 0 ? "-" + UiTheme.dinhDangTien(giamKM) : "0 đ");
 
@@ -523,9 +535,12 @@ public class ThanhToanPanel extends JPanel {
             BigDecimal tienGiamDiem = BigDecimal.valueOf((long) diemDung * KhachHang.GIA_TRI_MOT_DIEM);
             lblTruDiem.setText("-" + UiTheme.dinhDangTien(tienGiamDiem) + " (" + diemDung + " điểm)");
         } else {
-            lblTruDiem.setText("0 đ");
+            lblTruDiem.setText("0 đ (0 điểm)");
         }
         lblPhaiTra.setText(UiTheme.dinhDangTien(baoGiaChot.getTienCanThanhToan()));
+
+        lblDiemCong.setText(BanHangBUS.tomTatDiemTichLuy(baoGiaChot));
+        lblDiemCong.setForeground(kh.laKhachVangLai() ? UiTheme.TEXT_MUTED : UiTheme.BRAND_EMERALD_DARK);
     }
 
     private void capNhatKhuVucPhuongThuc() {
