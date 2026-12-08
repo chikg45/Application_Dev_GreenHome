@@ -42,7 +42,7 @@ public class BanHangDAO {
         try {
             return timHoaDonTheoSerialDaBan(ConnectDB.getInstance().getConnection(), serialCanTim, false);
         } catch (SQLException ex) {
-            throw new LoiDuLieu("Không thể kiểm tra lịch sử Serial/IMEI. Vui lòng kiểm tra kết nối CSDL và thử lại.", ex);
+            throw new LoiDuLieu("Không kiểm tra được Serial/IMEI. Kiểm tra CSDL.", ex);
         }
     }
 
@@ -74,8 +74,7 @@ public class BanHangDAO {
             for (String serial : SerialUtils.tachDanhSach(ct.getSerialIMEI())) {
                 String maChuan = SerialUtils.chuanHoa(serial);
                 if (!serialCanTim.add(maChuan)) {
-                    throw new IllegalArgumentException("Serial/IMEI [" + serial
-                            + "] bị trùng trong hóa đơn. Vui lòng nhập hoặc quét Serial/IMEI mới.");
+                    throw new IllegalArgumentException("Serial/IMEI " + serial + " trùng trong hóa đơn.");
                 }
             }
         }

@@ -282,7 +282,9 @@ public class QuetCameraDialog extends JDialog {
             } else {
                 boolean laLoi = thongDiep.startsWith("Không") || thongDiep.startsWith("Hãy")
                         || thongDiep.startsWith("Sản phẩm") || thongDiep.startsWith("Serial")
-                        || thongDiep.startsWith("Đã đủ") || thongDiep.startsWith("Vượt");
+                        || thongDiep.startsWith("Đã đủ") || thongDiep.startsWith("Vượt")
+                         || thongDiep.startsWith("Tem") || thongDiep.startsWith("Mã")
+                         || thongDiep.startsWith("Nhập") || thongDiep.startsWith("Số lượng");
                 datThongDiep(ma + " — " + thongDiep, laLoi ? UiTheme.DANGER_RED : UiTheme.BRAND_EMERALD_DARK);
             }
         });
