@@ -871,17 +871,6 @@ public final class DoiTraDialog {
         }
     }
 
-    private static String moTaTacDongKho(HinhThucXuLy huong, TinhTrangKhiDoiTra tt, int sl) {
-        if (huong == HinhThucXuLy.HOAN_TIEN) {
-            return tt == TinhTrangKhiDoiTra.CON_NGUYEN_VEN
-                    ? "+" + sl + " vào kho sẵn bán (trả lại hàng tốt)"
-                    : "+" + sl + " vào tồn kho & +" + sl + " hàng lỗi (khả dụng không đổi)";
-        }
-        return tt == TinhTrangKhiDoiTra.CON_NGUYEN_VEN
-                ? "Đổi mới ngang hàng (cần tồn khả dụng >= " + sl + ")"
-                : "+" + sl + " hàng lỗi (tồn sẵn bán giảm " + sl + " để xuất hàng mới đổi)";
-    }
-
     /** Quản lý quyết định riêng từng thiết bị, không thay đổi yêu cầu của nhân viên. */
     private static void moXetDuyetTungThietBi(JDialog cha, DoiTraBUS bus, String maPhieu, Runnable khiThanhCong) {
         try {
@@ -889,9 +878,9 @@ public final class DoiTraDialog {
             List<ChiTietPhieuDoiTra> cacDong = new ArrayList<>();
             List<String> serials = new ArrayList<>();
             Set<String> daGap = new HashSet<>();
-            DefaultTableModel model = new DefaultTableModel(new String[]{"Sản phẩm", "Serial/IMEI", "Yêu cầu", "Tình trạng", "Tiền hoàn", "Xét duyệt"}, 0) {
-                @Override public boolean isCellEditable(int row, int col) { return col == 5; }
-                @Override public Class<?> getColumnClass(int col) { return col == 5 ? TrangThaiDuyet.class : String.class; }
+            DefaultTableModel model = new DefaultTableModel(new String[]{"Sản phẩm", "Serial/IMEI", "Yêu cầu", "Tình trạng", "Lý do", "Tiền hoàn", "Xét duyệt"}, 0) {
+                @Override public boolean isCellEditable(int row, int col) { return col == 6; }
+                @Override public Class<?> getColumnClass(int col) { return col == 6 ? TrangThaiDuyet.class : String.class; }
             };
             for (ChiTietPhieuDoiTra ct : phieu.getDanhSachChiTiet()) {
                 List<String> ds = SerialUtils.tachDanhSach(ct.getSerialIMEI());
@@ -902,13 +891,13 @@ public final class DoiTraDialog {
                     BigDecimal tien = ct.getHinhThucXuLy() == HinhThucXuLy.HOAN_TIEN
                             ? BigDecimal.valueOf(ct.getDonGia()) : BigDecimal.ZERO;
                     model.addRow(new Object[]{ct.getSanPham().getTenSP(), sn, ct.getHinhThucXuLy().getTenHienThi(),
-                            ct.getTinhTrangKhiDoiTra().getTenHienThi(), UiTheme.dinhDangTien(tien), TrangThaiDuyet.CHO_DUYET});
+                            ct.getTinhTrangKhiDoiTra().getTenHienThi(), ct.getLyDo(), UiTheme.dinhDangTien(tien), TrangThaiDuyet.CHO_DUYET});
                 }
             }
             if (serials.isEmpty()) throw new IllegalArgumentException("Phiếu không có thiết bị.");
             JDialog dlg = new JDialog(cha, "Xét duyệt từng thiết bị - " + maPhieu, true);
             dlg.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
-            dlg.setSize(1030, 510);
+            dlg.setSize(1180, 540);
             JPanel root = new JPanel(new BorderLayout(0, 12));
             root.setBackground(UiTheme.BG_SURFACE);
             root.setBorder(new EmptyBorder(16, 16, 16, 16));
@@ -918,25 +907,40 @@ public final class DoiTraDialog {
             top.add(UiTheme.taoNhanTrai("Hệ thống tự tách phiếu nếu kết quả khác nhau; chỉ thiết bị được duyệt mới cập nhật kho/điểm.", 13, Font.PLAIN, UiTheme.TEXT_MUTED));
             root.add(top, BorderLayout.NORTH);
             JTable table = new JTable(model);
-            table.setRowHeight(38);
-            table.setFont(UiTheme.font(13, Font.PLAIN));
+            UiTheme.dinhDangBang(table);
             table.setAutoCreateRowSorter(false);
             table.putClientProperty("terminateEditOnFocusLost", Boolean.TRUE);
             table.getColumnModel().getColumn(0).setPreferredWidth(210);
             table.getColumnModel().getColumn(1).setPreferredWidth(145);
             table.getColumnModel().getColumn(2).setPreferredWidth(130);
             table.getColumnModel().getColumn(3).setPreferredWidth(125);
-            table.getColumnModel().getColumn(4).setPreferredWidth(95);
-            table.getColumnModel().getColumn(5).setPreferredWidth(125);
+            table.getColumnModel().getColumn(4).setPreferredWidth(250);
+            table.getColumnModel().getColumn(5).setPreferredWidth(105);
+            table.getColumnModel().getColumn(6).setPreferredWidth(125);
+            // Hiển thị đầy đủ lý do dài khi rê chuột, không cần sửa nội dung tiếp nhận.
+            table.getColumnModel().getColumn(4).setCellRenderer(new DefaultTableCellRenderer() {
+                @Override public java.awt.Component getTableCellRendererComponent(JTable tbl, Object value,
+                        boolean selected, boolean focus, int row, int col) {
+                    java.awt.Component comp = tbl.getDefaultRenderer(Object.class)
+                            .getTableCellRendererComponent(tbl, value, selected, focus, row, col);
+                    // Dùng renderer riêng để tooltip không ảnh hưởng các cột khác.
+                    super.getTableCellRendererComponent(tbl, value, selected, focus, row, col);
+                    setBackground(comp.getBackground()); setForeground(comp.getForeground());
+                    setBorder(new EmptyBorder(0, 10, 0, 10));
+                    String lyDo = value == null ? "" : value.toString();
+                    setToolTipText(lyDo.isBlank() ? null : lyDo);
+                    return this;
+                }
+            });
             JComboBox<TrangThaiDuyet> cb = new JComboBox<>(new TrangThaiDuyet[]{TrangThaiDuyet.CHO_DUYET, TrangThaiDuyet.DA_DUYET, TrangThaiDuyet.TU_CHOI});
-            table.getColumnModel().getColumn(5).setCellEditor(new javax.swing.DefaultCellEditor(cb));
-            root.add(new JScrollPane(table), BorderLayout.CENTER);
+            table.getColumnModel().getColumn(6).setCellEditor(new javax.swing.DefaultCellEditor(cb));
+            root.add(UiTheme.bocScrollPane(table), BorderLayout.CENTER);
             JPanel bottom = new JPanel(new BorderLayout(0, 8)); bottom.setOpaque(false);
             JLabel tong = UiTheme.taoNhanTrai("", 13, Font.BOLD, UiTheme.TEXT_PRIMARY);
             Runnable capNhat = () -> {
                 int duyet = 0, tuChoi = 0; BigDecimal tien = BigDecimal.ZERO;
                 for (int i = 0; i < model.getRowCount(); i++) {
-                    TrangThaiDuyet tt = (TrangThaiDuyet) model.getValueAt(i, 5);
+                    TrangThaiDuyet tt = (TrangThaiDuyet) model.getValueAt(i, 6);
                     if (tt == TrangThaiDuyet.DA_DUYET) {
                         duyet++;
                         if (cacDong.get(i).getHinhThucXuLy() == HinhThucXuLy.HOAN_TIEN)
@@ -956,7 +960,7 @@ public final class DoiTraDialog {
             JButton close = UiTheme.taoNutPhu("Hủy");
             java.util.function.Consumer<TrangThaiDuyet> chonHet = tt -> {
                 if (table.isEditing()) table.getCellEditor().cancelCellEditing();
-                for (int i = 0; i < model.getRowCount(); i++) model.setValueAt(tt, i, 5);
+                for (int i = 0; i < model.getRowCount(); i++) model.setValueAt(tt, i, 6);
             };
             all.addActionListener(e -> chonHet.accept(TrangThaiDuyet.DA_DUYET));
             reject.addActionListener(e -> chonHet.accept(TrangThaiDuyet.TU_CHOI));
@@ -965,21 +969,21 @@ public final class DoiTraDialog {
             ok.addActionListener(e -> {
                 if (table.isEditing() && !table.getCellEditor().stopCellEditing()) return;
                 Map<String, TrangThaiDuyet> luaChon = new LinkedHashMap<>();
-                for (int i = 0; i < serials.size(); i++) luaChon.put(serials.get(i), (TrangThaiDuyet) model.getValueAt(i, 5));
+                for (int i = 0; i < serials.size(); i++) luaChon.put(serials.get(i), (TrangThaiDuyet) model.getValueAt(i, 6));
                 if (luaChon.values().stream().allMatch(tt -> tt == TrangThaiDuyet.CHO_DUYET)) {
-                    JOptionPane.showMessageDialog(dlg, "Hãy duyệt hoặc từ chối ít nhất một thiết bị."); return;
+                    UiTheme.hienThiCanhBao(dlg, "Hãy duyệt hoặc từ chối ít nhất một thiết bị."); return;
                 }
                 if (JOptionPane.showConfirmDialog(dlg, tong.getText() + "\nXác nhận kết quả? Các thiết bị còn chờ sẽ được giữ trong phiếu chờ duyệt.",
                         "Xác nhận xét duyệt", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
                 try {
-                    var ketQua = bus.xetDuyetTungThietBi(maPhieu, PhienDangNhap.maNVAnToan(), luaChon);
+                    DoiTraDTO.KetQuaDuyet ketQua = bus.xetDuyetTungThietBi(maPhieu, PhienDangNhap.maNVAnToan(), luaChon);
                     StringBuilder msg = new StringBuilder("Xét duyệt thành công!");
                     for (TrangThaiDuyet tt : TrangThaiDuyet.values()) {
                         String ma = ketQua.maPhieuTheoTrangThai().get(tt);
                         if (ma != null) msg.append("\n").append(tt.getTenHienThi()).append(": ").append(ma);
                     }
                     msg.append("\nĐiểm thực tế vừa hoàn: ").append(ketQua.diemDaHoan());
-                    JOptionPane.showMessageDialog(dlg, msg.toString());
+                    UiTheme.hienThiThongBao(dlg, msg.toString());
                     dlg.dispose(); cha.dispose();
                     if (khiThanhCong != null) khiThanhCong.run();
                 } catch (Exception ex) { UiTheme.hienThiLoi(dlg, ex); }

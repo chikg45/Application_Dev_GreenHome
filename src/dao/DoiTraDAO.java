@@ -33,6 +33,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.function.BiFunction;
 import util.SerialUtils;
 
 /**
@@ -322,27 +324,6 @@ public class DoiTraDAO {
         return hd;
     }
 
-    /** Đếm tổng số lượng đã yêu cầu đổi/trả (CHO_DUYET hoặc DA_DUYET) của 1 dòng hóa đơn. */
-    public int demSoLuongDaYeuCau(int idChiTietHD) {
-        String sql = "SELECT COALESCE(SUM(dt.soLuong), 0) "
-                + "FROM dbo.ChiTietPhieuDoiTra dt "
-                + "JOIN dbo.PhieuDoiTra ph ON ph.maPhieuDoiTra = dt.maPhieuDoiTra "
-                + "WHERE dt.idChiTietHD = ? AND ph.trangThaiDuyet IN (?, ?)";
-        try {
-            Connection conn = ConnectDB.getInstance().getConnection();
-            try (PreparedStatement ps = conn.prepareStatement(sql)) {
-                ps.setInt(1, idChiTietHD);
-                ps.setString(2, TrangThaiDuyet.CHO_DUYET.name());
-                ps.setString(3, TrangThaiDuyet.DA_DUYET.name());
-                try (ResultSet rs = ps.executeQuery()) {
-                    return rs.next() ? rs.getInt(1) : 0;
-                }
-            }
-        } catch (SQLException ex) {
-            throw new LoiDuLieu(ConnectDB.thongBaoLoiSQL(ex), ex);
-        }
-    }
-
     /** Đọc thông tin phiếu đổi/trả đầy đủ kèm hóa đơn gốc và các chi tiết. */
     public PhieuDoiTra timThongTinPhieu(String maPhieu) {
         try {
@@ -378,6 +359,7 @@ public class DoiTraDAO {
         }
 
         HoaDon hd = timHoaDonGoc(conn, maHD);
+        if (hd == null) throw new IllegalArgumentException("Không tìm thấy hóa đơn gốc của phiếu đổi/trả.");
         NhanVien nvLap = new NhanVien();
         nvLap.setMaNV(maNVLap);
         nvLap.setHoTen(tenNVLap);
@@ -402,7 +384,9 @@ public class DoiTraDAO {
                 while (rs.next()) {
                     int idCTHD = rs.getInt("idChiTietHD");
                     ChiTietHoaDon cthd = mapCTHD.get(idCTHD);
-                    SanPham sp = (cthd != null) ? cthd.getSanPham() : new SanPham();
+                    if (cthd == null || cthd.getSanPham() == null)
+                        throw new IllegalArgumentException("Không tìm thấy chi tiết hóa đơn gốc: " + idCTHD);
+                    SanPham sp = cthd.getSanPham();
                     if (sp.getMaSP() == null) {
                         sp.setMaSP(rs.getString("maSP"));
                     }
@@ -520,16 +504,10 @@ public class DoiTraDAO {
         }
     }
 
-    /** Kết quả tách phiếu và số điểm thực tế vừa cộng cho khách. */
-    public record KetQuaDuyet(Map<TrangThaiDuyet, String> maPhieuTheoTrangThai, int diemDaHoan) {
-        public KetQuaDuyet {
-            maPhieuTheoTrangThai = Map.copyOf(maPhieuTheoTrangThai);
-        }
-    }
-
     /** Xét duyệt theo từng Serial. Mỗi nhóm trạng thái là một phiếu, giữ nguyên CSDL. */
-    public KetQuaDuyet xetDuyetTheoSerial(String maPhieu, String maNVQuanLy,
-            Map<String, TrangThaiDuyet> luaChon, TrangThaiDuyet toanPhieu) {
+    public DoiTraDTO.KetQuaDuyet xetDuyetTheoSerial(String maPhieu, String maNVQuanLy,
+            Function<PhieuDoiTra, Map<TrangThaiDuyet, PhieuDoiTra>> phanNhom,
+            BiFunction<PhieuDoiTra, List<Double>, Integer> tinhDiem) {
         // Kết nối riêng để các DAO khác không reset autoCommit của transaction này.
         try (Connection conn = ConnectDB.getInstance().moKetNoiRieng()) {
             conn.setTransactionIsolation(Connection.TRANSACTION_SERIALIZABLE);
@@ -557,17 +535,14 @@ public class DoiTraDAO {
                 }
                 PhieuDoiTra goc = timThongTinPhieu(conn, maPhieu);
                 if (goc == null || !goc.coChiTiet()) throw new IllegalArgumentException("Phiếu không có chi tiết.");
-                Map<TrangThaiDuyet, PhieuDoiTra> nhom = new EnumMap<>(TrangThaiDuyet.class);
-                if (toanPhieu == TrangThaiDuyet.TU_CHOI) {
-                    // Cho phép từ chối cả phiếu cũ dù dữ liệu Serial không rõ ràng.
-                    nhom.put(toanPhieu, goc);
-                } else {
-                    nhom = phanNhomSerial(goc, luaChon, toanPhieu);
-                }
+                // BUS cung cấp quy tắc nghiệp vụ; chạy trên dữ liệu vừa đọc và đang được khóa.
+                Map<TrangThaiDuyet, PhieuDoiTra> nhom = phanNhom.apply(goc);
                 // Kiểm tra lịch sử giữ chỗ của từng dòng sắp duyệt; dữ liệu cũ mơ hồ phải được đối chiếu.
                 PhieuDoiTra nhomDuyet = nhom.get(TrangThaiDuyet.DA_DUYET);
                 if (nhomDuyet != null) {
                     for (ChiTietPhieuDoiTra ct : nhomDuyet.getDanhSachChiTiet()) {
+                        if (ct == null || ct.getChiTietHoaDon() == null)
+                            throw new IllegalArgumentException("Thiếu chi tiết hóa đơn gốc khi xét duyệt.");
                         ChiTietHoaDon g = ct.getChiTietHoaDon();
                         DoiTraDTO.LichSuSerial ls = layBanDoLichSuSerial(conn, g.getIdChiTietHD(), true).get(g.getIdChiTietHD());
                         if (ls == null || ls.isKhongRoRang() || ls.getSoLuongDaYeuCau() > g.getSoLuong()) {
@@ -598,7 +573,13 @@ public class DoiTraDAO {
                 // Tính điểm trước khi đổi trạng thái bất kỳ phiếu nào sang Đã duyệt.
                 // Phiếu tách Đã duyệt không xảy ra vì nhóm Đã duyệt luôn giữ mã gốc.
                 PhieuDoiTra duyet = nhom.get(TrangThaiDuyet.DA_DUYET);
-                int diem = duyet == null ? 0 : tinhDiemHoanConLai(conn, duyet);
+                int diem = 0;
+                if (duyet != null) {
+                    HoaDon hd = duyet.getHoaDon();
+                    if (hd != null && hd.getKhachHang() != null) {
+                        diem = tinhDiem.apply(duyet, layGiaTriDaHoan(conn, hd.getMaHD()));
+                    }
+                }
                 if (nhom.size() > 1) {
                     // Sao chép trực tiếp dữ liệu gốc bằng SQL để giữ nguyên đơn giá/lý do chính xác.
                     for (Map.Entry<TrangThaiDuyet, PhieuDoiTra> e : nhom.entrySet()) {
@@ -643,7 +624,7 @@ public class DoiTraDAO {
                 }
                 if (duyet != null) xuLyTonKhoVaDiemKhiDuyet(conn, duyet, diem);
                 conn.commit();
-                return new KetQuaDuyet(maNhom, diem);
+                return new DoiTraDTO.KetQuaDuyet(maNhom, diem);
             } catch (SQLException | RuntimeException ex) {
                 ConnectDB.rollbackAnToan(conn);
                 throw ex;
@@ -653,68 +634,21 @@ public class DoiTraDAO {
         }
     }
 
-    /** Phân nhóm theo thiết bị vật lý; mỗi dòng hóa đơn chỉ xuất hiện một lần trong mỗi nhóm. */
-    public static Map<TrangThaiDuyet, PhieuDoiTra> phanNhomSerial(PhieuDoiTra goc,
-            Map<String, TrangThaiDuyet> luaChon, TrangThaiDuyet toanPhieu) {
-        Map<TrangThaiDuyet, PhieuDoiTra> ketQua = new EnumMap<>(TrangThaiDuyet.class);
-        Set<String> daGap = new HashSet<>();
-        for (ChiTietPhieuDoiTra ct : goc.getDanhSachChiTiet()) {
-            List<String> ds = SerialUtils.tachDanhSach(ct.getSerialIMEI());
-            String loi = SerialUtils.loiKiemTraDoiTra(ct.getChiTietHoaDon().getSerialIMEI(),
-                    ct.getChiTietHoaDon().getSoLuong(), ds, List.of(), false);
-            if (ds.size() != ct.getSoLuong() || loi != null) {
-                throw new IllegalArgumentException("Dữ liệu Serial phiếu không rõ ràng. Hãy đối chiếu hóa đơn gốc.");
-            }
-            Map<TrangThaiDuyet, List<String>> phan = new EnumMap<>(TrangThaiDuyet.class);
-            for (String sn : ds) {
-                String key = SerialUtils.chuanHoa(sn);
-                if (!daGap.add(key)) throw new IllegalArgumentException("Serial trùng trong phiếu: " + sn);
-                TrangThaiDuyet tt = toanPhieu != null ? toanPhieu : luaChon.get(key);
-                if (tt == null) throw new IllegalArgumentException("Thiếu lựa chọn cho Serial " + sn + ". Hãy tải lại phiếu.");
-                phan.computeIfAbsent(tt, k -> new ArrayList<>()).add(sn);
-            }
-            for (Map.Entry<TrangThaiDuyet, List<String>> e : phan.entrySet()) {
-                PhieuDoiTra phieu = ketQua.computeIfAbsent(e.getKey(), k -> new PhieuDoiTra(goc));
-                ChiTietPhieuDoiTra moi = new ChiTietPhieuDoiTra(e.getValue().size(), ct.getDonGia(),
-                        String.join(", ", e.getValue()), ct.getLyDo(), ct.getTinhTrangKhiDoiTra(),
-                        ct.getHinhThucXuLy(), ct.getSanPham(), phieu, ct.getChiTietHoaDon());
-                phieu.themChiTiet(moi);
-            }
-        }
-        if (toanPhieu == null && !daGap.equals(luaChon.keySet()))
-            throw new IllegalArgumentException("Danh sách Serial đã thay đổi. Hãy tải lại phiếu.");
-        if (!ketQua.containsKey(TrangThaiDuyet.DA_DUYET) && !ketQua.containsKey(TrangThaiDuyet.TU_CHOI))
-            throw new IllegalArgumentException("Phải duyệt hoặc từ chối ít nhất một thiết bị.");
-        return ketQua;
-    }
-
-    /** Giới hạn điểm hoàn theo số điểm đã dùng và các phiếu hoàn tiền đã duyệt của hóa đơn. */
-    private int tinhDiemHoanConLai(Connection conn, PhieuDoiTra phieu) throws SQLException {
-        HoaDon hd = phieu.getHoaDon();
-        if (hd.getKhachHang().laKhachVangLai() || hd.getDiemSuDung() == null || hd.getDiemSuDung() <= 0) return 0;
-        int diemDung = hd.getDiemSuDung();
-        double tong = hd.tinhTongTienHang();
-        if (tong <= 0) return 0;
-        double giaTri = 0;
-        for (ChiTietPhieuDoiTra ct : phieu.getDanhSachChiTiet()) {
-            if (ct.getHinhThucXuLy() == HinhThucXuLy.HOAN_TIEN)
-                giaTri += ct.getChiTietHoaDon().getDonGia() * ct.getSoLuong();
-        }
-        long daHoanUocTinh = 0;
+    /** Đọc giá trị hàng hoàn theo từng phiếu đã duyệt, trong cùng transaction xét duyệt. */
+    private List<Double> layGiaTriDaHoan(Connection conn, String maHD) throws SQLException {
+        List<Double> giaTriDaHoan = new ArrayList<>();
         String sql = "SELECT SUM(CAST(ct.soLuong AS decimal(18,2)) * h.donGia) AS giaTri "
                 + "FROM dbo.PhieuDoiTra p JOIN dbo.ChiTietPhieuDoiTra ct ON ct.maPhieuDoiTra = p.maPhieuDoiTra "
                 + "JOIN dbo.ChiTietHoaDon h ON h.idChiTietHD = ct.idChiTietHD "
                 + "WHERE p.maHD = ? AND p.trangThaiDuyet = 'DA_DUYET' AND ct.hinhThucXuLy = 'HOAN_TIEN' "
                 + "GROUP BY p.maPhieuDoiTra";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, hd.getMaHD());
+            ps.setString(1, maHD);
             try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) daHoanUocTinh += Math.min(diemDung, Math.round(diemDung * rs.getDouble(1) / tong));
+                while (rs.next()) giaTriDaHoan.add(rs.getDouble(1));
             }
         }
-        // Phiếu cũ không lưu số điểm thực tế; tổng danh nghĩa là cận trên của số điểm từng cấp.
-        return (int) Math.min(Math.max(0L, diemDung - daHoanUocTinh),
-                Math.max(0L, Math.min(diemDung, Math.round(diemDung * giaTri / tong))));
+        return giaTriDaHoan;
     }
 
     private void xuLyTonKhoVaDiemKhiDuyet(Connection conn, PhieuDoiTra phieu, int diemHoanLai) throws SQLException {

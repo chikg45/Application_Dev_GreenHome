@@ -226,6 +226,7 @@ public class DoiTraPanel extends JPanel implements HoTroPhimTat {
                         setFont(UiTheme.font(13, Font.BOLD));
                         if ("Còn nguyên vẹn".equals(value)) setForeground(UiTheme.BRAND_EMERALD_DARK);
                         else if ("Lỗi kỹ thuật".equals(value)) setForeground(UiTheme.WARN_AMBER_TEXT);
+                        else if ("Nhiều tình trạng".equals(value)) setForeground(UiTheme.ACCENT_BLUE);
                         else setForeground(UiTheme.DANGER_RED);
                     } else if (modelCol == 8) {
                         setFont(UiTheme.font(13, Font.BOLD));

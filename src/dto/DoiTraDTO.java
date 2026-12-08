@@ -9,6 +9,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.HashSet;
 import java.util.Set;
 import util.SerialUtils;
@@ -19,6 +20,13 @@ import util.SerialUtils;
 public final class DoiTraDTO {
 
     private DoiTraDTO() {
+    }
+
+    /** Kết quả tách phiếu và số điểm thực tế vừa cộng cho khách. */
+    public record KetQuaDuyet(Map<TrangThaiDuyet, String> maPhieuTheoTrangThai, int diemDaHoan) {
+        public KetQuaDuyet {
+            maPhieuTheoTrangThai = Map.copyOf(maPhieuTheoTrangThai);
+        }
     }
 
     /** Lịch sử Serial đã được giữ chỗ bởi phiếu Chờ duyệt hoặc Đã duyệt. */

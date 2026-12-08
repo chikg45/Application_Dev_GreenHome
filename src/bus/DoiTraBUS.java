@@ -18,6 +18,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -134,21 +135,6 @@ public class DoiTraBUS {
         double tyLeTra = giaTriTraGoc / tongTienHangHoaDon;
         int diemHoan = (int) Math.round(diemSuDungHoaDon * tyLeTra);
         return Math.min(diemSuDungHoaDon, diemHoan);
-    }
-
-    /** Tính nhanh số điểm hoàn dự kiến cho một dòng sản phẩm trên màn hình lập phiếu (Bước 2). */
-    public int tinhDiemHoanDuKienChoDong(DoiTraDTO.HoaDonGoc hd, DoiTraDTO.DongHoaDon dong,
-                                         int soLuong, HinhThucXuLy huongXuLy) {
-        if (hd == null || dong == null || soLuong <= 0) {
-            return 0;
-        }
-        boolean laVangLai = KhachHang.SDT_KHACH_VANG_LAI.equals(hd.getSoDienThoai());
-        double tongTienHangHD = 0;
-        for (DoiTraDTO.DongHoaDon item : hd.getDanhSachDong()) {
-            tongTienHangHD += item.getDonGiaGoc().doubleValue() * item.getSoLuong();
-        }
-        double giaTriTraGoc = dong.getDonGiaGoc().doubleValue() * soLuong;
-        return tinhDiemHoanLaiDuKien(huongXuLy, hd.getDiemSuDung(), giaTriTraGoc, tongTienHangHD, laVangLai);
     }
 
     /** Lấy danh sách hóa đơn gốc phục vụ tra cứu lập phiếu (tính đơn giá thực trả tại tầng BUS). */
@@ -335,7 +321,7 @@ public class DoiTraBUS {
 
     /** Đọc lại chi tiết thiết bị cho màn hình xét duyệt, chỉ dành cho quản lý. */
     public PhieuDoiTra layPhieuXetDuyet(String maPhieu, String maNVQuanLy) {
-        kiemTraVaiTro(maNVQuanLy, true);
+        kiemTraMaPhieuVaVaiTro(maPhieu, maNVQuanLy);
         PhieuDoiTra phieu = doiTraDAO.timThongTinPhieu(maPhieu);
         if (phieu == null || phieu.getTrangThaiDuyet() != TrangThaiDuyet.CHO_DUYET)
             throw new IllegalArgumentException("Phiếu không còn ở trạng thái Chờ duyệt.");
@@ -343,7 +329,7 @@ public class DoiTraBUS {
     }
 
     /** Xét duyệt riêng từng Serial; DAO đọc lại và kiểm tra dữ liệu trong transaction. */
-    public DoiTraDAO.KetQuaDuyet xetDuyetTungThietBi(String maPhieu, String maNVQuanLy,
+    public DoiTraDTO.KetQuaDuyet xetDuyetTungThietBi(String maPhieu, String maNVQuanLy,
             Map<String, TrangThaiDuyet> luaChon) {
         kiemTraMaPhieuVaVaiTro(maPhieu, maNVQuanLy);
         if (luaChon == null || luaChon.isEmpty()) throw new IllegalArgumentException("Chưa chọn thiết bị.");
@@ -353,14 +339,96 @@ public class DoiTraBUS {
             if (sn.isEmpty() || e.getValue() == null || chuan.putIfAbsent(sn, e.getValue()) != null)
                 throw new IllegalArgumentException("Lựa chọn Serial không hợp lệ hoặc trùng.");
         }
-        return doiTraDAO.xetDuyetTheoSerial(maPhieu, maNVQuanLy, chuan, null);
+        return doiTraDAO.xetDuyetTheoSerial(maPhieu, maNVQuanLy,
+                goc -> phanNhomSerial(goc, chuan, null), DoiTraBUS::tinhDiemHoanConLai);
     }
 
     /** Giữ tương thích chức năng duyệt/từ chối toàn phiếu. */
     public void xetDuyet(String maPhieu, String maNVQuanLy, boolean duyet) {
         kiemTraMaPhieuVaVaiTro(maPhieu, maNVQuanLy);
-        doiTraDAO.xetDuyetTheoSerial(maPhieu, maNVQuanLy, Map.of(),
-                duyet ? TrangThaiDuyet.DA_DUYET : TrangThaiDuyet.TU_CHOI);
+        TrangThaiDuyet trangThai = duyet ? TrangThaiDuyet.DA_DUYET : TrangThaiDuyet.TU_CHOI;
+        doiTraDAO.xetDuyetTheoSerial(maPhieu, maNVQuanLy,
+                goc -> phanNhomSerial(goc, Map.of(), trangThai), DoiTraBUS::tinhDiemHoanConLai);
+    }
+
+    /** Phân nhóm theo thiết bị vật lý; mỗi dòng hóa đơn chỉ xuất hiện một lần trong mỗi nhóm. */
+    public static Map<TrangThaiDuyet, PhieuDoiTra> phanNhomSerial(PhieuDoiTra goc,
+            Map<String, TrangThaiDuyet> luaChon, TrangThaiDuyet toanPhieu) {
+        if (goc == null || !goc.coChiTiet())
+            throw new IllegalArgumentException("Phiếu không có chi tiết.");
+        if (toanPhieu == TrangThaiDuyet.TU_CHOI) {
+            // Phiếu cũ thiếu Serial vẫn có thể bị từ chối toàn bộ, không tác động kho/điểm.
+            return Map.of(TrangThaiDuyet.TU_CHOI, goc);
+        }
+        if (toanPhieu == null && (luaChon == null || luaChon.isEmpty()))
+            throw new IllegalArgumentException("Chưa chọn thiết bị.");
+        Map<TrangThaiDuyet, PhieuDoiTra> ketQua = new EnumMap<>(TrangThaiDuyet.class);
+        Set<String> daGap = new HashSet<>();
+        for (ChiTietPhieuDoiTra ct : goc.getDanhSachChiTiet()) {
+            if (ct == null || ct.getChiTietHoaDon() == null)
+                throw new IllegalArgumentException("Thiếu chi tiết hóa đơn gốc. Hãy đối chiếu trước khi xét duyệt.");
+            List<String> ds = SerialUtils.tachDanhSach(ct.getSerialIMEI());
+            String loi = SerialUtils.loiKiemTraDoiTra(ct.getChiTietHoaDon().getSerialIMEI(),
+                    ct.getChiTietHoaDon().getSoLuong(), ds, List.of(), false);
+            if (ds.size() != ct.getSoLuong() || loi != null) {
+                throw new IllegalArgumentException("Dữ liệu Serial phiếu không rõ ràng. Hãy đối chiếu hóa đơn gốc.");
+            }
+            Map<TrangThaiDuyet, List<String>> phan = new EnumMap<>(TrangThaiDuyet.class);
+            for (String sn : ds) {
+                String key = SerialUtils.chuanHoa(sn);
+                if (!daGap.add(key)) throw new IllegalArgumentException("Serial trùng trong phiếu: " + sn);
+                TrangThaiDuyet tt = toanPhieu != null ? toanPhieu : luaChon.get(key);
+                if (tt == null) throw new IllegalArgumentException("Thiếu lựa chọn cho Serial " + sn + ". Hãy tải lại phiếu.");
+                phan.computeIfAbsent(tt, k -> new ArrayList<>()).add(sn);
+            }
+            for (Map.Entry<TrangThaiDuyet, List<String>> e : phan.entrySet()) {
+                PhieuDoiTra phieu = ketQua.computeIfAbsent(e.getKey(), k -> new PhieuDoiTra(goc));
+                ChiTietPhieuDoiTra moi = new ChiTietPhieuDoiTra(e.getValue().size(), ct.getDonGia(),
+                        String.join(", ", e.getValue()), ct.getLyDo(), ct.getTinhTrangKhiDoiTra(),
+                        ct.getHinhThucXuLy(), ct.getSanPham(), phieu, ct.getChiTietHoaDon());
+                phieu.themChiTiet(moi);
+            }
+        }
+        if (toanPhieu == null && !daGap.equals(luaChon.keySet()))
+            throw new IllegalArgumentException("Danh sách Serial đã thay đổi. Hãy tải lại phiếu.");
+        if (!ketQua.containsKey(TrangThaiDuyet.DA_DUYET) && !ketQua.containsKey(TrangThaiDuyet.TU_CHOI))
+            throw new IllegalArgumentException("Phải duyệt hoặc từ chối ít nhất một thiết bị.");
+        return ketQua;
+    }
+
+    /** Tính điểm hoàn còn lại từ dữ liệu hóa đơn và lịch sử do DAO đọc trong transaction. */
+    public static int tinhDiemHoanConLai(PhieuDoiTra phieu, List<Double> giaTriDaHoan) {
+        if (phieu == null) return 0;
+        HoaDon hd = phieu.getHoaDon();
+        if (hd == null || hd.getKhachHang() == null || hd.getKhachHang().laKhachVangLai()
+                || hd.getDiemSuDung() == null || hd.getDiemSuDung() <= 0) return 0;
+        double giaTri = 0;
+        for (ChiTietPhieuDoiTra ct : phieu.getDanhSachChiTiet()) {
+            if (ct == null || ct.getChiTietHoaDon() == null)
+                throw new IllegalArgumentException("Thiếu chi tiết hóa đơn gốc khi tính điểm hoàn.");
+            if (ct.getHinhThucXuLy() == HinhThucXuLy.HOAN_TIEN)
+                giaTri += ct.getChiTietHoaDon().getDonGia() * ct.getSoLuong();
+        }
+        return tinhDiemHoanConLai(hd.getDiemSuDung(), giaTri, hd.tinhTongTienHang(), giaTriDaHoan);
+    }
+
+    /** Hàm thuần để kiểm thử: điểm danh nghĩa mỗi phiếu, giới hạn theo số điểm còn lại. */
+    public static int tinhDiemHoanConLai(int diemDung, double giaTri, double tong,
+            List<Double> giaTriDaHoan) {
+        if (diemDung <= 0 || !Double.isFinite(tong) || tong <= 0
+                || !Double.isFinite(giaTri) || giaTri <= 0) return 0;
+        long daHoanUocTinh = 0;
+        if (giaTriDaHoan != null) {
+            for (Double giaTriCu : giaTriDaHoan) {
+                if (giaTriCu == null || !Double.isFinite(giaTriCu) || giaTriCu <= 0) continue;
+                daHoanUocTinh += tinhDiemHoanLaiDuKien(HinhThucXuLy.HOAN_TIEN,
+                        diemDung, giaTriCu, tong, false);
+                if (daHoanUocTinh >= diemDung) return 0;
+            }
+        }
+        // Nếu giaTri >= tong, hàm dự kiến trả thẳng diemDung; không chia double.
+        int diemPhieu = tinhDiemHoanLaiDuKien(HinhThucXuLy.HOAN_TIEN, diemDung, giaTri, tong, false);
+        return (int) Math.min(diemDung - daHoanUocTinh, diemPhieu);
     }
 
     private void kiemTraMaPhieuVaVaiTro(String maPhieu, String maNVQuanLy) {
