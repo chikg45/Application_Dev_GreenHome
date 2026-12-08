@@ -194,8 +194,8 @@ public class BanHangPanel extends JPanel implements HoTroPhimTat {
         }
         try {
             // Bắt buộc mỗi đơn vị sản phẩm trong giỏ phải có một Serial/IMEI trước khi sang bước 2.
-            BanHangBUS.kiemTraDuSerial(gioHang.getSoLuongMap(), gioHang.getSerialMap());
-        } catch (IllegalArgumentException ex) {
+            banHangBUS.kiemTraSerialTruocThanhToan(gioHang.getSoLuongMap(), gioHang.getSerialMap());
+        } catch (IllegalArgumentException | exception.LoiDuLieu ex) {
             UiTheme.hienThiCanhBao(this, ex.getMessage());
             return;
         }
